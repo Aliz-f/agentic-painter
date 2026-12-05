@@ -13,7 +13,7 @@ flowchart LR
 - Add a run-local 200x200 RGB Pillow canvas with immutable PNG snapshots, revision tracking, six original generic drawing primitives and atomic validation.
 - Add typed, JSON-friendly drawing tool adapter and offline tests for pixel output, invalid inputs, isolation and tool contracts.
 - Declare Pillow as a direct runtime dependency; [regenerated lock/export](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) pins Pillow 13.0.0 and preserves both course pins; temporary branch-scoped workflow removed. Verify regular CI before merge.
-- Owner-approved extension: eight advanced drawing primitives, atomic 1..20-operation batch, opacity, 4x optional anti-aliasing, outline/rotation, brush hardness and deterministic seeded patterns. Separate validation, geometry, effects and rendering modules. No new dependency; original defaults preserved; expanded regression tests added. Original [59 tests passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47545858999); expanded CI pending.
+- Owner-approved extension: eight advanced drawing primitives, atomic 1..20-operation batch, opacity, 4x optional anti-aliasing, outline/rotation, brush hardness and deterministic seeded patterns. Separate validation, geometry, effects and rendering modules. No new dependency; original defaults preserved; expanded regression tests added. Original [59 tests passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47545858999); [Expanded CI passed 108 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47547668985); replace deprecated test pixel iterator with channel bytes, verify final CI before merge.
 - [Canvas documentation](docs/CANVAS.md).
 
 ## Phase 02 — foundation (merged 2026-12-05)

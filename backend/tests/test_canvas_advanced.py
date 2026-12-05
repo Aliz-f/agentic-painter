@@ -52,7 +52,7 @@ def test_antialias_adds_intermediate_edge_colors():
     canvas.draw_ellipse(20, 20, 80, 80, "#000000", anti_alias=True)
     image = rendered(canvas)
     assert image.getpixel((50, 50)) == BLACK
-    assert any(0 < pixel[0] < 255 for pixel in image.getdata())
+    assert any(0 < value < 255 for value in image.getchannel("R").tobytes())
     assert image.getpixel((0, 0)) == WHITE
 
 

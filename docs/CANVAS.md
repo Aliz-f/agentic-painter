@@ -100,7 +100,7 @@ The batch accepts only the fourteen explicit primitive names; no nested batch, p
 
 ## Dependency management and verification
 
-Pillow is a direct runtime dependency (>=11,<14, lock 13.0.0). [Initial lock generation](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) used canonical uv 0.10.0. The expanded toolset needs no new dependency. Original six-tool [CI passed 59 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47545858999); expanded tests cover geometry, gradients, opacity, outlines, rotation, brush falloff, seeded patterns, batch equivalence/rollback/allowlist/limits and the original pixel contracts. See current PR CI for verified totals.
+Pillow is a direct runtime dependency (>=11,<14, lock 13.0.0). [Initial lock generation](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) used canonical uv 0.10.0. The expanded toolset needs no new dependency. Original six-tool [CI passed 59 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47545858999); expanded tests cover geometry, gradients, opacity, outlines, rotation, brush falloff, seeded patterns, batch equivalence/rollback/allowlist/limits and the original pixel contracts. [Expanded CI passed 108 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47547668985) on both uv versions. A deprecated Pillow test-only pixel iterator was replaced; see current PR CI for the final result.
 
 From backend/:
 
