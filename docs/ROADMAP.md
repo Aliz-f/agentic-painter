@@ -41,3 +41,6 @@ flowchart TD
 | 14 | docs/phase-14-delivery | Final real outputs, README observations, ZIP/repo submission |
 
 P0 is the critical path. Deliver CLI first before Figma or UI. Optional P2 only after required functionality. Avoid introducing extra services or features without ADR. Do not use Codex to regenerate the whole repository between phases.
+
+
+Phase 07 follow-up: typed review transport passed 348 tests; request-only Critic context isolation and rejection metrics added. Await current-head CI and complete real-run evidence; no merge or Phase 08 work yet.

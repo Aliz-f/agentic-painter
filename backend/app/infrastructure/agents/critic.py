@@ -135,8 +135,14 @@ def parse_review(review_json: str, expected_round: int) -> CriticReview:
 def validate_review(data: object, expected_round: int) -> CriticReview:
     """Validate decoded or persisted fields without applying a transport length twice."""
     required = {"round_number", "strengths", "issues", "suggestions", "decision", "rationale"}
-    if not isinstance(data, dict) or not required <= data.keys() <= required | {"score"}:
-        raise ReviewValidationError("Review fields do not match the required contract.")
+    if not isinstance(data, dict):
+        raise ReviewValidationError("Review must be an object with separate top-level fields.")
+    missing = required - data.keys()
+    unexpected = data.keys() - (required | {"score"})
+    if missing:
+        raise ReviewValidationError(f"Missing required review fields: {', '.join(sorted(missing))}.")
+    if unexpected:
+        raise ReviewValidationError("Unexpected review fields; use only the declared fields.")
     number = data["round_number"]
     if type(number) is not int or number != expected_round or not 1 <= number <= 30:
         raise ReviewValidationError("round_number must match the current round.")
@@ -223,20 +229,15 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
     def before_model_callback(callback_context, llm_request):
         if current is None:
             raise CriticError("Critic turn was not initialized.")
-        llm_request.contents = [
-            content
-            for content in llm_request.contents
-            if not (
-                content.role == "user"
-                and len(content.parts or []) == 1
-                and (content.parts[0].text or "").startswith(CONTEXT_LABEL + "\n")
-            )
-        ]
+        # The current input is complete. Old drawing calls and malformed review
+        # arguments can bias the evaluator or invite another invalid submission.
+        # Replace only the transient request; ADK's session and journals stay intact.
+        llm_request.contents = []
         context = current.context()
         if last_error:
             context["last_review_error"] = last_error
             context["retry_instruction"] = (
-                "Submit the same genuine assessment using the declared top-level fields. "
+                "Reassess the same image and correct the error using the declared top-level fields. "
                 "Keep it short: one or two strengths, issues and suggestions are enough. "
                 "Do not encode the assessment as JSON inside a string."
             )

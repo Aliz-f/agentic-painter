@@ -567,3 +567,59 @@ def test_malformed_critic_review_recovers_with_flat_fields(monkeypatch, settings
     assert image_in(captured[3]) == image_in(captured[4])
     assert image_in(captured[4]) == (result.path / "round_001.png").read_bytes()
     assert summary(result.path)["rounds"][0]["critic_model_requests"] == 2
+    assert summary(result.path)["rounds"][0]["critic_rejected_reviews"] == 1
+
+
+def test_critic_request_isolated_from_drawing_history_but_keeps_context(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            circle(),
+            response("Initial painting summary"),
+            submit(),
+            response("Refinement summary"),
+            submit("STOP", 2),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert result.rounds == 2
+    for index, expected_summary in [(3, "Initial painting summary"), (5, "Refinement summary")]:
+        messages = json.dumps(captured[index]["messages"])
+        assert "Circle" in messages
+        assert expected_summary in messages
+        assert "draw_ellipse" not in messages
+        assert "fill_background" not in messages
+        assert not any(m.get("role") == "tool" for m in captured[index]["messages"])
+    second = json.dumps(captured[5]["messages"])
+    assert "Main circle missing" in second
+    assert "Initial painting summary" not in second
+    assert "draw_ellipse" in (result.path / "conversation.log").read_text()
+
+
+def test_failed_critic_retry_counts_and_reason_are_preserved(monkeypatch, settings, tmp_path):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            response(tool="submit_review", arguments={"review_json": '{"decision":}'}),
+            response(tool="submit_review", arguments={"review_json": "[]"}, call_id="bad2"),
+        ],
+    )
+    with pytest.raises(WorkflowLimitError, match="critic_call_limit"):
+        asyncio.run(
+            AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", max_critic_calls=2))
+        )
+    path = next(tmp_path.iterdir())
+    metadata = summary(path)
+    assert metadata["status"] == "interrupted"
+    assert metadata["rounds_completed"] == 0
+    assert metadata["critic_progress"]["model_requests"] == 2
+    assert metadata["critic_progress"]["rejected_reviews"] == 2
+    assert "Review must be an object" in metadata["critic_progress"]["last_rejection"]
+    assert image_in(captured[2]) == image_in(captured[3])
+    assert (path / "round_001.png").exists()
+    assert not list(path.glob("review_*.json"))

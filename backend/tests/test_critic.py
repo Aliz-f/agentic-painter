@@ -306,3 +306,29 @@ def test_malformed_legacy_retry_switches_to_flat_fields(monkeypatch, settings):
     assert len(captured) == 2
     assert "line 1, column" in json.dumps(captured[1]["messages"])
     assert image_in(captured[0]) == image_in(captured[1])
+
+
+def test_missing_review_fields_are_actionable():
+    with pytest.raises(ReviewValidationError, match="Missing required review fields: decision"):
+        data = assessment()
+        del data["decision"]
+        validate_review(data, 1)
+
+
+def test_retry_context_does_not_repeat_invalid_review_payload(monkeypatch, settings):
+    bad = '{"decision": BROKEN_REVIEW_SENTINEL}'
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="submit_review", arguments={"review_json": bad}),
+            submit("CONTINUE", call_id="retry"),
+        ],
+    )
+    result = asyncio.run(run_critic(settings, task()))
+    assert not result.escalated
+    retry = json.dumps(captured[1]["messages"])
+    assert "BROKEN_REVIEW_SENTINEL" not in retry
+    assert "last_review_error" in retry
+    assert "line 1, column" in retry
+    assert image_in(captured[0]) == image_in(captured[1])
+    assert "BROKEN_REVIEW_SENTINEL" in json.dumps(result.trace)

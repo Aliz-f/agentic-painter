@@ -106,6 +106,9 @@ class AdkPaintingEngine:
         number = 0
         requests = 0
         turn_requests = 0
+        critic_requests = 0
+        critic_errors = 0
+        last_critic_error = None
         turn_started = started
         last_model_started = None
         recent_latency = []
@@ -139,6 +142,11 @@ class AdkPaintingEngine:
                     "active_round": number,
                     "active_stage": stage,
                     "painter_progress": painter_policy.metrics(),
+                    "critic_progress": {
+                        "model_requests": critic_requests,
+                        "rejected_reviews": critic_errors,
+                        "last_rejection": last_critic_error,
+                    },
                     "rounds": rounds,
                     "limits": {
                         "max_rounds": MAX_ROUNDS,
@@ -196,8 +204,8 @@ class AdkPaintingEngine:
                 del recent_latency[:-3]
                 last_model_started = None
 
-        def prepare(llm_request, author, png):
-            nonlocal requests, turn_requests, last_model_started
+        def prepare(llm_request, author, png, *, prior_history_chars=None):
+            nonlocal requests, turn_requests, last_model_started, critic_requests
             before_chars = history_text_chars(llm_request.contents)
             llm_request.contents, omitted = compact_history(
                 llm_request.contents,
@@ -206,6 +214,8 @@ class AdkPaintingEngine:
             )
             requests += 1
             turn_requests += 1
+            if author == CRITIC_NAME:
+                critic_requests += 1
             last_model_started = monotonic()
             arm_watchdog(author)
             emit(
@@ -216,12 +226,14 @@ class AdkPaintingEngine:
                 compacted_pairs=omitted,
                 turn_request=turn_requests,
                 original_history_chars=before_chars,
+                prior_history_chars=prior_history_chars,
                 sent_history_chars=history_text_chars(llm_request.contents),
             )
 
         def before_painter(context):
             nonlocal number, stage, snapshot, painter_summary, turn_requests
             nonlocal turn_started, painter_end_reason, painter_metrics, turn_deadline
+            nonlocal critic_requests, critic_errors, last_critic_error
             ensure_active()
             if stage != "ready" or number >= MAX_ROUNDS or escalated:
                 raise WorkflowError("Unexpected Painter turn.")
@@ -230,6 +242,9 @@ class AdkPaintingEngine:
             number += 1
             stage = "painting"
             painter_policy.start(number)
+            critic_requests = 0
+            critic_errors = 0
+            last_critic_error = None
             painter_end_reason = "model_summary"
             painter_metrics = {}
             turn_started = monotonic()
@@ -313,6 +328,7 @@ class AdkPaintingEngine:
                     "score": parsed.score,
                     "painter": painter_metrics,
                     "critic_model_requests": turn_requests,
+                    "critic_rejected_reviews": critic_errors,
                     "critic_elapsed_seconds": round(monotonic() - turn_started, 3),
                 }
             )
@@ -462,8 +478,9 @@ class AdkPaintingEngine:
                     raise WorkflowLimitError("critic_call_limit")
                 if monotonic() - turn_started >= request.critic_turn_seconds:
                     raise WorkflowLimitError("critic_turn_time_limit")
+                prior_chars = history_text_chars(llm_request.contents)
                 result = critic_model(context, llm_request)
-                prepare(llm_request, CRITIC_NAME, snapshot)
+                prepare(llm_request, CRITIC_NAME, snapshot, prior_history_chars=prior_chars)
                 return result
 
             painter.before_agent_callback = before_painter
@@ -514,6 +531,16 @@ class AdkPaintingEngine:
                                 )
                                 if event.author == PAINTER_NAME:
                                     journal.png_file("partial.png", canvas.png_bytes())
+                                elif (
+                                    event.author == CRITIC_NAME
+                                    and reply.name == "submit_review"
+                                    and (reply.response or {}).get("status") != "ok"
+                                ):
+                                    critic_errors += 1
+                                    last_critic_error = str(
+                                        (reply.response or {}).get("message", "Review rejected.")
+                                    )[:400]
+                                    status("running", "in_progress")
                             if part.text and not part.thought:
                                 source = (
                                     "runtime_guard"

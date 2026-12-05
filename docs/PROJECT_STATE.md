@@ -46,3 +46,6 @@ Exact dependency packages were resolved by uv in Actions; CI passed configuratio
 5. Update this document, roadmap, [changelog](../CHANGELOG.md) and any changed ADRs as part of the next PR.
 
 Suggested new-chat prompt: Continue Agentic Painter (https://github.com/Aliz-f/agentic-painter). Read AGENTS.md and docs/PROJECT_STATE.md, verify main/open PRs/CI, recover the current phase and continue with the relevant specification and tests. Preserve decisions and minimize Codex usage.
+
+
+Phase 07 follow-up: typed review transport passed 348 tests on both uv versions. Further isolate Critic requests from old tool history and malformed retry payloads; retain explicit current task, image, Painter summary and prior feedback. Add actionable validation diagnostics and Critic rejection metrics in summaries. No newer real-run artifacts supplied; current-head CI and real retest pending. See [WORKFLOW.md](WORKFLOW.md).
