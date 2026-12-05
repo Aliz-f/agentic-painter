@@ -175,14 +175,14 @@ Run the [easy, medium and hard benchmark](PAINTER_BENCHMARK.md) to compare quali
 
 The owner supplied three runs on the 209-test version (2026-12-05): easy completed (1/1 outer tools, 1/1 batches, 2 primitives, 15.922 s, 7766 reported tokens); medium completed (10/12 tools, 8/10 batches, 39 committed primitives, 274.032 s, 74648 tokens); hard running checkpoint (11/11 batches, 105 primitives, 386.42 s, 82753 reported tokens). The hard summary has no terminal status or final summary, so do not claim failure, timeout or completion. Uploaded WebP previews do not independently establish original PNG hashes. The run start timestamps are within 18 seconds; the runs overlap according to those timestamps and elapsed times, so latency comparisons with previous runs cannot isolate the code changes. Run the next tests sequentially.
 
-The medium errors are native validation failures at batch operations 4 and 7: rightmost polygon vertices x=215 and x=205. Other batch operations rolled back as designed. Preserve the exact rejected batch arrays in tests/fixtures/live_edge_batches.json. Before invoking the strict engine, the agent adapter geometrically intersects modestly overflowing convex polygon fills with the 0..199 image rectangle, using rational edge intersections and rounding only those intersections to the nearest pixel. The allowance is at most 32 pixels beyond each edge; no general clamping. Reject concave, degenerate, fully outside, rotated or outlined overflowing polygons rather than changing their geometry ambiguously. Exact coordinate 200 recovery remains compatible; all non-polygon primitives retain their prior bounds. All inner operations remain atomic and corrections appear in tool results. The engine itself still rejects every out-of-bounds coordinate.
+The medium errors are native validation failures at batch operations 4 and 7: rightmost polygon vertices x=215 and x=205. Other batch operations rolled back as designed. Preserve the exact rejected batch arrays in tests/fixtures/live_edge_batches.json. Before invoking the strict engine, the agent adapter geometrically intersects modestly overflowing convex polygon fills with the 0..199 image rectangle, using rational edge intersections and rounding only those intersections to the nearest pixel. The allowance is at most 32 pixels beyond each edge; no general clamping. Reject concave, degenerate, fully outside, rotated or outlined overflowing polygons rather than changing their geometry ambiguously. Exact coordinate 200 recovery remains compatible; at that stage all non-polygon primitives retained their prior bounds. See the later polyline endpoint fix below. All inner operations remain atomic and corrections appear in tool results. The engine itself still rejects every out-of-bounds coordinate.
 
 The hard trace contains repeated tree, pond and bridge operations; drawing the lower half of an ellipse arc and then filling an ellipse does not create an open upward arch. Tool descriptions now explicitly state that arc 180..360 is upper half, 0..180 lower half. Prompt guidance favors recognizable essential shapes, restrained detail, intentional openings, subdued reflections, one focused review and small targeted repairs over repeated redraws. Repeat auditing counts normalized committed primitives with equivalent explicit/default arguments, but never suppresses deliberate repeated strokes. The standalone demo reserves a response for completion by providing a finish_now recommendation based on recent observed model response durations, remaining time and call budgets; this is guidance only, not a synthetic completion or guarantee. Existing hard timeout and ADK limits remain authoritative.
 
 ```mermaid
 flowchart TD
   A[Model selected drawing] --> B[Type and structure normalization]
-  B --> C[Bounded convex polygon clipping]
+  B --> C[Bounded polygon and terminal polyline clipping]
   C --> D[Strict engine and atomic batch]
   D --> E[Audit repeated committed operations]
   D --> F[Actual current PNG]
@@ -194,3 +194,17 @@ flowchart TD
 ```
 
 The latest demo conservatively omits eligible older complete tool exchanges from the outbound request only, above a soft text-size threshold of 12000 characters. It retains all task text, current image, progress and the latest three eligible exchanges, and does not remove unmatched or mixed text/tool messages. It logs max_sent_history_text_chars, history_compaction_requests, max_omitted_tool_exchanges and repeated_primitive_operations. Old call/result pairs remain in the native session and complete journal. This can reduce redundant history but may not engage when there are no eligible pairs; it does not guarantee lower latency, tokens or artistic quality. Future multi-agent context strategy remains separate. No extra model requests, new tools or dependencies. Repeat the same benchmark prompts on the revised version before owner review.
+
+## Garden endpoint clipping follow-up
+
+The owner supplied a new running garden checkpoint (run c94f26b7a94f46ea8c652824976e7b4a): 9/10 successful batches, 92 committed primitives, 31 repeated primitives, 496.115 seconds, 79542 reported tokens. Batch 2 operation 3 contained polyline points [[30,40],[10,30],[-10,40]] and failed native x-coordinate validation, rolling back all eleven operations. The next batch recovered. The new adapter clips the terminal segment at [0,35], retaining the other vertices, stroke parameters and atomic transaction. It uses exact rational intersections and nearest-pixel rounding, within the existing 32-pixel edge allowance. It handles either or both endpoints when all interior points are inside and at least one vertex is inside. Reject paths that leave and reenter through interior vertices, fully outside paths, excessive overrun and degenerate clipped paths; never connect separate visible runs. This clips the centerline rather than rendering an unrestricted thick stroke, so the precise edge cap can differ. The canvas engine still rejects all outside vertices. No new tools or dependencies. The exact eleven-operation batch is retained in tests/fixtures/live_polyline_batch.json for native ADK replay; direct calls are tested too.
+
+Request compaction activated on five requests (maximum original history 20031 characters versus maximum sent 11603, not directly comparable token counts). The last request recommended finish_now=true with 103 seconds remaining; the supplied trace ends before its response. Do not infer completion or timeout. Repeated operations remain an artistic efficiency concern, and model response time dominates total elapsed time. No additional prompt or context-policy change in this targeted fix. Independent critique/refinement belongs to the later phases.
+
+```mermaid
+flowchart LR
+  A[Inside vertex 10,30] --> B[Outside endpoint -10,40]
+  B --> C[Intersect left edge x=0]
+  C --> D[Normalized endpoint 0,35]
+  D --> E[Strict engine and atomic batch]
+```
