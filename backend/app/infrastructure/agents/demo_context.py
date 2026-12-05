@@ -45,7 +45,10 @@ def _tool_keys(content, field):
 
 
 def compact_history(
-    contents: list[types.Content], *, char_limit: int = HISTORY_CHAR_LIMIT, retain_exchanges: int = RETAIN_EXCHANGES
+    contents: list[types.Content],
+    *,
+    char_limit: int = HISTORY_CHAR_LIMIT,
+    retain_exchanges: int = RETAIN_EXCHANGES,
 ) -> tuple[list[types.Content], int]:
     """Remove old, fully matched adjacent tool-call/result pairs only.
 

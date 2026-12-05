@@ -283,9 +283,10 @@ def test_background_restart_in_batch_is_atomic(monkeypatch, settings, tmp_path):
         arguments={
             "operations": json.dumps(
                 [
-                    {"tool": "draw_ellipse", "arguments": {
-                        "x1": 50, "y1": 50, "x2": 150, "y2": 150, "color": "#FF0000"
-                    }},
+                    {
+                        "tool": "draw_ellipse",
+                        "arguments": {"x1": 50, "y1": 50, "x2": 150, "y2": 150, "color": "#FF0000"},
+                    },
                     {"tool": "fill_background", "arguments": {"color": "#00FF00"}},
                 ]
             )
@@ -297,8 +298,11 @@ def test_background_restart_in_batch_is_atomic(monkeypatch, settings, tmp_path):
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
     assert image_in(captured[1]) == image_in(captured[2])
-    errors = [e for e in events(result.path) if e["kind"] == "tool_result"
-              and e["result"].get("stage") == "turn_guard"]
+    errors = [
+        e
+        for e in events(result.path)
+        if e["kind"] == "tool_result" and e["result"].get("stage") == "turn_guard"
+    ]
     assert len(errors) == 1
     assert "restart blocked" in errors[0]["result"]["message"]
     assert pixel((result.path / "round_001.png").read_bytes(), (0, 0)) == (0, 0, 255)
@@ -314,8 +318,15 @@ def test_refinement_rejects_broad_occlusion_and_preserves_local_edit(
     )
     captured = fake_provider(
         monkeypatch,
-        [drawing(), response("Background"), submit(), occlusion, circle(),
-         response("Local correction"), submit("STOP", 2)],
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            occlusion,
+            circle(),
+            response("Local correction"),
+            submit("STOP", 2),
+        ],
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
     assert image_in(captured[3]) == image_in(captured[4])
@@ -327,8 +338,11 @@ def test_refinement_rejects_broad_occlusion_and_preserves_local_edit(
 
 def test_tool_errors_cannot_consume_entire_turn(monkeypatch, settings, tmp_path):
     bad = [
-        response(tool="draw_batch", arguments={"operations": '[{"points Consider [[1,2]]}]'},
-                 call_id=f"bad{i}")
+        response(
+            tool="draw_batch",
+            arguments={"operations": '[{"points Consider [[1,2]]}]'},
+            call_id=f"bad{i}",
+        )
         for i in range(3)
     ]
     captured = fake_provider(monkeypatch, [drawing(), *bad, submit("STOP")])
@@ -347,7 +361,9 @@ def test_repeated_draw_operations_end_turn(monkeypatch, settings, tmp_path):
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
     assert len(captured) == 5
-    assert summary(result.path)["rounds"][0]["painter"]["end_reason"] == "painter_repeated_operations"
+    assert (
+        summary(result.path)["rounds"][0]["painter"]["end_reason"] == "painter_repeated_operations"
+    )
 
 
 def test_primitive_budget_is_hard_and_native_handoff(monkeypatch, settings, tmp_path):
@@ -364,9 +380,12 @@ def test_primitive_budget_is_hard_and_native_handoff(monkeypatch, settings, tmp_
 def test_empty_canvas_at_forced_limit_is_not_approval(monkeypatch, settings, tmp_path):
     fake_provider(
         monkeypatch,
-        [response(tool="draw_rectangle", arguments={
-            "x1": 0, "y1": 0, "x2": 2, "y2": 2, "color": "invalid"
-        })],
+        [
+            response(
+                tool="draw_rectangle",
+                arguments={"x1": 0, "y1": 0, "x2": 2, "y2": 2, "color": "invalid"},
+            )
+        ],
     )
     with pytest.raises(WorkflowLimitError, match="painter_no_artwork"):
         asyncio.run(
@@ -410,3 +429,30 @@ def test_time_boundary_hands_off_before_next_painter_request(monkeypatch, settin
         AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", painter_turn_seconds=30))
     )
     assert summary(result.path)["rounds"][0]["painter"]["end_reason"] == "painter_turn_time_limit"
+
+
+@pytest.mark.parametrize("agent", ["painter", "critic"])
+def test_hung_inflight_request_has_own_deadline(monkeypatch, settings, tmp_path, agent):
+    from google.adk.models.lite_llm import LiteLLMClient
+
+    replies = iter([drawing(), response("Background")] if agent == "critic" else [])
+
+    async def complete(*args, **kwargs):
+        try:
+            return next(replies)
+        except StopIteration:
+            await asyncio.sleep(10)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+    with pytest.raises(TimeoutError):
+        asyncio.run(
+            AdkPaintingEngine(settings, tmp_path).run(
+                RunRequest("Circle", timeout_seconds=30, model_request_seconds=1)
+            )
+        )
+    path = next(tmp_path.iterdir())
+    assert summary(path)["status"] == "interrupted"
+    assert summary(path)["stop_reason"] == f"{agent}_request_timeout"
+    assert (path / "round_001.png").exists() is (agent == "critic")
+    assert not list(path.glob("review_*.json"))
+    assert (path / "partial.png").exists()

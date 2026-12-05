@@ -27,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--painter-seconds", type=int, default=300)
     parser.add_argument("--refinement-seconds", type=int, default=180)
     parser.add_argument("--critic-seconds", type=int, default=150)
+    parser.add_argument("--model-request-seconds", type=int, default=150)
     parser.add_argument("--painter-tools", type=int, default=80)
     parser.add_argument("--painter-primitives", type=int, default=100)
     parser.add_argument("--refinement-primitives", type=int, default=50)
@@ -47,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
             painter_turn_seconds=args.painter_seconds,
             refinement_turn_seconds=args.refinement_seconds,
             critic_turn_seconds=args.critic_seconds,
+            model_request_seconds=args.model_request_seconds,
             max_painter_tools=args.painter_tools,
             max_painter_primitives=args.painter_primitives,
             max_refinement_primitives=args.refinement_primitives,

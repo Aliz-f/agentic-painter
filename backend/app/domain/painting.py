@@ -24,6 +24,7 @@ class RunRequest:
     painter_turn_seconds: int = 300
     refinement_turn_seconds: int = 180
     critic_turn_seconds: int = 150
+    model_request_seconds: int = 150
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50
@@ -45,6 +46,7 @@ class RunRequest:
             (self.painter_turn_seconds, 1800),
             (self.refinement_turn_seconds, 1800),
             (self.critic_turn_seconds, 600),
+            (self.model_request_seconds, 600),
             (self.max_painter_tools, 300),
             (self.max_painter_primitives, 300),
             (self.max_refinement_primitives, 300),

@@ -29,8 +29,7 @@ def is_background_reset(operation: dict) -> bool:
     return (
         name in {"draw_rectangle", "draw_gradient", "draw_rounded_rectangle"}
         and args.get("opacity", 1) >= 0.9
-        and (args.get("x1"), args.get("y1"), args.get("x2"), args.get("y2"))
-        == (0, 0, 199, 199)
+        and (args.get("x1"), args.get("y1"), args.get("x2"), args.get("y2")) == (0, 0, 199, 199)
     )
 
 
@@ -94,7 +93,9 @@ class PainterTurnPolicy:
         for operation in operations:
             if is_background_reset(operation):
                 if self.number > 1 or background or other:
-                    return self.reject("Full-canvas restart blocked; preserve art and repair locally.")
+                    return self.reject(
+                        "Full-canvas restart blocked; preserve art and repair locally."
+                    )
                 background = True
             else:
                 other = True

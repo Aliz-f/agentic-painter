@@ -28,8 +28,10 @@ def test_background_policy_does_not_mutate_failed_batches():
     canvas = Canvas()
     guard = PainterTurnPolicy(RunRequest("Test"), canvas)
     fill = {"tool": "fill_background", "arguments": {"color": "#0000FF"}}
-    line = {"tool": "draw_line", "arguments": {"x1": 0, "x2": 10, "y1": 0,
-            "y2": 10, "color": "#FF0000"}}
+    line = {
+        "tool": "draw_line",
+        "arguments": {"x1": 0, "x2": 10, "y1": 0, "y2": 10, "color": "#FF0000"},
+    }
     assert guard.authorize([line, fill])["stage"] == "turn_guard"
     assert guard.authorize([fill, line]) is None
     assert canvas.revision == 0
@@ -41,10 +43,14 @@ def test_cumulative_preview_blocks_several_individually_small_edits():
     canvas.fill_background("#0000FF")
     guard = PainterTurnPolicy(RunRequest("Test"), canvas)
     guard.start(2)
-    first = {"tool": "draw_rectangle", "arguments": {
-        "x1": 0, "y1": 0, "x2": 49, "y2": 199, "color": "#000000"}}
-    second = {"tool": "draw_rectangle", "arguments": {
-        "x1": 50, "y1": 0, "x2": 99, "y2": 199, "color": "#000000"}}
+    first = {
+        "tool": "draw_rectangle",
+        "arguments": {"x1": 0, "y1": 0, "x2": 49, "y2": 199, "color": "#000000"},
+    }
+    second = {
+        "tool": "draw_rectangle",
+        "arguments": {"x1": 50, "y1": 0, "x2": 99, "y2": 199, "color": "#000000"},
+    }
     assert guard.authorize([first]) is None
     canvas.draw_batch([first])
     guard.observe({"status": "ok"}, [first])
@@ -54,11 +60,17 @@ def test_cumulative_preview_blocks_several_individually_small_edits():
     assert significant_change(guard.initial_png, before) == 0.25
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"max_painter_calls": 0}, {"max_refinement_calls": 41},
-    {"max_critic_calls": True}, {"max_refinement_change": float("nan")},
-    {"max_refinement_change": 1.1},
-])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_painter_calls": 0},
+        {"max_refinement_calls": 41},
+        {"max_critic_calls": True},
+        {"max_refinement_change": float("nan")},
+        {"max_refinement_change": 1.1},
+        {"model_request_seconds": 0},
+    ],
+)
 def test_new_limit_validation(kwargs):
     with pytest.raises(ValueError):
         RunRequest(**kwargs)
