@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Phases 00–06 merged; [PR #7](https://github.com/Aliz-f/agentic-painter/pull/7) and main CI passed with 286 tests. Phase 07 native workflow is implemented on the phase branch in PR #8; initial 300-test CI and real native execution verified, but complex live runs exposed reliability and quality issues. Per-turn safeguards, comparative visual review and evidence verification added; real multi-round medium and hard collaboration observed. Artistic quality remains variable. Latest engineering closure CI, original-PNG verification and owner-approved merge remain pending. See [current project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–06 merged; Phase 07 native workflow delivered in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) and owner-authorized for closure after final checks. [376-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47581637856) passed both uv versions. Real multi-round Painter–Critic collaboration demonstrated, with variable artistic quality. Phase 08 persistence is next after merge; web UI and Docker are not yet implemented. See [current project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -39,7 +39,7 @@ Default subject: stylized northern lights over a snowy Finnish landscape with a 
 - [Roadmap](docs/ROADMAP.md)
 - [Development workflow](docs/DEVELOPMENT.md)
 
-Planning checks: run `python3 scripts/check_docs.py`. From Phase 02, the backend uses `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, and `uv run --locked pytest` from `backend/`. The generated, committed `backend/requirements.txt` preserves the course's exact pins for pip-compatible submission. The standalone diagnostic instructions and live observations are documented below; the Phase 07 CLI is described below; live assignment evidence, web UI and Docker instructions remain pending. Lehmus access requires university network/VPN. Keep the key in local environment only.
+Planning checks: run `python3 scripts/check_docs.py`. From Phase 02, the backend uses `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, and `uv run --locked pytest` from `backend/`. The generated, committed `backend/requirements.txt` preserves the course's exact pins for pip-compatible submission. The standalone diagnostic instructions and live observations are documented below; the Phase 07 CLI is described below; final assignment evidence verification, web UI and Docker instructions remain pending. Lehmus access requires university network/VPN. Keep the key in local environment only.
 
 ## Current executable diagnostic
 Use uv >=0.10.0,<1.0 (CI checks 0.10.0 and 0.13.13), copy `.env.example` to `.env` if it does not exist, and fill all three blank entries (MODEL_ID, API_BASE and LEHMUS_API_KEY) locally using the course values in the [specification](docs/SPEC.md) and your own key. Preserve existing .env values when updating. Both provider values are configurable; use the required course values for assignment runs. Connect to university network/VPN. From `backend/`, run `uv sync --locked` followed by `uv run --locked python -m app.probe`. See [foundation instructions](docs/FOUNDATION.md). This is a text-only diagnostic, not the painting application.
@@ -69,14 +69,18 @@ Evaluate a previously generated 200x200 RGB PNG without changing it. From backen
 
 Use the actual subject of the supplied image. The Critic submits one validated structured assessment and makes its own CONTINUE or STOP decision. The diagnostic saves reviewed.png, review.json on success, summary.json and conversation.jsonl. STOP invokes native ADK escalation only after storing the review; there is no production loop in this diagnostic. See [Critic documentation](docs/CRITIC.md) for testing and limits. Owner-reported live Critic reviews correctly accepted the simple completed image and rejected the blank and complex incomplete images. The tuned version passed all four owner-reported follow-up reviews, including a simulated round 2 with resolved feedback; see [Critic validation](docs/CRITIC.md). Phase 06 was squash-merged in PR #7.
 
-## Autonomous painting CLI (Phase 07 branch)
+## Autonomous painting CLI
 
 From backend/ with root .env configured and university network/VPN:
 
     uv sync --locked
     uv run --locked python -m app.main --subject "A red circle on a blue background" --max-llm-calls 60 --timeout 600
 
-A single native ADK LoopAgent orders Painter and Critic, with a maximum of 30 rounds and validated Critic-only early approval. Each turn uses actual image input. The output directory contains numbered round PNGs, full validated reviews, visible conversation, event records and summary. The CLI reports failure or interruption distinctly and keeps partial evidence. See [workflow documentation](docs/WORKFLOW.md) for all options and live validation procedure. Initial actual multi-agent artwork and feedback-transfer observations are recorded in [workflow live evidence](docs/WORKFLOW.md#initial-live-evidence-2026-12-05). New per-turn model/time/tool/primitive limits, native handoff, watchdog, stagnation protection and refinement pixel-change cap are configurable; repeat the live experiments before closure.
+A single native ADK LoopAgent orders Painter and Critic, with a maximum of 30 rounds and validated Critic-only early approval. Each turn uses actual image input. The output directory contains numbered round PNGs, full validated reviews, visible conversation, event records and summary. The CLI reports failure or interruption distinctly and keeps partial evidence. See [workflow documentation](docs/WORKFLOW.md) for all options and live validation procedure. Initial actual multi-agent artwork and feedback-transfer observations are recorded in [workflow live evidence](docs/WORKFLOW.md#initial-live-evidence-2026-12-05). New per-turn model/time/tool/primitive limits, native handoff, watchdog, stagnation protection and refinement pixel-change cap are configurable; repeat the live experiments on the final revision for final delivery evidence.
+
+### Observed real-model results
+
+The owner reported completed easy and two-round medium/hard runs. In one completed medium run, 22 prepared model requests and 69 committed drawing primitives produced two reviewed images without tool or review errors. Critic scores increased from 5 to 9, but the final image still had weak silhouettes and unnatural reflections. In the initial complex experiments, timeouts, repeated operations and malformed review arguments exposed reliability problems; subsequent guard and recovery changes reduced wasted work. These are actual observations, not a guarantee of artistic improvement. See [workflow evidence](docs/WORKFLOW.md#engineering-closure-checks) for run IDs and evidence limitations.
 
 ### Offline evidence verification
 
@@ -84,4 +88,4 @@ From backend/, verify a completed original run directory without invoking the mo
 
     uv run --locked python -m app.verify_run ../data/runs/RUN_ID
 
-The verifier checks original PNG bytes and hashes, numbered reviews, turn/request ordering, terminal status, and transcript consistency. This is also checked before the engine reports completion. It does not certify the artistic score or external provider authenticity. Retain the original PNGs, not chat-transcoded previews. See [workflow evidence](docs/WORKFLOW.md#engineering-closure-checks) for the actual experimental observations and remaining limitations.
+The verifier checks original PNG bytes and hashes, numbered reviews and their schema, turn/request ordering, terminal status, and transcript consistency. This is also checked before the engine reports completion. It does not certify the artistic score or external provider authenticity. Retain the original PNGs, not chat-transcoded previews. See [workflow evidence](docs/WORKFLOW.md#engineering-closure-checks) for the actual experimental observations and remaining limitations.

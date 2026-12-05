@@ -1,6 +1,6 @@
 # Project state — handoff
 
-Updated: 2026-12-05 | Repository: Aliz-f/agentic-painter | Architecture baseline: v1.0 frozen.
+Updated: 2026-12-06 | Repository: Aliz-f/agentic-painter | Architecture baseline: v1.0 frozen.
 
 ## Verified baseline
 - Phase 00 specification [PR #1](https://github.com/Aliz-f/agentic-painter/pull/1) reviewed by owner, documentation CI [passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427), squash merged to main (067d87f498ae663df46c496fdb938fe68774ca63).
@@ -21,22 +21,30 @@ flowchart LR
   D --> V[04 Vision validated]
   V --> P[05 Painter merged]
   P --> F[06 Critic merged]
-  F --> L[07 native loop branch]
-  L --> E[08 to 14 local UI and delivery]
+  F --> L[07 workflow closure PR]
+  L --> E[08 persistence next]
   classDef done fill:#d1fae5,stroke:#15803d,color:#14532d
   classDef active fill:#fef3c7,stroke:#b45309,color:#78350f
-  class A,B,C,D,V,P,F done
-  class L active
+  class A,B,C,D,V,P,F,L done
+  class E active
 ```
 
+## Phase 07 closure
+
+[PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) implements the native ordered Painter–Critic loop, 200x200 real PNG input, immutable numbered artifacts, CLI, bounded execution, safe drawing/review recovery, comparative review, runtime provenance, and completion/offline evidence verification. [376-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47581637856) passed all three jobs on both uv versions with 376 tests, 54 warnings and 57 formatted Python files. The final closure review adds saved-review schema verification and reconciles stale documentation; check the current PR head and main CI for final results.
+
+Owner-authorized closure on 2026-12-06: completed real easy/medium/hard runs demonstrate autonomous collaboration. Medium and hard terminal evidence shows two rounds and STOP in 12 and 17 prepared requests respectively; later medium 6e466e85d8ae43eeba2a971134df74e4 completed two rounds in 337.342 s, 22 requests, 69 primitives and zero tool/dispatch/review errors, with previous/current recorded image hashes agreeing. The images remain artistically limited and Critic approval can be overgenerous. Latest medium f507dc21694a4b7590f237f46b762814 reached round 4; final outcome not supplied. Complete history, exact evidence limits and observed failures are in [WORKFLOW.md](WORKFLOW.md). No fresh Lehmus run or original-byte local verifier output for the final revision was supplied. Owner authorizes merging based on existing real evidence, code review and passing CI; do not claim final submission P0 validation or artistic quality is complete. GitHub PR merge status is authoritative.
+
 ## Next action
-Phase 07 branch feat/phase-07-workflow implements native ordered Painter–Critic workflow and CLI; see [WORKFLOW.md](WORKFLOW.md). Initial CI detected one journal Ruff formatting issue; corrected. [code CI run 47569339686](https://github.com/Aliz-f/agentic-painter/actions/runs/47569339686) passed documentation and both uv jobs (300 tests, 11 expected LoopAgent deprecation warnings per job, 52 Python files formatted). No new dependencies. Initial owner-provided real full-run evidence: easy approved 10 in 16.836 s; medium timed out at 1800.037 s with one CONTINUE/7 review and partial second-turn regression; hard approved 9 in 1258.748 s after 269 drawing calls and five full fills. [Workflow evidence and hardening](WORKFLOW.md) records detailed findings. Hardening adds native bounded handoff, per-agent request/time/tool/primitive budgets, watchdog, exact-state stagnation, atomic restart and pixel-change protection, focused Painter/Critic guidance and regression tests. [Hardened CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47574236588) passed 325 tests. Interim owner retest: easy completed with STOP after five model requests, medium/hard still running; observed batch transport errors and a correctly blocked restart. Added differentiated batch diagnostics, bounded envelope recovery, explicit empty-array handoff after real progress, short-batch/direct-primitive guidance and tests; [batch-fix CI run 47575130710](https://github.com/Aliz-f/agentic-painter/actions/runs/47575130710) passed 338 tests. Subsequent medium run interrupted after five malformed Critic submissions, 17 requests total, no valid reviews; hard run reached round 4 with three CONTINUE reviews and two time-reserve handoffs. Added flat typed Critic review transport with strict pre-coercion validation, legacy compatibility and concise retry context. Full hard result and new live validation pending. Verify current-head CI in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8); local retest of hardened version required before closure. Main remains Phase 06 baseline until owner-approved squash merge. Phase 08 persistence is not started. Preserve exact dependency pins and previous agent contracts.
+
+After verifying PR #8 is merged and main CI is green, start Phase 08 from current main: SQLite/file persistence, event contract, one-active-run enforcement, isolation, restart reconciliation and explicit interrupted state. Do not start REST/SSE, UI or deployment early. Preserve the existing CLI/engine port, native agent order, dependency pins, and exact image contracts.
 
 ## Standing decisions
 Local-only Docker Compose (two containers, React/Vite and FastAPI/Uvicorn), no Nginx or production services; modular monolith and lightweight Clean Architecture; ADK Generator–Critic loop; 200x200 real PNG input to both agents; Critic-only early stop or 30 rounds. REST/SSE, SQLite plus local files, Figma after backend. uv and Ruff; short-lived branches, reviewed PRs and CI; graphical diagrams in Markdown; minimize Codex usage; retain required requirements.txt. Full decisions: [ADR index](decisions/README.md).
 
 ## Blockers and pending validation
-Exact dependency packages were resolved by uv in Actions; CI passed configuration and uv compatibility checks on 0.10.0 and 0.13.13.  ADK callback/image conversion passed pin-specific offline tests; owner-reported live text/vision probes passed. Real autonomous Painter completion is verified from owner-provided evidence; live scalar batch acceptance and successful execution are verified in the supplied test runs; the latest hard terminal status and live validation of the final endpoint recovery remain pending follow-up evidence; the standalone Critic has owner-reported successful live STOP and CONTINUE reviews; the tuned prompt passed all four owner-reported follow-up tests, including simulated resolved feedback; saved-round identity, full loop, Docker network connectivity and complete multi-agent transcript remain later acceptance gates. Three third-party Pydantic ReadOnly warnings are non-blocking; no dependency changes or global warning suppression. Hosted CI must not use Lehmus or Codex. Branch protection was not enabled at Phase 00/01 inspection; manually enforce PR and CI until enabled if available. Mermaid presence checked, not rendered syntax.
+
+No known code or dependency blocker to Phase 07 closure, subject to final-head CI. Remaining validation: run the final merged version locally on campus/VPN, preserve original PNGs and logs, run the offline verifier, record real visual observations (including failures) and confirm assignment evidence before final delivery. Latest hard terminal artifacts and latest medium terminal outcome remain unsupplied. Existing two-round live evidence establishes collaboration, not guaranteed visual improvement. No model calls in CI. SQLite transactional storage, crash/restart reconciliation, web concurrency and Docker networking are later phases. Keep expected third-party warnings visible and course pins unchanged. Branch protection was not enabled at Phase 00/01 inspection; manually enforce PR approval and passing checks. Mermaid presence is checked, not rendered syntax.
 
 ## New chat / agent recovery
 1. Open repository using connected GitHub access. Read root [AGENTS.md](../AGENTS.md) and this file.
@@ -46,14 +54,3 @@ Exact dependency packages were resolved by uv in Actions; CI passed configuratio
 5. Update this document, roadmap, [changelog](../CHANGELOG.md) and any changed ADRs as part of the next PR.
 
 Suggested new-chat prompt: Continue Agentic Painter (https://github.com/Aliz-f/agentic-painter). Read AGENTS.md and docs/PROJECT_STATE.md, verify main/open PRs/CI, recover the current phase and continue with the relevant specification and tests. Preserve decisions and minimize Codex usage.
-
-
-Phase 07 follow-up: typed review transport passed 348 tests on both uv versions. Further isolate Critic requests from old tool history and malformed retry payloads; retain explicit current task, image, Painter summary and prior feedback. Add actionable validation diagnostics and Critic rejection metrics in summaries. Isolated-context CI passed 352 tests ([run 47576277520](https://github.com/Aliz-f/agentic-painter/actions/runs/47576277520)). Subsequent owner terminal results: medium completed two rounds in 12 model requests with two rejected Critic submissions; hard completed two rounds in 17 requests with two blocked background restarts. Added explicit background-reset permission/operation diagnostics and current-round review-field contract to reduce remaining avoidable rejections. Exact checked-out version, review arguments, scores, images and full logs not yet supplied. Current-head CI and local retest/visual validation remain pending. See [WORKFLOW.md](WORKFLOW.md).
-
-Phase 07 latest follow-up: prior 356-test CI passed. Owner's next medium and hard experiments reached round 2; medium malformed batch JSON twice, hard rejected initial second background layer. Implement bounded two-base initialization and one direct-only recovery request after adapter-validation error; keep permanent two-failure breaker, atomicity, and refinement protection. See [WORKFLOW.md](WORKFLOW.md). Latest local terminal outcomes, full artifacts and current-head CI pending.
-
-Phase 07 visual follow-up: owner medium completed two rounds (22 requests, 289.014 s, scores 6/9) but previews show overlarge trees and overapproval. Hard exported while running (three CONTINUE reviews, 4/5/4; bridge/bamboo repairs repeatedly ineffective). Full traces expose lower-half arc usage, opaque repair overlays, malformed coordinate arrays and uncounted unavailable-tool dispatch errors. Add bounded previous-image reference to Critic, repair history and geometry guidance, dispatch accounting, and request-only failed batch pruning; exact current PNG, native stop and all limits preserved. Latest code CI and real comparison retest pending. See [WORKFLOW.md](WORKFLOW.md).
-
-Phase 07 engineering closure: prior CI passed 360 tests. Latest medium owner evidence: two rounds, 22 requests, 69 primitives, zero tool/dispatch errors and genuine STOP; weak artwork and overly generous Critic scoring remain limitations. Added runtime provenance, fresh active-run checkpoints, no-drawing interruption, precise blocked invocation metrics, provider-timeout distinction, pre-completion evidence integrity gate and offline verifier. Current-head CI and original-PNG local verification pending. No new dependencies, model or architecture changes; no merge or Phase 08 work yet.
-
-Phase 07 follow-up: owner medium run reached round 4 with valid reviews, but repeated cumulative pixel-budget rejections and an interior polyline error wasted requests. Added explicit net pixel budget and projected-change diagnostics, direct-only recovery after batch policy rejection without breaker penalty, and actionable interior-vertex diagnostics. Prior 375-test CI passed; current-head CI and local retest pending. Preserve all limits and native architecture.

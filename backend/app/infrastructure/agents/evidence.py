@@ -7,6 +7,7 @@ from pathlib import Path
 from platform import python_version
 
 from app.domain.painting import MAX_ROUNDS
+from app.infrastructure.agents.critic import ReviewValidationError, validate_review
 from app.infrastructure.agents.vision import png_part, snapshot_sha256
 from app.infrastructure.agents.workflow_journal import CONVERSATION_KINDS
 
@@ -138,6 +139,11 @@ def _verify_run(path, manifest, pending_completion):
         png_part(png)
         digest = snapshot_sha256(png)
         review = json.loads((path / review_name).read_text(encoding="utf-8"))
+        try:
+            require(isinstance(review, dict), f"Round {n}: review must be an object.")
+            validate_review({key: value for key, value in review.items() if key != "image_sha256"}, n)
+        except ReviewValidationError as exc:
+            raise EvidenceError(f"Round {n}: saved review violates the review schema.") from exc
         snapshot_event, review_event = snapshots[n - 1], reviews[n - 1]
         painter_start, critic_start = starts[(n - 1) * 2 : n * 2]
         require(

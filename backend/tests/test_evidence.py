@@ -107,3 +107,20 @@ def test_verifier_refuses_incomplete_run(completed, capsys):
     path.write_text(json.dumps(data))
     assert main([str(completed)]) == 1
     assert "not completed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("invalid", [{"rationale": ""}, {"issues": "not an array"}])
+def test_consistently_recorded_invalid_review_is_rejected(completed, invalid):
+    path = completed / "review_002.json"
+    review = json.loads(path.read_text())
+    review.update(invalid)
+    path.write_text(json.dumps(review))
+    for name in ("events.jsonl", "conversation.log"):
+        path = completed / name
+        entries = [json.loads(line) for line in path.read_text().splitlines()]
+        for entry in entries:
+            if entry["kind"] == "review" and entry["round_number"] == 2:
+                entry["review"] = review
+        path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+    with pytest.raises(EvidenceError, match="saved review violates the review schema"):
+        verify_run(completed)
