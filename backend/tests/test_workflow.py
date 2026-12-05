@@ -7,6 +7,7 @@ from test_critic import assessment, submit
 from test_painter import fake_provider, images_in, pixel, response
 
 from app.domain.painting import MAX_ROUNDS, RunRequest
+from app.infrastructure.agents.evidence import EvidenceError, verify_run
 from app.infrastructure.agents.workflow import (
     AdkPaintingEngine,
     WorkflowLimitError,
@@ -123,6 +124,7 @@ def test_native_cap_preserves_last_continue(monkeypatch, settings, tmp_path):
     assert len(list(result.path.glob("review_*.json"))) == 30
     assert json.loads((result.path / "review_030.json").read_text())["decision"] == "CONTINUE"
     assert summary(result.path)["rounds_completed"] == 30
+    assert verify_run(result.path)["rounds"] == 30
 
 
 def test_invalid_review_retries_without_early_exit(monkeypatch, settings, tmp_path):
@@ -805,3 +807,81 @@ def test_malformed_batch_text_not_replayed_after_failure(monkeypatch, settings, 
     assert "Invalid batch JSON" in json.dumps(captured[2]["messages"])
     assert "BROKEN_BATCH_SENTINEL" in (result.path / "conversation.log").read_text()
     assert any(e.get("failed_batch_pairs_omitted", 0) > 0 for e in events(result.path))
+
+
+def test_first_turn_summary_without_drawing_cannot_be_approved(monkeypatch, settings, tmp_path):
+    captured = fake_provider(monkeypatch, [response("I finished the circle")])
+    with pytest.raises(WorkflowLimitError, match="painter_no_artwork"):
+        asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    path = next(tmp_path.iterdir())
+    assert len(captured) == 1
+    assert summary(path)["status"] == "interrupted"
+    assert summary(path)["stop_reason"] == "painter_no_artwork"
+    assert not list(path.glob("round_*.png"))
+    assert not list(path.glob("review_*.json"))
+
+
+def test_completion_rejects_snapshot_changed_during_review(monkeypatch, settings, tmp_path):
+    from google.adk.models.lite_llm import LiteLLMClient
+
+    replies = iter([drawing(), response("Background"), submit("STOP")])
+    calls = 0
+
+    async def complete(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            path = next(tmp_path.iterdir())
+            (path / "round_001.png").write_bytes(b"corrupted")
+        return next(replies)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+    with pytest.raises(EvidenceError):
+        asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    path = next(tmp_path.iterdir())
+    assert summary(path)["status"] == "failed"
+    assert summary(path)["stop_reason"] == "EvidenceError"
+    assert (path / "partial.png").exists()
+    assert [e["status"] for e in events(path) if e["kind"] == "run_end"] == ["failed"]
+
+
+def test_live_checkpoint_matches_active_model_request(monkeypatch, settings, tmp_path):
+    from google.adk.models.lite_llm import LiteLLMClient
+
+    replies = iter([drawing(), response("Background"), submit("STOP")])
+    seen = []
+
+    async def complete(*args, **kwargs):
+        path = next(tmp_path.iterdir())
+        metadata = summary(path)
+        seen.append((metadata["active_round"], metadata["active_stage"]))
+        assert metadata["status"] == "running"
+        assert metadata["model_requests_prepared"] == len(seen)
+        assert metadata["provenance"]["packages"]["google-adk"] == "2.14.1"
+        return next(replies)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert seen == [(1, "painting"), (1, "painting"), (1, "reviewing")]
+    assert verify_run(result.path)["rounds"] == 1
+
+
+def test_native_stop_on_final_allowed_round_has_priority(monkeypatch, settings, tmp_path):
+    replies = []
+    for n in range(1, MAX_ROUNDS + 1):
+        replies.extend(
+            [
+                response(
+                    tool="draw_points",
+                    arguments={"points": [[n, 10]], "color": "#0000FF", "radius": 1},
+                    call_id=f"draw{n}",
+                ),
+                response(f"Painter round {n}"),
+                submit("STOP" if n == MAX_ROUNDS else "CONTINUE", n, call_id=f"review{n}"),
+            ]
+        )
+    fake_provider(monkeypatch, replies)
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert result.rounds == MAX_ROUNDS
+    assert result.stop_reason == "critic_approved"
+    assert verify_run(result.path)["stop_reason"] == "critic_approved"

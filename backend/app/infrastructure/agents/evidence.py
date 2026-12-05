@@ -25,9 +25,7 @@ def require(condition, message):
 def provenance(painter_instruction: str, critic_instruction: str) -> dict:
     """Fingerprint source and effective prompts without capturing secrets or host paths."""
     root = Path(__file__).resolve().parents[3]
-    sources = sorted(
-        [*(root / "app").rglob("*.py"), *(root / "prompts").glob("*.txt")]
-    )
+    sources = sorted([*(root / "app").rglob("*.py"), *(root / "prompts").glob("*.txt")])
     digest = sha256()
     for path in sources:
         name = path.relative_to(root).as_posix().encode()
@@ -146,12 +144,17 @@ def _verify_run(path, manifest, pending_completion):
             snapshot_event["round_number"] == review_event["round_number"] == n
             and snapshot_event["author"] == "painter"
             and review_event["author"] == "critic"
-            and last_review_sequence < painter_start["sequence"]
-            < snapshot_event["sequence"] < critic_start["sequence"] < review_event["sequence"],
+            and last_review_sequence
+            < painter_start["sequence"]
+            < snapshot_event["sequence"]
+            < critic_start["sequence"]
+            < review_event["sequence"],
             f"Round {n}: snapshot/review order mismatch.",
         )
         require(
-            digest == item["image_sha256"] == review["image_sha256"]
+            digest
+            == item["image_sha256"]
+            == review["image_sha256"]
             == snapshot_event["image_sha256"]
             and review["round_number"] == n
             and review == review_event["review"]
@@ -159,16 +162,16 @@ def _verify_run(path, manifest, pending_completion):
             and review["decision"] == item["decision"],
             f"Round {n}: saved image or review disagrees with recorded evidence.",
         )
-        expected_decision = (
-            "STOP" if n == count and reason == "critic_approved" else "CONTINUE"
-        )
+        expected_decision = "STOP" if n == count and reason == "critic_approved" else "CONTINUE"
         require(item["decision"] == expected_decision, f"Round {n}: inconsistent decision.")
         painter_requests = [
-            event for event in requests
+            event
+            for event in requests
             if event["round_number"] == n and event["author"] == "painter"
         ]
         critic_requests = [
-            event for event in requests
+            event
+            for event in requests
             if event["round_number"] == n and event["author"] == "critic"
         ]
         counted_requests += len(painter_requests) + len(critic_requests)
@@ -178,15 +181,19 @@ def _verify_run(path, manifest, pending_completion):
             f"Round {n}: model request counts do not match.",
         )
         require(
-            all(painter_start["sequence"] < event["sequence"] < snapshot_event["sequence"]
-                for event in painter_requests)
-            and all(critic_start["sequence"] < event["sequence"] < review_event["sequence"]
+            all(
+                painter_start["sequence"] < event["sequence"] < snapshot_event["sequence"]
+                for event in painter_requests
+            )
+            and all(
+                critic_start["sequence"] < event["sequence"] < review_event["sequence"]
                 and event["image_sha256"] == digest
                 and (
                     ("previous_image_sha256" not in event and not manifest.get("evidence_version"))
                     or event.get("previous_image_sha256") == previous_hash
                 )
-                for event in critic_requests),
+                for event in critic_requests
+            ),
             f"Round {n}: request ordering or image identity mismatch.",
         )
         require(

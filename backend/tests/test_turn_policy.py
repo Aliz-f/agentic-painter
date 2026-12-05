@@ -22,6 +22,8 @@ def test_consecutive_errors_bound_even_parallel_tool_groups():
     assert guard.reason == "painter_consecutive_errors"
     assert guard.begin_attempt()["stage"] == "turn_guard"
     assert guard.attempts == 5
+    assert guard.metrics()["tool_invocations"] == 6
+    assert guard.metrics()["tool_errors"] == 6
 
 
 def test_background_policy_does_not_mutate_failed_batches():
