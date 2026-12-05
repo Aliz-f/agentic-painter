@@ -75,19 +75,25 @@ def test_dynamic_progress_metrics_and_snapshot_hashes(monkeypatch, settings, tmp
 
 def test_native_adk_multiple_calls_preserve_layer_order(monkeypatch, settings):
     calls = [
-        {"id": "background", "type": "function", "function": {
-            "name": "fill_background", "arguments": json.dumps({"color": "#0000FF"})
-        }},
-        {"id": "foreground", "type": "function", "function": {
-            "name": "draw_ellipse", "arguments": json.dumps(BATCH[1]["arguments"])
-        }},
+        {
+            "id": "background",
+            "type": "function",
+            "function": {"name": "fill_background", "arguments": json.dumps({"color": "#0000FF"})},
+        },
+        {
+            "id": "foreground",
+            "type": "function",
+            "function": {"name": "draw_ellipse", "arguments": json.dumps(BATCH[1]["arguments"])},
+        },
     ]
     reply = ModelResponse(
-        choices=[{
-            "index": 0,
-            "message": {"role": "assistant", "content": None, "tool_calls": calls},
-            "finish_reason": "tool_calls",
-        }]
+        choices=[
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": None, "tool_calls": calls},
+                "finish_reason": "tool_calls",
+            }
+        ]
     )
     captured = fake_provider(monkeypatch, [reply, response("Painted two layers.")])
     result = asyncio.run(run_painter(settings, PainterRequest("A red circle on blue")))

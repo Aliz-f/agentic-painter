@@ -205,7 +205,9 @@ async def run_painter(
                     "batch_failures": batch_failures,
                     "batch_operations_committed": batch_operations,
                     "argument_corrections": argument_corrections,
-                    "primitive_operations_committed": successful_tools - batch_successes + batch_operations,
+                    "primitive_operations_committed": successful_tools
+                    - batch_successes
+                    + batch_operations,
                     "unchanged_tools": unchanged_tools,
                     "tool_duration_ms": round(tool_duration_ms, 3),
                     "model_response_duration_ms": round(model_duration_ms, 3),
@@ -264,7 +266,9 @@ async def run_painter(
                 "approx_remaining_tool_calls": max(0, max_tool_calls - tool_calls),
                 "successful_tools": successful_tools,
                 "batch_available": batch_available,
-                "seconds_remaining_estimate": max(0, int(timeout_seconds - (monotonic() - started))),
+                "seconds_remaining_estimate": max(
+                    0, int(timeout_seconds - (monotonic() - started))
+                ),
             }
             # This context is transient and not appended to persistent conversation history.
             llm_request.contents = [
@@ -284,8 +288,16 @@ async def run_painter(
             )
             history_chars = sum(
                 len(part.text or "")
-                + (len(json.dumps(part.function_call.args or {}, default=str)) if part.function_call else 0)
-                + (len(json.dumps(part.function_response.response or {}, default=str)) if part.function_response else 0)
+                + (
+                    len(json.dumps(part.function_call.args or {}, default=str))
+                    if part.function_call
+                    else 0
+                )
+                + (
+                    len(json.dumps(part.function_response.response or {}, default=str))
+                    if part.function_response
+                    else 0
+                )
                 for content in llm_request.contents
                 for part in content.parts or []
             )
@@ -306,7 +318,11 @@ async def run_painter(
 
         def after_model_callback(callback_context, llm_response):
             nonlocal model_duration_ms, model_responses, request_started
-            elapsed = round((monotonic() - request_started) * 1000, 3) if request_started is not None else None
+            elapsed = (
+                round((monotonic() - request_started) * 1000, 3)
+                if request_started is not None
+                else None
+            )
             request_started = None
             model_responses += 1
             if elapsed is not None:
@@ -320,7 +336,14 @@ async def run_painter(
                     usage_counts[name] = usage_counts.get(name, 0) + value
                     usage_reports[name] = usage_reports.get(name, 0) + 1
             if journal is not None:
-                emit({"kind": "model_response", "number": model_responses, "duration_ms": elapsed, "reported_tokens": reported})
+                emit(
+                    {
+                        "kind": "model_response",
+                        "number": model_responses,
+                        "duration_ms": elapsed,
+                        "reported_tokens": reported,
+                    }
+                )
             return None
 
         agent.before_model_callback = before_model_callback
