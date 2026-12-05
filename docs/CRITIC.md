@@ -27,15 +27,15 @@ The model chooses a decision and submits it using one scalar JSON-text parameter
 |---|---|
 | round_number | Integer 1..30 matching current round |
 | strengths | List of 0..8 nonblank strings |
-| issues | List of 0..8 nonblank strings |
-| suggestions | List of 0..8 nonblank strings |
+| issues | List of 0..5 nonblank strings, most important first |
+| suggestions | List of 0..5 nonblank strings, most important first |
 | decision | Exact CONTINUE or STOP |
 | rationale | Nonblank explanation, max 1500 characters |
 | score | Optional finite 0..10 number or null |
 
-Each list item is at most 500 characters. JSON text is bounded to 16000 characters; unknown fields, duplicates, malformed input, wrong round, invalid score and empty CONTINUE issues/suggestions are rejected. No automatic decision correction or numerical score threshold. STOP may contain minor issues or suggestions; the model judges whether the artwork is sufficiently complete. Semantic specificity and visual correctness still depend on the model. The adapter adds image_sha256 from actual input bytes; the model does not supply or guess it.
+Each list item is at most 500 characters. JSON text is bounded to 16000 characters; unknown fields, duplicate JSON keys, duplicate list entries (case/whitespace normalized for comparison), malformed input, wrong round, invalid score and empty CONTINUE issues/suggestions are rejected. The adapter preserves model-provided list order, not a programmatically inferred ranking. No automatic decision correction or numerical score threshold. STOP may contain minor issues or suggestions; the model judges whether the artwork is sufficiently complete. Semantic specificity and visual correctness still depend on the model. The adapter adds image_sha256 from actual input bytes; the model does not supply or guess it.
 
-The external prompt evaluates subject/style, recognizable essential shapes, composition, colors, contrast, lighting, depth when relevant and details. It asks for region-specific feasible repairs and preservation of successful elements. No predetermined approval, minimum rounds, fixed score threshold or arbitrary perfectionism. A plain text STOP is never approval.
+The external prompt evaluates subject/style, recognizable essential shapes, composition, colors, contrast, lighting, depth when relevant and details. It asks for region-specific feasible repairs in priority order, explicit preservation of successful elements, and a short list of 3..5 targeted improvements when justified by complexity (fewer for simple tasks). When prior feedback is supplied, assess each earlier issue against current pixels; do not repeat resolved issues, but explain still-material unresolved problems. Match expectations to the 200x200 canvas and available drawing primitives. These are semantic instructions, not automatically verified visual claims. No predetermined approval, minimum rounds, fixed score threshold or arbitrary perfectionism. A plain text STOP is never approval.
 
 ## Native termination and state
 
@@ -76,6 +76,45 @@ The unique data/critic-demos directory stores reviewed.png (exact bytes), review
 
 Run the standard uv locked sync, Ruff and pytest checks. The native ADK/LiteLlm tests mock only external completion. Check both decisions, schema, malformed/wrong-round feedback, exact image transport, persisted review, retry without escalation, plain-text STOP rejection and round reset with a test-only native LoopAgent. No real model requests in CI.
 
-For local live validation, review a previously completed simple red circle on blue, an incomplete painting of the same subject (use an observed intermediate PNG that lacks the circle, not a fabricated assignment result), and a complex completed painting with its original subject and style. Expect a satisfactory simple image may earn STOP, and a missing essential object should earn CONTINUE with concrete feedback. Do not force decisions in prompts. Record actual outputs, latency, decision, image hash and qualitative observations. The complex image may legitimately earn either decision. A schema-valid response is not evidence that the evaluation is correct; inspect the actual image. No provider execution has been performed for this phase yet.
+For local live validation, review a previously completed simple red circle on blue, an incomplete painting of the same subject (use an observed intermediate PNG that lacks the circle, not a fabricated assignment result), and a complex completed painting with its original subject and style. Expect a satisfactory simple image may earn STOP, and a missing essential object should earn CONTINUE with concrete feedback. Do not force decisions in prompts. Record actual outputs, latency, decision, image hash and qualitative observations. The complex image may legitimately earn either decision. A schema-valid response is not evidence that the evaluation is correct; inspect the actual image. The owner has supplied four successful live review outputs, recorded below. The tuned prompt and stricter list checks have not yet been rerun with the real provider.
 
 Phase 07 remains responsible for complete native Painter–Critic ordered refinement, saved round identity, final termination reason, cap and real two-agent evidence.
+
+## Live validation and final tuning (2026-12-05)
+
+The owner reported four standalone diagnostic completions using the course model before the final prompt refinement. Each ended with PASS: validated review. No raw image or diagnostic files were supplied in this turn, so hashes and decisions below are transcribed from the owner-provided terminal output; durations, raw events and independent file hash verification are unavailable.
+
+| Input | Run ID | Decision | Score | Observed behavior |
+|---|---|---|---:|---|
+| Completed red circle on blue | 063669638ee9487aafb1a45c3a0ab11d | STOP | 10 | Correct subject, edges, contrast and centering |
+| Same image at revision 1 | 417e8f607bc14569b73098cdc51939cb | STOP | 10 | Consistent approval; not a distinct incomplete image |
+| Completed Painter turn, Japanese garden | 8eff0995702d4ffba9f5803672a018b1 | CONTINUE | 3 | Identified bridge, reflections, bamboo and foliage weaknesses; proposed targeted changes |
+| Initial white canvas at revision 0 | 6a52333c67b544b5a9b3630c3646b837 | CONTINUE | 0 | Correctly identified missing red circle and blue background |
+
+The first two share the exact reported SHA-256 c27b31283a406bc53d24cc7efe48e6abd156756c7278f8fc08b382a5bce08591 because revision 1 was an atomic completed batch. Garden hash: 4d96b30b1ebcafdee6dfd1c0cbae99acb14c774acc37f0d44e29061c8a58760a. Blank hash: c3f5efc687fc0ed6be5a5d7f1ca295654459bdfc88f89bcbfb27164edff3e0c8. Four assessments of three distinct images demonstrate both valid native decisions and visual subject sensitivity, not broad statistical reliability or actual multi-round improvement.
+
+### Score calibration
+
+| Score | Interpretation |
+|---|---|
+| 0..2 | Blank or most essential elements missing |
+| 3..4 | Recognizable sketch with substantial weaknesses |
+| 5..6 | Adequate major elements; important refinements needed |
+| 7..8 | Good and coherent; largely meets task |
+| 9..10 | Excellent and complete for requested complexity |
+
+Scores remain optional, subjective and independent of termination. Do not inflate scores or enforce monotonic improvement. The prompt prioritizes missing essentials, legibility and then details; it favors explicit spatial/action guidance and preservation of good regions. Keep the existing JSON fields and native stop semantics. Enforce at most five issues and five suggestions, at most eight strengths, and no duplicate entries; one issue and one suggestion suffice for CONTINUE. Do not force three improvements on simple artwork. Native model-call exhaustion is recorded as interrupted / model_call_limit, not an accepted review. Initial CI reported Ruff formatting failures in five files; the final branch corrects them and adds validation/priority/context and model-limit regression tests.
+
+```mermaid
+flowchart TD
+  A[Current image and prior feedback] --> B[Check actual subject coverage]
+  B --> C[Recognize resolved issues and strengths]
+  C --> D[Rank remaining issues and feasible repairs]
+  D --> E[Calibrate optional score independently]
+  E --> F[Validated ordered review]
+  F --> G{Visual decision}
+  G -->|CONTINUE| H[Targeted feedback for next round]
+  G -->|STOP| I[Store final review then native exit]
+```
+
+Re-test the same completed red circle, revision zero blank and garden with the updated prompt. Optionally test the completed circle at round 2 with prior feedback describing the missing circle and blue background, checking that the resolved issue is not repeated. The standalone prompt must not be forced to choose a decision. Phase 07 will validate actual multi-round improvement and feedback consumption. No new dependencies or external model calls in CI.
