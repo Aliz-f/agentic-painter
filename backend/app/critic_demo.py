@@ -13,6 +13,7 @@ from time import monotonic
 from typing import Any
 from uuid import uuid4
 
+from google.adk.agents.invocation_context import LlmCallsLimitExceededError
 from google.adk.agents.run_config import RunConfig
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
@@ -139,7 +140,9 @@ async def run_critic(
         sessions = InMemorySessionService()
         session = await sessions.create_session(app_name=APP_NAME, user_id=USER_ID)
         runner = Runner(agent=agent, app_name=APP_NAME, session_service=sessions)
-        message = types.Content(role="user", parts=[types.Part(text="Evaluate the supplied artwork.")])
+        message = types.Content(
+            role="user", parts=[types.Part(text="Evaluate the supplied artwork.")]
+        )
         async with asyncio.timeout(timeout_seconds):
             async with aclosing(
                 runner.run_async(
@@ -150,6 +153,8 @@ async def run_critic(
                 )
             ) as events:
                 async for event in events:
+                    if event.error_code == "LlmCallsLimitExceededError":
+                        raise CriticError("model_call_limit")
                     if event.error_code or event.error_message:
                         raise CriticError("ADK returned an error event.")
                     if event.actions.escalate:
@@ -207,6 +212,18 @@ async def run_critic(
         reason = "timeout" if isinstance(exc, TimeoutError) else "cancelled"
         emit({"kind": "run_end", "status": "interrupted", "reason": reason})
         status("interrupted", reason)
+        raise
+    except LlmCallsLimitExceededError:
+        emit({"kind": "run_end", "status": "interrupted", "reason": "model_call_limit"})
+        status("interrupted", "model_call_limit")
+        raise
+    except CriticError as exc:
+        if str(exc) == "model_call_limit":
+            emit({"kind": "run_end", "status": "interrupted", "reason": "model_call_limit"})
+            status("interrupted", "model_call_limit")
+        else:
+            emit({"kind": "run_end", "status": "failed", "reason": "CriticError"})
+            status("failed", "CriticError")
         raise
     except Exception as exc:
         emit({"kind": "run_end", "status": "failed", "reason": type(exc).__name__})

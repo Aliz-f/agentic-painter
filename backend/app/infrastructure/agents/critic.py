@@ -20,6 +20,8 @@ CRITIC_NAME = "critic"
 REVIEW_KEY = "critic_review"
 CONTEXT_LABEL = "[Agentic Painter: critic round context]"
 PROMPT_PATH = Path(__file__).resolve().parents[3] / "prompts" / "critic.txt"
+MAX_STRENGTHS = 8
+MAX_IMPROVEMENTS = 5
 
 
 class CriticError(RuntimeError):
@@ -128,9 +130,13 @@ def parse_review(review_json: str, expected_round: int) -> CriticReview:
     lists = {}
     for key in ("strengths", "issues", "suggestions"):
         values = data[key]
-        if not isinstance(values, list) or len(values) > 8:
-            raise ReviewValidationError(f"{key} must be a list of at most eight strings.")
-        lists[key] = tuple(_text(value, key, 500) for value in values)
+        limit = MAX_STRENGTHS if key == "strengths" else MAX_IMPROVEMENTS
+        if not isinstance(values, list) or len(values) > limit:
+            raise ReviewValidationError(f"{key} must be a list of at most {limit} strings.")
+        entries = tuple(_text(value, key, 500) for value in values)
+        if len({" ".join(entry.split()).casefold() for entry in entries}) != len(entries):
+            raise ReviewValidationError(f"{key} must not contain duplicate entries.")
+        lists[key] = entries
     if decision == "CONTINUE" and (not lists["issues"] or not lists["suggestions"]):
         raise ReviewValidationError("CONTINUE requires concrete issues and suggestions.")
     score = data.get("score")
@@ -180,9 +186,7 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
         llm_request.contents.append(
             types.Content(
                 role="user",
-                parts=[
-                    types.Part(text=CONTEXT_LABEL + "\n" + json.dumps(current.context()))
-                ],
+                parts=[types.Part(text=CONTEXT_LABEL + "\n" + json.dumps(current.context()))],
             )
         )
         inject_canvas(llm_request, current.png)
@@ -192,7 +196,9 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
         """Submit one visual review as JSON object text. Valid STOP exits the ADK loop.
 
         Include round_number, strengths, issues, suggestions, decision, rationale,
-        and optional score. CONTINUE requires actionable issues and suggestions.
+        and optional score. List at most eight strengths and five issues and five
+        suggestions, in priority order, without duplicates. CONTINUE requires
+        actionable issues and suggestions.
         """
         nonlocal accepted
         if accepted or current is None:

@@ -71,6 +71,10 @@ def test_review_contract():
         {"strengths": [""]},
         {"strengths": ["a" * 501]},
         {"strengths": ["a"] * 9},
+        {"issues": [str(i) for i in range(6)]},
+        {"suggestions": [str(i) for i in range(6)]},
+        {"suggestions": ["Draw circle", "draw  CIRCLE"]},
+        {"issues": ["Missing circle", "Missing circle"]},
         {"rationale": " "},
         {"score": True},
         {"score": "8"},
@@ -169,9 +173,7 @@ def test_native_loop_escalation_and_round_reset(monkeypatch, settings):
     canvas.draw_ellipse(50, 50, 150, 150, "#FF0000")
     second = CriticInput(first.subject, canvas.png_bytes(), 2)
     snapshots = iter([first, second])
-    captured = fake_provider(
-        monkeypatch, [submit(), submit("STOP", 2, call_id="review2")]
-    )
+    captured = fake_provider(monkeypatch, [submit(), submit("STOP", 2, call_id="review2")])
 
     async def execute():
         critic = build_critic(settings, lambda: next(snapshots))
@@ -187,9 +189,7 @@ def test_native_loop_escalation_and_round_reset(monkeypatch, settings):
                 new_message=types.Content(role="user", parts=[types.Part(text="Review")]),
             )
         ]
-        stored = await sessions.get_session(
-            app_name="test", user_id="test", session_id=session.id
-        )
+        stored = await sessions.get_session(app_name="test", user_id="test", session_id=session.id)
         return events, stored
 
     events, stored = asyncio.run(execute())
@@ -200,3 +200,30 @@ def test_native_loop_escalation_and_round_reset(monkeypatch, settings):
     assert stops[0].actions.state_delta[REVIEW_KEY]["decision"] == "STOP"
     assert stored.state[REVIEW_KEY]["round_number"] == 2
     assert stored.state[REVIEW_KEY]["image_sha256"] == second.image_sha256
+
+
+def test_priority_order_is_preserved_and_score_is_not_a_stop_gate():
+    data = assessment()
+    data["issues"] = ["Missing circle", "Uneven background"]
+    data["suggestions"] = ["Add centered circle", "Smooth background edge"]
+    data["score"] = 10
+    result = parse_review(json.dumps(data), 1)
+    assert result.as_json() == data
+    assert result.decision == "CONTINUE"
+
+
+def test_tuned_prompt_and_prior_feedback_are_delivered(monkeypatch, settings):
+    previous = "The circle was missing; preserve the blue background."
+    canvas = Canvas()
+    canvas.fill_background("#0000FF")
+    canvas.draw_ellipse(50, 50, 150, 150, "#FF0000")
+    supplied = CriticInput("A red circle on blue", canvas.png_bytes(), 2, prior_feedback=previous)
+    agent = build_critic(settings, lambda: supplied)
+    assert "do not request the same repair again" in agent.instruction
+    assert "9..10: excellent" in agent.instruction
+    assert "Never determine CONTINUE or STOP from a numeric cutoff" in agent.instruction
+    captured = fake_provider(monkeypatch, [submit("STOP", 2)])
+    result = asyncio.run(run_critic(settings, supplied))
+    assert result.escalated
+    assert image_in(captured[0]) == supplied.png
+    assert previous in json.dumps(captured[0]["messages"])

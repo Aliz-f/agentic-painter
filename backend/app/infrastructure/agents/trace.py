@@ -17,4 +17,3 @@ def safe_trace(value: Any, secret: str) -> Any:
     if value is None or type(value) in (bool, int, float):
         return value
     return "[omitted non-JSON value]"
-
