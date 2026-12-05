@@ -98,7 +98,10 @@ async def run_painter(
             )
         ) as events:
             async for event in events:
-                if getattr(event, "error_code", None):
+                # Pinned ADK can report execution exceptions as error events.
+                if event.error_code in ("LlmCallsLimitExceededError", "PainterLimitError"):
+                    raise PainterLimitError("Painter execution limit exceeded.")
+                if event.error_code or event.error_message:
                     raise PainterError("ADK returned an error event.")
                 if not event.content:
                     continue

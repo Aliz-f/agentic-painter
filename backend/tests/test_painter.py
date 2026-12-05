@@ -5,7 +5,6 @@ from io import BytesIO
 
 import pytest
 from google.adk.agents import LlmAgent
-from google.adk.agents.invocation_context import LlmCallsLimitExceededError
 from google.adk.models.lite_llm import LiteLLMClient
 from litellm import ModelResponse
 from PIL import Image
@@ -242,6 +241,28 @@ def test_native_model_call_limit(monkeypatch, settings):
         monkeypatch,
         [response(tool="fill_background", arguments={"color": "#000000"})],
     )
-    with pytest.raises(LlmCallsLimitExceededError):
+    with pytest.raises(PainterLimitError):
         asyncio.run(run_painter(settings, PainterRequest("A painting"), max_llm_calls=1))
     assert len(captured) == 1
+
+def test_actual_adk_tool_budget_aborts_invocation(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="fill_background", arguments={"color": "#000000"}),
+            response(tool="fill_background", arguments={"color": "#FF0000"}, call_id="draw2"),
+        ],
+    )
+    with pytest.raises(PainterLimitError):
+        asyncio.run(run_painter(settings, PainterRequest("A painting"), max_tool_calls=1))
+    assert len(captured) == 2
+
+
+def test_timeout_aborts_provider_wait(monkeypatch, settings):
+    async def stalled(self, model, messages, tools, **kwargs):
+        await asyncio.sleep(10)
+        raise AssertionError("Provider should have been cancelled.")
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", stalled)
+    with pytest.raises(TimeoutError):
+        asyncio.run(run_painter(settings, PainterRequest("A painting"), timeout_seconds=1))
