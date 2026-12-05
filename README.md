@@ -53,4 +53,4 @@ From backend/ with root .env configured and university network/VPN connected:
 
     uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"
 
-The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo saves a unique local bundle (painting.png, conversation.jsonl, summary.json) only on successful visible changes and a final summary. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live tool execution remains to be verified; no Critic or multi-round loop yet.
+The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo creates a unique local journal at start, streams progress and checkpoints conversation.jsonl, summary.json and partial.png. Successful visible changes and a final summary publish painting.png; interrupted/failed runs retain partial.png and the reason with a nonzero exit. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live tool execution remains to be verified; no Critic or multi-round loop yet.

@@ -14,7 +14,7 @@ flowchart LR
 ## Phase 05 — Painter agent (pending review/merge)
 - Add reusable ADK Painter factory, instruction file, run-local drawing tools and fresh image callback; subject/style/feedback input.
 - Expose fourteen primitives and typed nested batch through FunctionTool; optional no-batch compatibility switch. Native ADK Runner demo with explicit execution budgets, safe trace, exact PNG and unique output bundle; reject false success.
-- Add pin-specific offline tool execution/schema and CLI/output tests. [Code CI passed 154 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47551912728) on both uv versions. Corrected initial Ruff formatting and native ADK limit-error event handling; added actual runner tool-budget/timeout tests. Real Painter and batch evidence pending. No new dependency or Codex.
+- Add pin-specific offline tool execution/schema and CLI/output tests. [Code CI passed 154 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47551912728) on both uv versions. Corrected initial Ruff formatting and native ADK limit-error event handling; added actual runner tool-budget/timeout tests. Owner reported complex live attempt hit an unspecified limit with no logs. Add incremental local trace and partial canvas checkpoints, progress output, precise interruption reasons and budget guidance. Keep incomplete runs non-successful. Updated CI and successful real Painter/batch evidence pending. No new dependency or Codex.
 - [Painter documentation](docs/PAINTER.md).
 
 ## Phase 04 — multimodal integration (merged 2026-12-05)

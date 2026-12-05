@@ -49,7 +49,7 @@ The standalone demo uses exactly one native Runner.run_async invocation. Its eve
 From backend/ after configuring root .env as in [FOUNDATION.md](FOUNDATION.md) and connecting to university network/VPN:
 
     uv sync --locked
-    uv run --locked python -m app.painter_demo --subject "Northern lights over a snowy Finnish landscape" --style "Layered stylized illustration"
+    uv run --locked python -m app.painter_demo --subject "Northern lights over a snowy Finnish landscape" --style "Layered stylized illustration" --max-llm-calls 60 --timeout 600
 
 Try a simpler subject for the initial live tool check, for example:
 
@@ -59,10 +59,10 @@ The model chooses actual operations; these example prompts are not hardcoded in 
 
 ```mermaid
 flowchart LR
-  A[Completed ADK turn] --> B{Successful tool and changed PNG and summary}
-  B -->|Yes| C[Stage complete files]
-  C --> D[Publish unique run directory]
-  B -->|No| E[Nonzero exit, no completed bundle]
+  A[Start unique run journal] --> B[Append visible events and checkpoint partial PNG]
+  B --> C{Successful completed turn?}
+  C -->|Yes| D[Publish painting.png and completed status]
+  C -->|No| E[Retain partial.png and failure reason]
 ```
 
     data/painter-demos/<unique-run-id>/
@@ -70,10 +70,12 @@ flowchart LR
       conversation.jsonl
       summary.json
 
-painting.png contains exact final 200x200 RGB bytes. conversation.jsonl records user task, visible agent text, tool names, IDs, arguments and results in event order (excluding hidden reasoning, raw model requests and image data). summary.json records run ID, UTC timestamp, configured model ID, PNG hash, revision, tool call counts, successful tool results and visible summary. The configured API key is redacted from JSON data. Do not put unrelated secrets in task text; this is targeted redaction, not a general secret scanner. Local diagnostic errors are summarized without raw provider exceptions. A complete bundle is staged and published to a unique directory only after a completed, visibly changed canvas; failed runs are not saved as successful output. Durable per-round snapshots, failed-run evidence, complete multi-agent logs and formal storage arrive in later phases.
+painting.png contains exact final 200x200 RGB bytes. conversation.jsonl records user task, visible agent text, tool names, IDs, arguments and results in event order (excluding hidden reasoning, raw model requests and image data). summary.json records run ID, UTC timestamp, configured model ID, PNG hash, revision, tool call counts, successful tool results and visible summary. The configured API key is redacted from JSON data. Do not put unrelated secrets in task text; this is targeted redaction, not a general secret scanner. Local diagnostic errors are summarized without raw provider exceptions. The CLI creates the unique directory and an initial running summary/partial.png before model execution, prints the path immediately, appends each visible event to conversation.jsonl, and checkpoints the PNG and summary after tool results and before model requests. Successful completion writes painting.png and removes partial.png. Interrupted or failed runs retain partial.png, the visible trace and explicit status/reason; exit remains nonzero. summary.json also includes configured limits, elapsed seconds, batch mode and model_requests_prepared (callback count, not a billed provider-call count; it can include a request blocked by ADK). Terminal reason distinguishes model_call_limit, tool_call_limit, timeout and cancellation. The demo gives the model the configured budgets in its instructions. Existing defaults and hard bounds remain unchanged. A hard process kill or disk failure can leave the last checkpoint and running status; automatic recovery/resume and durable multi-agent per-round storage remain later phases.
 
 ## Verification
 
 Run the standard uv locked sync, Ruff and pytest checks. The new tests use actual ADK LlmAgent, FunctionTool, Runner and pinned LiteLlm conversion, replacing only the external completion with a scripted response. They cover subject validation, tool registration, nested batch schema and execution, invalid batch rollback, exact before/after image bytes, tool context, successful output and no-change/incomplete failure, run isolation, limits, safe trace and unique bundle publishing. [Code CI passed 154 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47551912728) on both uv versions (26 new tests), including actual nested tool schema and execution, native limit-error events, tool budget and timeout. First CI exposed formatting and the ADK-specific error-event behavior; both corrected. Offline scripted tool calls are test fixtures, not real autonomous artwork. Verify the current PR head's final CI before merging.
 
 Live acceptance: run the diagnostic locally with the configured course model and share sanitized CLI status, painting.png (if desired), summary.json and relevant tool-call count/trace (without secrets). Inspect the actual image, verify meaningful tool calls, including a real batch call if selected, and record observations. A passing offline test alone does not establish live schema acceptance, artistic quality or autonomy. If the provider accepts the declarations but chooses only primitives, live batch execution is still unverified. Phase 06 introduces Critic; Phase 07 must establish the actual two-agent native loop, per-round image identity and termination.
+
+Owner's first complex live attempt hit an unspecified execution limit and the old demo discarded its logs. The journal change addresses this diagnostic gap without treating unfinished art as success. Retry with explicit limits only after inspecting the trace; increasing limits may consume additional quota and does not guarantee completion. The previous unsaved run cannot be reconstructed.
