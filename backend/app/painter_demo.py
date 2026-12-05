@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from typing import Any
 from uuid import uuid4
 
@@ -58,6 +59,55 @@ def _safe(value: Any, secret: str) -> Any:
     return "[omitted non-JSON value]"
 
 
+class DemoJournal:
+    """Incrementally preserve a local diagnostic run, even if it fails."""
+
+    def __init__(self, root: Path, *, progress: bool = True) -> None:
+        self.root = root
+        self.progress = progress
+        self.path: Path | None = None
+
+    def start(self) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.path = self.root / uuid4().hex
+        self.path.mkdir()
+        (self.path / "conversation.jsonl").touch(exist_ok=False)
+        if self.progress:
+            print(f"Output directory: {self.path}", flush=True)
+
+    def append(self, item: dict[str, Any]) -> None:
+        if self.path is None:
+            raise RuntimeError("Demo journal has not started.")
+        with (self.path / "conversation.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(item, ensure_ascii=False) + "\n")
+        if self.progress:
+            if item["kind"] == "model_request":
+                print(f"[model request {item['number']}] preparing canvas", flush=True)
+            elif item["kind"] == "tool_call":
+                print(f"[tool call {item['number']}] {item['name']}", flush=True)
+            elif item["kind"] == "tool_result":
+                status = item["result"].get("status")
+                label = "ok" if status == "ok" else "error or unspecified"
+                print(f"[tool result] {item['name']}: {label}", flush=True)
+            elif item["kind"] == "run_end":
+                print(f"[run] {item['status']}: {item['reason']}", flush=True)
+
+    def checkpoint(self, png: bytes, metadata: dict[str, Any]) -> None:
+        if self.path is None:
+            raise RuntimeError("Demo journal has not started.")
+        status = metadata["status"]
+        name = "painting.png" if status == "completed" else "partial.png"
+        for filename, data in (
+            (name, png),
+            ("summary.json", (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode()),
+        ):
+            temporary = self.path / f".{filename}.tmp"
+            temporary.write_bytes(data)
+            temporary.replace(self.path / filename)
+        if status == "completed":
+            (self.path / "partial.png").unlink(missing_ok=True)
+
+
 async def run_painter(
     settings: Settings,
     request: PainterRequest,
@@ -66,6 +116,7 @@ async def run_painter(
     max_tool_calls: int = 100,
     timeout_seconds: int = 300,
     enable_batch: bool = True,
+    journal: DemoJournal | None = None,
 ) -> PaintingResult:
     """One Runner invocation. ADK owns tool execution and model follow-ups."""
     for name, value, limit in (
@@ -77,83 +128,182 @@ async def run_painter(
             raise ValueError(f"{name} must be an integer in 1..{limit}.")
     canvas = Canvas()
     initial_png = canvas.png_bytes()
-    agent = build_painter(
-        settings, canvas, enable_batch=enable_batch, max_tool_calls=max_tool_calls
-    )
-    sessions = InMemorySessionService()
-    session = await sessions.create_session(app_name=APP_NAME, user_id=USER_ID)
-    runner = Runner(agent=agent, app_name=APP_NAME, session_service=sessions)
     message = request.message()
-    trace = [{"kind": "message", "author": "user", "text": message.parts[0].text}]
+    trace: list[dict[str, Any]] = []
     final_text = ""
-    tool_calls = successful_tools = 0
-    config = RunConfig(max_llm_calls=max_llm_calls)
-    async with asyncio.timeout(timeout_seconds):
-        async with aclosing(
-            runner.run_async(
-                user_id=USER_ID,
-                session_id=session.id,
-                new_message=message,
-                run_config=config,
-            )
-        ) as events:
-            async for event in events:
-                # Pinned ADK can report execution exceptions as error events.
-                if event.error_code in ("LlmCallsLimitExceededError", "PainterLimitError"):
-                    raise PainterLimitError("Painter execution limit exceeded.")
-                if event.error_code or event.error_message:
-                    raise PainterError("ADK returned an error event.")
-                if not event.content:
-                    continue
-                visible = []
-                for part in event.content.parts or []:
-                    if part.function_call:
-                        call = part.function_call
-                        tool_calls += 1
-                        trace.append(
-                            {
+    tool_calls = successful_tools = model_requests = 0
+    started = monotonic()
+    created_at = datetime.now(UTC).isoformat()
+    limits = {
+        "max_llm_calls": max_llm_calls,
+        "max_tool_calls": max_tool_calls,
+        "timeout_seconds": timeout_seconds,
+    }
+
+    def emit(item: dict[str, Any]) -> None:
+        safe_item = _safe(item, settings.api_key)
+        trace.append(safe_item)
+        if journal is not None:
+            journal.append(safe_item)
+
+    def checkpoint(status: str, reason: str) -> None:
+        if journal is None or journal.path is None:
+            return
+        png = canvas.png_bytes()
+        journal.checkpoint(
+            png,
+            _safe(
+                {
+                    "run_id": journal.path.name,
+                    "status": status,
+                    "reason": reason,
+                    "created_at": created_at,
+                    "model_id": settings.model_id,
+                    "image_sha256": snapshot_sha256(png),
+                    "revision": canvas.revision,
+                    "tool_calls": tool_calls,
+                    "successful_tools": successful_tools,
+                    "model_requests_prepared": model_requests,
+                    "elapsed_seconds": round(monotonic() - started, 3),
+                    "limits": limits,
+                    "batch_enabled": enable_batch,
+                    "summary": final_text.strip(),
+                },
+                settings.api_key,
+            ),
+        )
+
+    def finish(status: str, reason: str) -> None:
+        if journal is not None:
+            emit({"kind": "run_end", "status": status, "reason": reason})
+            checkpoint(status, reason)
+
+    if journal is not None:
+        journal.start()
+        checkpoint("running", "in_progress")
+    emit({"kind": "message", "author": "user", "text": message.parts[0].text})
+    try:
+        agent = build_painter(
+            settings, canvas, enable_batch=enable_batch, max_tool_calls=max_tool_calls
+        )
+        agent.instruction += (
+            f"\nStandalone demo budget: at most {max_llm_calls} model calls, "
+            f"{max_tool_calls} tool calls and {timeout_seconds} seconds. "
+            "Prioritize a coherent composition early. Use manageable ordered batches if "
+            "available and reserve a model response for the final visible summary. "
+            "Do not spend the entire budget on minor details."
+        )
+        vision_callback = agent.before_model_callback
+
+        def before_model_callback(callback_context, llm_request):
+            nonlocal model_requests
+            vision_callback(callback_context, llm_request)
+            model_requests += 1
+            if journal is not None:
+                emit(
+                    {
+                        "kind": "model_request",
+                        "number": model_requests,
+                        "revision": canvas.revision,
+                    }
+                )
+                checkpoint("running", "in_progress")
+            return None
+
+        agent.before_model_callback = before_model_callback
+        sessions = InMemorySessionService()
+        session = await sessions.create_session(app_name=APP_NAME, user_id=USER_ID)
+        runner = Runner(agent=agent, app_name=APP_NAME, session_service=sessions)
+        config = RunConfig(max_llm_calls=max_llm_calls)
+        async with asyncio.timeout(timeout_seconds):
+            async with aclosing(
+                runner.run_async(
+                    user_id=USER_ID,
+                    session_id=session.id,
+                    new_message=message,
+                    run_config=config,
+                )
+            ) as events:
+                async for event in events:
+                    # ADK can report execution exceptions as error events.
+                    if event.error_code == "LlmCallsLimitExceededError":
+                        raise PainterLimitError("model_call_limit")
+                    if event.error_code == "PainterLimitError":
+                        raise PainterLimitError("tool_call_limit")
+                    if event.error_code or event.error_message:
+                        raise PainterError("ADK returned an error event.")
+                    if not event.content:
+                        continue
+                    visible = []
+                    for part in event.content.parts or []:
+                        if part.function_call:
+                            call = part.function_call
+                            tool_calls += 1
+                            item = {
                                 "kind": "tool_call",
                                 "author": event.author,
                                 "name": call.name,
                                 "id": call.id,
                                 "arguments": call.args or {},
                             }
-                        )
-                    if part.function_response:
-                        response = part.function_response
-                        result = response.response or {}
-                        if result.get("status") == "ok":
-                            successful_tools += 1
-                        trace.append(
-                            {
-                                "kind": "tool_result",
-                                "author": event.author,
-                                "name": response.name,
-                                "id": response.id,
-                                "result": result,
-                            }
-                        )
-                    if part.text and not part.thought:
-                        visible.append(part.text)
-                if visible:
-                    text = "".join(visible)
-                    trace.append({"kind": "message", "author": event.author, "text": text})
-                    if (
-                        event.author == PAINTER_NAME
-                        and event.content.role == "model"
-                        and event.is_final_response()
-                    ):
-                        final_text = text
-    png = canvas.png_bytes()
-    if not final_text.strip():
-        raise PainterError("Painter did not finish with a visible summary.")
-    if successful_tools == 0 or canvas.revision == 0 or png == initial_png:
-        raise PainterError("Painter did not produce a visible canvas change.")
+                            if journal is not None:
+                                item["number"] = tool_calls
+                            emit(item)
+                        if part.function_response:
+                            response = part.function_response
+                            result = response.response or {}
+                            if result.get("status") == "ok":
+                                successful_tools += 1
+                            emit(
+                                {
+                                    "kind": "tool_result",
+                                    "author": event.author,
+                                    "name": response.name,
+                                    "id": response.id,
+                                    "result": result,
+                                }
+                            )
+                            checkpoint("running", "in_progress")
+                        if part.text and not part.thought:
+                            visible.append(part.text)
+                    if visible:
+                        text = "".join(visible)
+                        emit({"kind": "message", "author": event.author, "text": text})
+                        if (
+                            event.author == PAINTER_NAME
+                            and event.content.role == "model"
+                            and event.is_final_response()
+                        ):
+                            final_text = text
+        png = canvas.png_bytes()
+        if not final_text.strip():
+            raise PainterError("Painter did not finish with a visible summary.")
+        if successful_tools == 0 or canvas.revision == 0 or png == initial_png:
+            raise PainterError("Painter did not produce a visible canvas change.")
+    except TimeoutError:
+        finish("interrupted", "timeout")
+        raise
+    except LlmCallsLimitExceededError as exc:
+        finish("interrupted", "model_call_limit")
+        raise PainterLimitError("model_call_limit") from exc
+    except PainterLimitError as exc:
+        finish("interrupted", exc.reason)
+        raise
+    except asyncio.CancelledError:
+        finish("interrupted", "cancelled")
+        raise
+    except PainterError as exc:
+        finish("failed", str(exc))
+        raise
+    except Exception as exc:
+        finish("failed", type(exc).__name__)
+        raise
+    finish("completed", "finished_turn")
     return PaintingResult(
         png=png,
         summary=_safe(final_text.strip(), settings.api_key),
         revision=canvas.revision,
-        trace=_safe(trace, settings.api_key),
+        trace=trace,
         tool_calls=tool_calls,
         successful_tools=successful_tools,
         model_id=_safe(settings.model_id, settings.api_key),
@@ -204,6 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-batch", action="store_true", help="Expose only the 14 primitives.")
     args = parser.parse_args(argv)
     logging.disable(logging.CRITICAL)
+    journal = DemoJournal(args.output_dir)
     try:
         request = PainterRequest(args.subject, args.style, args.feedback)
         settings = load_settings()
@@ -215,18 +366,25 @@ def main(argv: list[str] | None = None) -> int:
                 max_tool_calls=args.max_tool_calls,
                 timeout_seconds=args.timeout,
                 enable_batch=not args.no_batch,
+                journal=journal,
             )
         )
-        path = save_result(result, args.output_dir)
+        path = journal.path
     except ConfigurationError as exc:
         print(str(exc), file=sys.stderr)
         return 2
     except ValueError:
         print("Invalid subject, guidance, or execution limits. See --help.", file=sys.stderr)
         return 2
-    except (TimeoutError, LlmCallsLimitExceededError, PainterLimitError):
-        print("Painter execution limit reached; no completed output published.", file=sys.stderr)
+    except TimeoutError:
+        print(f"Painter timeout reached ({args.timeout}s). Partial output retained.", file=sys.stderr)
         return 1
+    except PainterLimitError as exc:
+        print(f"{exc} Partial output retained.", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Painter interrupted. Inspect the local run directory.", file=sys.stderr)
+        return 130
     except PainterError as exc:
         print(str(exc), file=sys.stderr)
         return 1

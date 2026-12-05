@@ -26,7 +26,11 @@ class PainterError(RuntimeError):
 
 
 class PainterLimitError(PainterError):
-    """Standalone Painter tool-call budget was exhausted."""
+    """Standalone Painter execution budget was exhausted."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"Painter {reason.replace('_', ' ')} reached.")
 
 
 @dataclass(frozen=True)
@@ -88,7 +92,7 @@ def tool_budget(max_tool_calls: int):
         nonlocal count
         with lock:
             if count >= max_tool_calls:
-                raise PainterLimitError("Painter tool-call limit exceeded.")
+                raise PainterLimitError("tool_call_limit")
             count += 1
         return None
 

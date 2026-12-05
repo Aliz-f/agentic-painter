@@ -66,6 +66,9 @@ def test_cli_saves_success(monkeypatch, settings, tmp_path, capsys):
     async def fake_run(settings, request, **kwargs):
         assert request.subject == "Test"
         assert kwargs["enable_batch"] is False
+        journal = kwargs["journal"]
+        journal.start()
+        journal.checkpoint(result().png, {"status": "completed"})
         return result()
 
     monkeypatch.setattr(painter_demo, "run_painter", fake_run)
@@ -76,7 +79,7 @@ def test_cli_saves_success(monkeypatch, settings, tmp_path, capsys):
     assert "PASS" in capsys.readouterr().out
 
 
-def test_cli_failure_does_not_publish(monkeypatch, settings, tmp_path, capsys):
+def test_cli_failure_before_journal_does_not_publish(monkeypatch, settings, tmp_path, capsys):
     monkeypatch.setattr(painter_demo, "load_settings", lambda: settings)
 
     async def failed(*args, **kwargs):

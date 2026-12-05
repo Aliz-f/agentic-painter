@@ -19,7 +19,7 @@ from app.infrastructure.agents.painter import (
 )
 from app.infrastructure.canvas import Canvas
 from app.infrastructure.canvas.engine import DRAWING_NAMES
-from app.painter_demo import run_painter
+from app.painter_demo import DemoJournal, run_painter
 
 BATCH = [
     {"tool": "fill_background", "arguments": {"color": "#0000FF"}},
@@ -267,3 +267,73 @@ def test_timeout_aborts_provider_wait(monkeypatch, settings):
     monkeypatch.setattr(LiteLLMClient, "acompletion", stalled)
     with pytest.raises(TimeoutError):
         asyncio.run(run_painter(settings, PainterRequest("A painting"), timeout_seconds=1))
+
+
+@pytest.mark.parametrize(
+    ("limit_kwargs", "reason"),
+    [
+        ({"max_llm_calls": 1}, "model_call_limit"),
+        ({"max_tool_calls": 1}, "tool_call_limit"),
+    ],
+)
+def test_interrupted_run_retains_trace_and_exact_partial(
+    monkeypatch, settings, tmp_path, limit_kwargs, reason
+):
+    replies = [response(tool="fill_background", arguments={"color": "#0000FF"})]
+    if reason == "tool_call_limit":
+        replies.append(
+            response(tool="fill_background", arguments={"color": "#FF0000"}, call_id="draw2")
+        )
+    fake_provider(monkeypatch, replies)
+    journal = DemoJournal(tmp_path, progress=False)
+    with pytest.raises(PainterLimitError) as error:
+        asyncio.run(run_painter(settings, PainterRequest("Test"), journal=journal, **limit_kwargs))
+    assert error.value.reason == reason
+    metadata = json.loads((journal.path / "summary.json").read_text())
+    assert metadata["status"] == "interrupted"
+    assert metadata["reason"] == reason
+    assert metadata["revision"] == 1
+    assert metadata["successful_tools"] == 1
+    assert pixel((journal.path / "partial.png").read_bytes(), (0, 0)) == (0, 0, 255)
+    assert not (journal.path / "painting.png").exists()
+    entries = [
+        json.loads(line) for line in (journal.path / "conversation.jsonl").read_text().splitlines()
+    ]
+    assert entries[-1]["reason"] == reason
+    assert any(item["kind"] == "tool_result" for item in entries)
+
+
+def test_live_journal_timeout_preserves_initial_canvas(monkeypatch, settings, tmp_path):
+    async def stalled(self, model, messages, tools, **kwargs):
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", stalled)
+    journal = DemoJournal(tmp_path, progress=False)
+    with pytest.raises(TimeoutError):
+        asyncio.run(
+            run_painter(settings, PainterRequest("Test"), journal=journal, timeout_seconds=1)
+        )
+    metadata = json.loads((journal.path / "summary.json").read_text())
+    assert metadata["status"] == "interrupted"
+    assert metadata["reason"] == "timeout"
+    assert metadata["model_requests_prepared"] == 1
+    assert (journal.path / "partial.png").read_bytes() == Canvas().png_bytes()
+
+
+def test_completed_journal_promotes_png_and_records_progress(monkeypatch, settings, tmp_path):
+    fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": BATCH}),
+            response("Created two layers."),
+        ],
+    )
+    journal = DemoJournal(tmp_path, progress=False)
+    result = asyncio.run(run_painter(settings, PainterRequest("Test"), journal=journal))
+    assert (journal.path / "painting.png").read_bytes() == result.png
+    assert not (journal.path / "partial.png").exists()
+    metadata = json.loads((journal.path / "summary.json").read_text())
+    assert metadata["status"] == "completed"
+    assert metadata["model_requests_prepared"] == 2
+    assert metadata["successful_tools"] == 1
+    assert metadata["limits"]["max_llm_calls"] == 30
