@@ -54,3 +54,5 @@ From backend/ with root .env configured and university network/VPN connected:
     uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"
 
 The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo creates a unique local journal at start, streams progress and checkpoints conversation.jsonl, summary.json and partial.png. Successful visible changes and a final summary publish painting.png; interrupted/failed runs retain partial.png and the reason with a nonzero exit. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live tool execution remains to be verified; no Critic or multi-round loop yet.
+
+Batch drawing accepts unambiguous numeric strings at the ADK adapter boundary while preserving strict canvas validation. Repeated batch failures automatically disable batch for the run, retaining the fourteen primitives. Use `--no-batch` for a primitive-only diagnostic. The terminal prints specific tool error messages and the journal records fallback.
