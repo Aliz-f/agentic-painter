@@ -141,7 +141,9 @@ def _verify_run(path, manifest, pending_completion):
         review = json.loads((path / review_name).read_text(encoding="utf-8"))
         try:
             require(isinstance(review, dict), f"Round {n}: review must be an object.")
-            validate_review({key: value for key, value in review.items() if key != "image_sha256"}, n)
+            validate_review(
+                {key: value for key, value in review.items() if key != "image_sha256"}, n
+            )
         except ReviewValidationError as exc:
             raise EvidenceError(f"Round {n}: saved review violates the review schema.") from exc
         snapshot_event, review_event = snapshots[n - 1], reviews[n - 1]
