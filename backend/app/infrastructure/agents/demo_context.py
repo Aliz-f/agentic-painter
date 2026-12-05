@@ -45,12 +45,12 @@ def _tool_keys(content, field):
 
 
 def compact_history(
-    contents: list[types.Content], *, char_limit: int = HISTORY_CHAR_LIMIT
+    contents: list[types.Content], *, char_limit: int = HISTORY_CHAR_LIMIT, retain_exchanges: int = RETAIN_EXCHANGES
 ) -> tuple[list[types.Content], int]:
     """Remove old, fully matched adjacent tool-call/result pairs only.
 
     The native session and full journal remain unchanged. Preserve all non-tool
-    content, all unmatched/mixed exchanges, and the latest three eligible exchanges.
+    content, all unmatched/mixed exchanges, and the configured number of latest eligible exchanges.
     This is deliberately a soft limit, not a provider context/token guarantee.
     """
     size = history_text_chars(contents)
@@ -69,7 +69,7 @@ def compact_history(
                 continue
         index += 1
     omitted = set()
-    for index in pairs[:-RETAIN_EXCHANGES]:
+    for index in pairs[:-retain_exchanges] if retain_exchanges else pairs:
         if size <= char_limit:
             break
         omitted.update((index, index + 1))

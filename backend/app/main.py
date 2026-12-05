@@ -21,6 +21,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--max-llm-calls", type=int, default=900)
     parser.add_argument("--timeout", type=int, default=3600)
+    parser.add_argument("--painter-calls", type=int, default=12)
+    parser.add_argument("--refinement-calls", type=int, default=8)
+    parser.add_argument("--critic-calls", type=int, default=5)
+    parser.add_argument("--painter-seconds", type=int, default=300)
+    parser.add_argument("--refinement-seconds", type=int, default=180)
+    parser.add_argument("--critic-seconds", type=int, default=150)
+    parser.add_argument("--painter-tools", type=int, default=80)
+    parser.add_argument("--painter-primitives", type=int, default=100)
+    parser.add_argument("--refinement-primitives", type=int, default=50)
+    parser.add_argument("--refinement-change", type=float, default=0.35)
     parser.add_argument("--no-batch", action="store_true")
     args = parser.parse_args(argv)
     logging.disable(logging.CRITICAL)
@@ -31,6 +41,16 @@ def main(argv: list[str] | None = None) -> int:
             max_llm_calls=args.max_llm_calls,
             timeout_seconds=args.timeout,
             enable_batch=not args.no_batch,
+            max_painter_calls=args.painter_calls,
+            max_refinement_calls=args.refinement_calls,
+            max_critic_calls=args.critic_calls,
+            painter_turn_seconds=args.painter_seconds,
+            refinement_turn_seconds=args.refinement_seconds,
+            critic_turn_seconds=args.critic_seconds,
+            max_painter_tools=args.painter_tools,
+            max_painter_primitives=args.painter_primitives,
+            max_refinement_primitives=args.refinement_primitives,
+            max_refinement_change=args.refinement_change,
         )
         engine = AdkPaintingEngine(load_settings(), args.output_dir, progress=True)
         result = asyncio.run(paint(engine, request))
