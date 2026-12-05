@@ -11,9 +11,7 @@ from app.infrastructure.canvas import Canvas, CanvasTools
 from app.painter_demo import run_painter
 
 PAYLOADS = json.loads(
-    (Path(__file__).parent / "fixtures" / "live_batch_checkpoint.json").read_text(
-        encoding="utf-8"
-    )
+    (Path(__file__).parent / "fixtures" / "live_batch_checkpoint.json").read_text(encoding="utf-8")
 )
 
 
