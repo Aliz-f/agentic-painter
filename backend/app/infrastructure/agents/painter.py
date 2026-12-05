@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from inspect import signature
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -62,14 +64,42 @@ class PainterRequest:
         )
 
 
+def _freeze(value):
+    """Hashable, typed normalized arguments; numeric equality ignores 1 vs 1.0."""
+    if isinstance(value, Mapping):
+        return tuple(sorted((key, _freeze(item)) for key, item in value.items()))
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+class OperationAudit:
+    """Track repeated committed operations, not merely identical resulting images."""
+
+    def __init__(self) -> None:
+        self.seen: set[tuple] = set()
+
+    def record(self, operations, canvas_tools):
+        repeats = 0
+        for operation in operations:
+            name = operation["tool"]
+            bound = signature(getattr(canvas_tools, name)).bind(**operation["arguments"])
+            bound.apply_defaults()
+            key = (name, _freeze(bound.arguments))
+            repeats += int(key in self.seen)
+            self.seen.add(key)
+        return repeats
+
+
 class DrawingFunctionTool(FunctionTool):
     """Preserve native ADK declarations and invocation; normalize before ADK validation."""
 
-    def __init__(self, func, canvas_tools: CanvasTools, canvas: Canvas, execution_lock) -> None:
+    def __init__(self, func, canvas_tools: CanvasTools, canvas: Canvas, execution_lock, audit) -> None:
         super().__init__(func)
         self.canvas_tools = canvas_tools
         self.canvas = canvas
         self.execution_lock = execution_lock
+        self.audit = audit
 
     async def run_async(self, *, args, tool_context):
         # ADK owns dispatch; serialize mutations and their measurements per run.
@@ -102,8 +132,12 @@ class DrawingFunctionTool(FunctionTool):
         result = await super().run_async(args=normalized, tool_context=tool_context)
         if result.get("status") != "ok":
             result = {**result, "stage": "native_tool_execution"}
-        elif self.name == "draw_batch":
-            result = {**result, "batch_operations": len(operations)}
+        else:
+            if self.name == "draw_batch":
+                result = {**result, "batch_operations": len(operations)}
+            else:
+                operations = [{"tool": self.name, "arguments": normalized}]
+            result = {**result, "repeated_operations": self.audit.record(operations, self.canvas_tools)}
         return annotate_corrections(result, corrections)
 
 
@@ -113,8 +147,9 @@ def drawing_tools(
     """Bind fourteen primitives and a scalar JSON batch declaration to this run."""
     tools = CanvasTools(canvas)
     execution_lock = asyncio.Lock()
+    audit = OperationAudit()
     functions = [
-        DrawingFunctionTool(fn, tools, canvas, execution_lock)
+        DrawingFunctionTool(fn, tools, canvas, execution_lock, audit)
         for fn in tools.functions()
         if fn.__name__ != "draw_batch"
     ]
@@ -130,7 +165,7 @@ def drawing_tools(
                 return {"status": "error", "message": str(exc)}
             return tools.draw_batch(normalized)
 
-        functions.append(DrawingFunctionTool(draw_batch, tools, canvas, execution_lock))
+        functions.append(DrawingFunctionTool(draw_batch, tools, canvas, execution_lock, audit))
     return functions
 
 

@@ -20,6 +20,12 @@ from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
 from app.config import ConfigurationError, Settings, load_settings
+from app.infrastructure.agents.demo_context import (
+    HISTORY_CHAR_LIMIT,
+    compact_history,
+    history_text_chars,
+    time_guidance,
+)
 from app.infrastructure.agents.painter import (
     PAINTER_NAME,
     PainterError,
@@ -160,12 +166,17 @@ async def run_painter(
     argument_corrections = 0
     failed_tools = 0
     unchanged_tools = 0
+    repeated_operations = 0
     tool_duration_ms = 0.0
     model_duration_ms = 0.0
     model_responses = 0
     usage_counts: dict[str, int] = {}
     usage_reports: dict[str, int] = {}
     max_context_chars = 0
+    max_sent_context_chars = 0
+    compaction_requests = 0
+    max_omitted_exchanges = 0
+    recent_response_ms: list[float] = []
     prompt_hash = None
     request_started = None
     started = monotonic()
@@ -209,12 +220,16 @@ async def run_painter(
                     - batch_successes
                     + batch_operations,
                     "unchanged_tools": unchanged_tools,
+                    "repeated_primitive_operations": repeated_operations,
                     "tool_duration_ms": round(tool_duration_ms, 3),
                     "model_response_duration_ms": round(model_duration_ms, 3),
                     "model_responses_observed": model_responses,
                     "reported_tokens": usage_counts.copy(),
                     "token_reporting_responses": usage_reports.copy(),
                     "max_history_text_chars": max_context_chars,
+                    "max_sent_history_text_chars": max_sent_context_chars,
+                    "history_compaction_requests": compaction_requests,
+                    "max_omitted_tool_exchanges": max_omitted_exchanges,
                     "prompt_sha256": prompt_hash,
                     "model_requests_prepared": model_requests,
                     "elapsed_seconds": round(monotonic() - started, 3),
@@ -252,6 +267,7 @@ async def run_painter(
 
         def before_model_callback(callback_context, llm_request):
             nonlocal model_requests, batch_available, request_started, max_context_chars
+            nonlocal max_sent_context_chars, compaction_requests, max_omitted_exchanges
             vision_callback(callback_context, llm_request)
             available = "draw_batch" in llm_request.tools_dict
             if batch_available and not available:
@@ -265,11 +281,22 @@ async def run_painter(
                 "tool_calls_observed": tool_calls,
                 "approx_remaining_tool_calls": max(0, max_tool_calls - tool_calls),
                 "successful_tools": successful_tools,
+                "primitive_operations_committed": successful_tools - batch_successes + batch_operations,
+                "repeated_primitive_operations": repeated_operations,
                 "batch_available": batch_available,
                 "seconds_remaining_estimate": max(
                     0, int(timeout_seconds - (monotonic() - started))
                 ),
             }
+            progress.update(
+                time_guidance(
+                    seconds_remaining=progress["seconds_remaining_estimate"],
+                    model_calls_after_this=progress["approx_remaining_model_calls_after_this"],
+                    tool_calls_remaining=progress["approx_remaining_tool_calls"],
+                    recent_response_ms=recent_response_ms,
+                    has_artwork=successful_tools > 0 and canvas.png_bytes() != initial_png,
+                )
+            )
             # This context is transient and not appended to persistent conversation history.
             llm_request.contents = [
                 content
@@ -280,28 +307,23 @@ async def run_painter(
                     and (content.parts[0].text or "").startswith(PROGRESS_LABEL + "\n")
                 )
             ]
+            original_history_chars = history_text_chars(llm_request.contents)
+            llm_request.contents, omitted = compact_history(
+                llm_request.contents, char_limit=HISTORY_CHAR_LIMIT
+            )
+            progress["older_tool_exchanges_omitted"] = omitted
+            if omitted:
+                compaction_requests += 1
+                max_omitted_exchanges = max(max_omitted_exchanges, omitted)
             llm_request.contents.append(
                 types.Content(
                     role="user",
                     parts=[types.Part(text=PROGRESS_LABEL + "\n" + json.dumps(progress))],
                 )
             )
-            history_chars = sum(
-                len(part.text or "")
-                + (
-                    len(json.dumps(part.function_call.args or {}, default=str))
-                    if part.function_call
-                    else 0
-                )
-                + (
-                    len(json.dumps(part.function_response.response or {}, default=str))
-                    if part.function_response
-                    else 0
-                )
-                for content in llm_request.contents
-                for part in content.parts or []
-            )
-            max_context_chars = max(max_context_chars, history_chars)
+            history_chars = history_text_chars(llm_request.contents)
+            max_context_chars = max(max_context_chars, original_history_chars)
+            max_sent_context_chars = max(max_sent_context_chars, history_chars)
             if journal is not None:
                 emit(
                     {
@@ -310,6 +332,8 @@ async def run_painter(
                         "revision": canvas.revision,
                         "progress": progress,
                         "history_text_chars": history_chars,
+                        "original_history_text_chars": original_history_chars,
+                        "omitted_tool_exchanges": omitted,
                     }
                 )
                 checkpoint("running", "in_progress")
@@ -327,6 +351,7 @@ async def run_painter(
             model_responses += 1
             if elapsed is not None:
                 model_duration_ms += elapsed
+                recent_response_ms.append(elapsed)
             usage = llm_response.usage_metadata
             reported = {}
             for name in ("prompt_token_count", "candidates_token_count", "total_token_count"):
@@ -404,6 +429,7 @@ async def run_painter(
                                     batch_failures += 1
                             argument_corrections += result.get("argument_corrections", 0)
                             unchanged_tools += int(ok and result.get("canvas_changed") is False)
+                            repeated_operations += result.get("repeated_operations", 0)
                             tool_duration_ms += result.get("tool_duration_ms", 0)
                             emit(
                                 {
