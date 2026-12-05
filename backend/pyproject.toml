@@ -1,0 +1,32 @@
+[project]
+name = "agentic-painter"
+version = "0.1.0"
+description = "Local multimodal Painter-Critic studio"
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk==2.14.1",
+    "litellm==1.109.1",
+    "python-dotenv>=1.0,<2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.10.0,<1.0"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

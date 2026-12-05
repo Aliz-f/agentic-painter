@@ -12,7 +12,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: python scripts/check_docs.py
+  backend:
+    name: Backend (uv ${{ matrix.uv }})
+    strategy:
+      fail-fast: false
+      matrix:
+        uv: ['0.10.0', '0.13.13']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ matrix.uv }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv lock --check
+      - run: uv sync --locked
+      - name: Check runtime requirements export
+        if: matrix.uv == '0.10.0'
+        run: |
+          uv export --locked --format requirements-txt --no-dev --no-emit-project --no-hashes --no-header --output-file /tmp/painter-requirements.txt
+          diff -u requirements.txt /tmp/painter-requirements.txt
+          grep -Ex 'google-adk==2\.14\.1([[:space:]]*;.*)?' requirements.txt
+          grep -Ex 'litellm==1\.109\.1([[:space:]]*;.*)?' requirements.txt
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pytest
