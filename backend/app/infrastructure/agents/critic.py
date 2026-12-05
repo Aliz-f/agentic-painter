@@ -1,0 +1,242 @@
+"""Native ADK visual Critic and validated review/termination contract."""
+
+import json
+import math
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Literal
+
+from google.adk.agents import LlmAgent
+from google.adk.tools import FunctionTool, ToolContext
+from google.adk.tools.exit_loop_tool import exit_loop
+from google.genai import types
+
+from app.config import Settings
+from app.infrastructure.agents.model import create_model
+from app.infrastructure.agents.vision import inject_canvas, png_part, snapshot_sha256
+
+CRITIC_NAME = "critic"
+REVIEW_KEY = "critic_review"
+CONTEXT_LABEL = "[Agentic Painter: critic round context]"
+PROMPT_PATH = Path(__file__).resolve().parents[3] / "prompts" / "critic.txt"
+MAX_STRENGTHS = 8
+MAX_IMPROVEMENTS = 5
+
+
+class CriticError(RuntimeError):
+    """No valid visual assessment was completed."""
+
+
+class ReviewValidationError(ValueError):
+    """Invalid or inconsistent structured assessment."""
+
+
+@dataclass(frozen=True)
+class CriticInput:
+    """Immutable snapshot and task context for exactly one review."""
+
+    subject: str
+    png: bytes
+    round_number: int = 1
+    style: str = ""
+    painter_summary: str = ""
+    prior_feedback: str = ""
+
+    def __post_init__(self):
+        if type(self.round_number) is not int or not 1 <= self.round_number <= 30:
+            raise ValueError("round_number must be an integer in 1..30.")
+        for name, limit in (
+            ("subject", 2000),
+            ("style", 1000),
+            ("painter_summary", 4000),
+            ("prior_feedback", 4000),
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, str) or len(value) > limit:
+                raise ValueError(f"{name} must be a string of at most {limit} characters.")
+        if not self.subject.strip():
+            raise ValueError("subject must not be blank.")
+        png_part(self.png)
+
+    @property
+    def image_sha256(self) -> str:
+        return snapshot_sha256(self.png)
+
+    def context(self) -> dict:
+        return {
+            "subject": self.subject,
+            "style": self.style,
+            "round_number": self.round_number,
+            "painter_summary": self.painter_summary,
+            "prior_feedback": self.prior_feedback,
+        }
+
+
+@dataclass(frozen=True)
+class CriticReview:
+    round_number: int
+    strengths: tuple[str, ...]
+    issues: tuple[str, ...]
+    suggestions: tuple[str, ...]
+    decision: Literal["CONTINUE", "STOP"]
+    rationale: str
+    score: float | None = None
+
+    def as_json(self) -> dict:
+        result = asdict(self)
+        for key in ("strengths", "issues", "suggestions"):
+            result[key] = list(result[key])
+        return result
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ReviewValidationError("Duplicate review field.")
+        result[key] = value
+    return result
+
+
+def _text(value, label, limit):
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise ReviewValidationError(f"{label} must be nonblank text of at most {limit} characters.")
+    try:
+        value.encode("utf-8")
+    except UnicodeError as exc:
+        raise ReviewValidationError(f"{label} must be valid Unicode.") from exc
+    return value.strip()
+
+
+def parse_review(review_json: str, expected_round: int) -> CriticReview:
+    """Validate a single JSON object; never infer or repair a stop decision."""
+    if not isinstance(review_json, str) or len(review_json) > 16000:
+        raise ReviewValidationError("review_json must be bounded JSON object text.")
+    try:
+        review_json.encode("utf-8")
+        data = json.loads(review_json, object_pairs_hook=_unique_object)
+    except ReviewValidationError:
+        raise
+    except (ValueError, RecursionError, UnicodeError) as exc:
+        raise ReviewValidationError("Invalid review JSON object.") from exc
+    return validate_review(data, expected_round)
+
+
+def validate_review(data: object, expected_round: int) -> CriticReview:
+    """Validate decoded or persisted fields without applying a transport length twice."""
+    required = {"round_number", "strengths", "issues", "suggestions", "decision", "rationale"}
+    if not isinstance(data, dict) or not required <= data.keys() <= required | {"score"}:
+        raise ReviewValidationError("Review fields do not match the required contract.")
+    number = data["round_number"]
+    if type(number) is not int or number != expected_round or not 1 <= number <= 30:
+        raise ReviewValidationError("round_number must match the current round.")
+    decision = data["decision"]
+    if decision not in ("CONTINUE", "STOP"):
+        raise ReviewValidationError("decision must be CONTINUE or STOP.")
+    lists = {}
+    for key in ("strengths", "issues", "suggestions"):
+        values = data[key]
+        limit = MAX_STRENGTHS if key == "strengths" else MAX_IMPROVEMENTS
+        if not isinstance(values, list) or len(values) > limit:
+            raise ReviewValidationError(f"{key} must be a list of at most {limit} strings.")
+        entries = tuple(_text(value, key, 500) for value in values)
+        if len({" ".join(entry.split()).casefold() for entry in entries}) != len(entries):
+            raise ReviewValidationError(f"{key} must not contain duplicate entries.")
+        lists[key] = entries
+    if decision == "CONTINUE" and (not lists["issues"] or not lists["suggestions"]):
+        raise ReviewValidationError("CONTINUE requires concrete issues and suggestions.")
+    score = data.get("score")
+    if score is not None and (
+        type(score) not in (int, float) or not 0 <= score <= 10 or not math.isfinite(score)
+    ):
+        raise ReviewValidationError("score must be null or a finite number in 0..10.")
+    return CriticReview(
+        round_number=number,
+        decision=decision,
+        rationale=_text(data["rationale"], "rationale", 1500),
+        score=score,
+        **lists,
+    )
+
+
+def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) -> LlmAgent:
+    """Bind the same course model to an immutable, run-local round supplier.
+
+    ADK invokes callbacks and the tool. No Python loop chooses agent turns.
+    The supplier is read once per Critic turn, not once per model request.
+    """
+    current: CriticInput | None = None
+    accepted = False
+
+    def before_agent_callback(callback_context):
+        nonlocal current, accepted
+        current = input_supplier()
+        if not isinstance(current, CriticInput):
+            raise CriticError("Missing immutable review input.")
+        accepted = False
+        callback_context.state[REVIEW_KEY] = None
+        return None
+
+    def before_model_callback(callback_context, llm_request):
+        if current is None:
+            raise CriticError("Critic turn was not initialized.")
+        llm_request.contents = [
+            content
+            for content in llm_request.contents
+            if not (
+                content.role == "user"
+                and len(content.parts or []) == 1
+                and (content.parts[0].text or "").startswith(CONTEXT_LABEL + "\n")
+            )
+        ]
+        llm_request.contents.append(
+            types.Content(
+                role="user",
+                parts=[types.Part(text=CONTEXT_LABEL + "\n" + json.dumps(current.context()))],
+            )
+        )
+        inject_canvas(llm_request, current.png)
+        return None
+
+    def submit_review(review_json: str, tool_context: ToolContext) -> dict:
+        """Submit one visual review as JSON object text. Valid STOP exits the ADK loop.
+
+        Include round_number, strengths, issues, suggestions, decision, rationale,
+        and optional score. List at most eight strengths and five issues and five
+        suggestions, in priority order, without duplicates. CONTINUE requires
+        actionable issues and suggestions.
+        """
+        nonlocal accepted
+        if accepted or current is None:
+            return {"status": "error", "message": "No additional review is allowed this turn."}
+        try:
+            review = parse_review(review_json, current.round_number)
+        except ReviewValidationError as exc:
+            return {"status": "error", "message": str(exc)}
+        stored = {**review.as_json(), "image_sha256": current.image_sha256}
+        tool_context.state[REVIEW_KEY] = stored
+        accepted = True
+        # Both outcomes finish the Critic turn. Only validated STOP escalates.
+        tool_context.actions.skip_summarization = True
+        if review.decision == "STOP":
+            exit_loop(tool_context)
+        return {"status": "ok", "review": stored}
+
+    def after_agent_callback(callback_context):
+        if not accepted:
+            raise CriticError("Critic ended without a valid submitted review.")
+        return None
+
+    return LlmAgent(
+        name=CRITIC_NAME,
+        description="Independently evaluates the actual immutable round artwork.",
+        model=create_model(settings),
+        instruction=PROMPT_PATH.read_text(encoding="utf-8"),
+        tools=[FunctionTool(submit_review)],
+        before_agent_callback=before_agent_callback,
+        before_model_callback=before_model_callback,
+        after_agent_callback=after_agent_callback,
+        disallow_transfer_to_parent=True,
+        disallow_transfer_to_peers=True,
+    )

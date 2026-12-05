@@ -1,6 +1,6 @@
 # Phase 04 — Multimodal integration
 
-FR-04, T02 (partial integration), T12 (manual vision probe). The implementation provides actual PNG input through Google ADK, without direct API calls or alternative agent frameworks. Phase 04 did not implement Painter, Critic or the native loop; [Phase 05](PAINTER.md) adds the standalone Painter binding.
+FR-04, T02 (partial integration), T12 (manual vision probe). The implementation provides actual PNG input through Google ADK, without direct API calls or alternative agent frameworks. Phase 04 did not implement Painter, Critic or the native loop; [Phase 05](PAINTER.md) adds the standalone Painter binding; [Phase 06](CRITIC.md) adds the standalone Critic binding.
 
 ## Data flow
 
@@ -43,7 +43,7 @@ The actual pinned ADK source was inspected: [LiteLlm v2.14.1](https://github.com
 
 ## Verification
 
-Offline tests validate exact image bytes/MIME, invalid PNGs, unchanged request on failure, latest image replacement, unrelated history preservation, isolated suppliers, frozen Critic snapshot hash, ordered assistant tool call/tool response/image messages through the actual LiteLlm converter, and the actual ADK Runner-to-LiteLLM client boundary with a mocked completion. No provider or API key is used. Phase 05 adds the Painter binding and tests fresh post-tool images; the actual Critic role and persisted round identity are not integrated yet.
+Offline tests validate exact image bytes/MIME, invalid PNGs, unchanged request on failure, latest image replacement, unrelated history preservation, isolated suppliers, frozen Critic snapshot hash, ordered assistant tool call/tool response/image messages through the actual LiteLlm converter, and the actual ADK Runner-to-LiteLLM client boundary with a mocked completion. No provider or API key is used. Phase 05 adds the Painter binding and tests fresh post-tool images; Phase 06 binds an actual Critic LlmAgent to a frozen per-turn input and tests exact PNG bytes and review hash. The persisted round identity in the two-agent workflow remains Phase 07.
 
 Run from backend/:
 

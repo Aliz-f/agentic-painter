@@ -4,7 +4,6 @@ import argparse
 import asyncio
 import json
 import logging
-import math
 import sys
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -34,6 +33,7 @@ from app.infrastructure.agents.painter import (
     PainterRequest,
     build_painter,
 )
+from app.infrastructure.agents.trace import safe_trace as _safe
 from app.infrastructure.agents.vision import snapshot_sha256
 from app.infrastructure.canvas import Canvas
 
@@ -52,21 +52,6 @@ class PaintingResult:
     tool_calls: int
     successful_tools: int
     model_id: str
-
-
-def _safe(value: Any, secret: str) -> Any:
-    """Keep JSON-visible data only; redact the configured secret, including keys."""
-    if isinstance(value, str):
-        return value.replace(secret, "[REDACTED]") if secret else value
-    if isinstance(value, dict):
-        return {_safe(str(k), secret): _safe(v, secret) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_safe(v, secret) for v in value]
-    if type(value) is float and not math.isfinite(value):
-        return "[omitted nonfinite number]"
-    if value is None or type(value) in (bool, int, float):
-        return value
-    return "[omitted non-JSON value]"
 
 
 class DemoJournal:

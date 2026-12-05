@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Architecture v1.0 frozen; Phase 05 standalone Painter ready for closure in [PR #6](https://github.com/Aliz-f/agentic-painter/pull/6); Phase 06 Critic is next after merge. Completed autonomous painting and real scalar batch execution verified; latest hard benchmark terminal result remains unverified. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Standalone Painter demo is implemented; real single-agent artwork has been demonstrated; the full Painter–Critic workflow is not available yet.
+**Status:** Architecture v1.0 frozen; Phase 05 merged ([PR #6](https://github.com/Aliz-f/agentic-painter/pull/6)); Phase 06 standalone Critic ready for closure in [PR #7](https://github.com/Aliz-f/agentic-painter/pull/7); native two-agent orchestration is next in Phase 07. Completed autonomous painting and real scalar batch execution verified; latest hard benchmark terminal result remains unverified. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Standalone Painter demo is implemented; real single-agent artwork has been demonstrated; the full Painter–Critic workflow is not available yet.
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,7 @@ Python, Google ADK 2.14.1, LiteLLM 1.109.1, Gemma 4 through Lehmus AI, Pillow, F
 Default subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake.
 
 ## Documentation
+- [Critic agent and standalone demo](docs/CRITIC.md)
 - [Painter agent and standalone demo](docs/PAINTER.md)
 - [Multimodal integration and vision probe](docs/VISION.md)
 - [Canvas engine and drawing tools](docs/CANVAS.md)
@@ -53,8 +54,16 @@ From backend/ with root .env configured and university network/VPN connected:
 
     uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"
 
-The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo creates a unique local journal at start, streams progress and checkpoints conversation.jsonl, summary.json and partial.png. Successful visible changes and a final summary publish painting.png; interrupted/failed runs retain partial.png and the reason with a nonzero exit. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live primitive execution, autonomous completion and complex scalar batch execution are verified from owner-provided evidence. The final hard checkpoint and the new endpoint recovery are documented; a fresh hard run is optional follow-up evidence, not proof already obtained; no Critic or multi-round loop yet.
+The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo creates a unique local journal at start, streams progress and checkpoints conversation.jsonl, summary.json and partial.png. Successful visible changes and a final summary publish painting.png; interrupted/failed runs retain partial.png and the reason with a nonzero exit. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live primitive execution, autonomous completion and complex scalar batch execution are verified from owner-provided evidence. The final hard checkpoint and the new endpoint recovery are documented; a fresh hard run is optional follow-up evidence, not proof already obtained; standalone Critic is implemented; no multi-round loop yet.
 
 At the ADK adapter boundary, batch drawing advertises one JSON-text operations parameter, accepting legacy arrays, flattened or canonical nested operations and unambiguous numeric strings; all drawing tools retain the exact coordinate-200 recovery. Modestly overflowing unoutlined, unrotated convex polygon fills can also be geometrically clipped at the agent boundary, with a 32-pixel allowance. Modestly overflowing terminal polyline segments are clipped to boundary intersections within the same allowance, provided at least one vertex is inside and all interior vertices are inside. Other out-of-range arguments remain rejected. Canvas validation remains strict. Logs report corrections and separate batch statistics. Repeated batch failures automatically disable batch for the run, retaining the fourteen primitives. Use `--no-batch` for a primitive-only diagnostic. The terminal prints specific tool error messages and the journal records fallback.
 
 Run the [three-level Painter benchmark](docs/PAINTER_BENCHMARK.md) from backend/ with the configured model and university network/VPN. The optional `--snapshots` flag retains observed revision PNGs and their hashes. The summary records available token usage, tool and model latency, unchanged tools, repeated primitive operations, primitive counts, original/sent history-text sizes, context compaction counts and the effective prompt hash. Completed status verifies execution, not independent artistic quality.
+
+## Standalone Critic demo
+
+Evaluate a previously generated 200x200 RGB PNG without changing it. From backend/ with the same configured model and university network/VPN:
+
+    uv run --locked python -m app.critic_demo --image ../data/painter-demos/RUN_ID/painting.png --subject "A red circle on a blue background"
+
+Use the actual subject of the supplied image. The Critic submits one validated structured assessment and makes its own CONTINUE or STOP decision. The diagnostic saves reviewed.png, review.json on success, summary.json and conversation.jsonl. STOP invokes native ADK escalation only after storing the review; there is no production loop in this diagnostic. See [Critic documentation](docs/CRITIC.md) for testing and limits. Owner-reported live Critic reviews correctly accepted the simple completed image and rejected the blank and complex incomplete images. The tuned version passed all four owner-reported follow-up reviews, including a simulated round 2 with resolved feedback; see [Critic validation](docs/CRITIC.md). The owner authorized Phase 06 closure after consistency review and current-head CI. See PR #7 for merge status.
