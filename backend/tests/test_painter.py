@@ -179,7 +179,9 @@ def test_actual_adk_nested_batch_schema_and_execution(monkeypatch, settings):
         ],
     )
     result = asyncio.run(run_painter(settings, PainterRequest("A red circle on blue")))
-    batch = next(t["function"] for t in captured[0]["tools"] if t["function"]["name"] == "draw_batch")
+    batch = next(
+        t["function"] for t in captured[0]["tools"] if t["function"]["name"] == "draw_batch"
+    )
     schema = batch["parameters"]
     operations = schema["properties"]["operations"]
     assert operations["type"].lower() == "array"

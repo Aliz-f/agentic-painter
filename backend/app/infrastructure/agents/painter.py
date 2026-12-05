@@ -72,9 +72,7 @@ def drawing_tools(canvas: Canvas, *, enable_batch: bool = True) -> list[Function
                 return {"status": "error", "message": "Batch requires a list of operations."}
             # ADK may preprocess nested objects into Pydantic instances. Retain the
             # same canvas contract for raw dictionaries and reject invalid values there.
-            raw = [
-                op.model_dump() if isinstance(op, BatchOperation) else op for op in operations
-            ]
+            raw = [op.model_dump() if isinstance(op, BatchOperation) else op for op in operations]
             return tools.draw_batch(raw)
 
         functions.append(FunctionTool(draw_batch))

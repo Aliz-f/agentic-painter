@@ -41,9 +41,9 @@ def test_bundle_is_unique_and_exact(tmp_path):
 
 
 def test_safe_trace_redacts_nested_strings_and_omits_bytes():
-    assert painter_demo._safe(
-        {"key": ["secret123", {"secret123": b"binary"}]}, "secret123"
-    ) == {"key": ["[REDACTED]", {"[REDACTED]": "[omitted non-JSON value]"}]}
+    assert painter_demo._safe({"key": ["secret123", {"secret123": b"binary"}]}, "secret123") == {
+        "key": ["[REDACTED]", {"[REDACTED]": "[omitted non-JSON value]"}]
+    }
 
 
 @pytest.mark.parametrize(
@@ -69,7 +69,9 @@ def test_cli_saves_success(monkeypatch, settings, tmp_path, capsys):
         return result()
 
     monkeypatch.setattr(painter_demo, "run_painter", fake_run)
-    assert painter_demo.main(["--subject", "Test", "--output-dir", str(tmp_path), "--no-batch"]) == 0
+    assert (
+        painter_demo.main(["--subject", "Test", "--output-dir", str(tmp_path), "--no-batch"]) == 0
+    )
     assert len(list(tmp_path.iterdir())) == 1
     assert "PASS" in capsys.readouterr().out
 
