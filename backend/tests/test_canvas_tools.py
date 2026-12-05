@@ -12,6 +12,15 @@ TOOL_NAMES = [
     "draw_ellipse",
     "draw_polygon",
     "draw_gradient",
+    "draw_polyline",
+    "draw_bezier_curve",
+    "draw_arc",
+    "draw_radial_gradient",
+    "draw_soft_brush",
+    "draw_points",
+    "draw_rounded_rectangle",
+    "draw_pattern",
+    "draw_batch",
 ]
 
 
