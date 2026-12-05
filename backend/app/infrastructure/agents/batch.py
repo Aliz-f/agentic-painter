@@ -127,9 +127,7 @@ def decode_json(value: str) -> Any:
     if len(value.encode("utf-8")) > MAX_BATCH_JSON_BYTES:
         raise ValueError("Batch JSON exceeds the 100000-byte limit.")
     try:
-        return json.loads(
-            value, object_pairs_hook=_unique_object, parse_constant=_reject_constant
-        )
+        return json.loads(value, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from exc
 
