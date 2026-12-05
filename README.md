@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Phase 00 planning draft; runtime implementation and real model results are not available yet.
+**Status:** Architecture v1.0 baseline (effective on Phase 01 PR merge). See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Runtime implementation and real model results are not available yet.
 
 ```mermaid
 flowchart LR
@@ -15,11 +15,14 @@ flowchart LR
 ```
 
 ## Design baseline
-Python, Google ADK 2.14.1, LiteLLM 1.109.1, Gemma 4 through Lehmus AI, Pillow, FastAPI, SQLite, React/TypeScript/Vite, Figma design and local Docker Compose. No Nginx or production infrastructure.
+Python, Google ADK 2.14.1, LiteLLM 1.109.1, Gemma 4 through Lehmus AI, Pillow, FastAPI, SQLite, React/TypeScript/Vite, Figma design and local Docker Compose. Python dependencies are managed by uv; Ruff handles linting and formatting. No Nginx or production infrastructure.
 
 Default subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake.
 
 ## Documentation
+- [Project state / handoff](docs/PROJECT_STATE.md)
+- [Architecture decisions](docs/decisions/README.md)
+- [Changelog](CHANGELOG.md)
 - [Specification](docs/SPEC.md)
 - [Requirements](docs/REQUIREMENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -30,4 +33,4 @@ Default subject: stylized northern lights over a snowy Finnish landscape with a 
 - [Roadmap](docs/ROADMAP.md)
 - [Development workflow](docs/DEVELOPMENT.md)
 
-Planning checks: run python3 scripts/check_docs.py. Runtime installation and execution instructions, real images, conversation and observations will be added after implementation and validation. Lehmus access requires university network/VPN. Keep the key in local environment only.
+Planning checks: run `python3 scripts/check_docs.py`. From Phase 02, the backend uses `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, and `uv run --locked pytest` from `backend/`. A generated, committed `backend/requirements.txt` will preserve the course's exact pins for pip-compatible submission. Runtime installation and execution instructions, real images, conversation and observations will be added after implementation and validation. Lehmus access requires university network/VPN. Keep the key in local environment only.

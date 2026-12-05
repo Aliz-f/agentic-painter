@@ -1,4 +1,4 @@
-# Architecture v1.0 — proposed for freeze
+# Architecture v1.0 — freeze candidate
 
 ## Decisions
 Client–server monorepo; lightweight Clean Architecture and modular monolith backend; Generator–Critic via ADK LoopAgent; component-based frontend; REST and SSE; SQLite plus local file storage; two local Compose services. No Nginx, production deployment, external broker or microservices.
@@ -41,9 +41,23 @@ flowchart LR
 
 ## Proposed layout
 - backend/app/domain, application, infrastructure/{agents,canvas,persistence,events}, presentation/{api,cli}, config.py, main.py
-- backend/prompts, backend/tests, backend/requirements.txt, backend/Dockerfile
+- backend/prompts, backend/tests, backend/pyproject.toml, backend/uv.lock, backend/.python-version, backend/requirements.txt, backend/Dockerfile
 - frontend/src/{components,features,pages,hooks,services,types}, frontend/Dockerfile
-- docs/, scripts/, .github/workflows/, examples/ (sanitized evidence), data/ (ignored local state), compose.yaml, .env.example, README.md, AGENTS.md.
+- docs/, scripts/, .github/workflows/, examples/ (sanitized evidence), data/ (ignored local state), compose.yaml, .env.example, README.md, AGENTS.md, CHANGELOG.md; docs/PROJECT_STATE.md and docs/decisions/ hold handoff state and ADRs.
+
+## Python tooling and dependency architecture
+Use Python 3.11 baseline, uv-managed project environment in backend/, exact course runtime pins, dev dependency group for Ruff and pytest, centralized Ruff settings in pyproject.toml. uv.lock is committed; requirements.txt is a generated runtime-only, pip-compatible export (no editable local project). Use locked sync in local development and CI; backend image consumes the same lock with runtime-only dependencies. Pin the uv tool version consistently across CI and Docker once validated. Node dependencies remain separate under frontend/ with npm lockfile. See [ADR-008](decisions/ADR-008-python-tooling.md).
+
+```mermaid
+flowchart LR
+  P[pyproject.toml] --> U[uv lock]
+  U --> L[uv.lock]
+  L --> S[uv sync locked]
+  L --> E[requirements.txt export]
+  S --> R[Ruff and pytest]
+  L --> D[Backend container runtime sync]
+  E --> A[Pip compatible submission]
+```
 
 ## Runtime
 A run factory constructs fresh agents, canvas, session and run-specific callbacks/tools. Start a single Runner invocation; consume events for logging only. ADK controls all turns. Painter completion snapshot is saved before Critic evaluation; Critic reads that exact snapshot. Prefer current image plus latest feedback rather than accumulating stale images in model context; retain full transcript outside model context. Pinned API signatures and actual LiteLLM image conversion must be verified before implementation freeze of adapter details.
@@ -51,7 +65,7 @@ A run factory constructs fresh agents, canvas, session and run-specific callback
 Single Uvicorn worker, one active run, in-process task owned by run service (not SSE connection). Persist event before publishing; replay using event ID. Browser disconnect never stops run. Restart marks unfinished runs interrupted; no automatic continuation. Unexpected errors stop with failed status; no fabricated feedback.
 
 ## Local deployment
-Frontend Vite binds 0.0.0.0 inside container, publish 127.0.0.1:5173 only; proxy /api to http://backend:8000. Backend Uvicorn binds internal 0.0.0.0:8000; no host port necessary. Backend receives LEHMUS_API_KEY from ignored .env; never expose to frontend. Bind mount ./data to backend data directory. Compose health check and frontend startup dependency; no production reverse proxy. CLI can run locally or through compose run backend with explicit CLI command. Verify VPN/DNS from backend container.
+Frontend Vite binds 0.0.0.0 inside container, publish 127.0.0.1:5173 only; proxy /api to http://backend:8000. Backend Uvicorn binds internal 0.0.0.0:8000; no host port necessary. Backend receives LEHMUS_API_KEY from ignored .env; never expose to frontend. Bind mount ./data to backend data directory. Compose health check and frontend startup dependency; no production reverse proxy. CLI can run locally or through compose run backend with explicit CLI command. Do not execute CLI and web runs against the same data directory simultaneously; use separate directories or enforce a process-level exclusive run lock before sharing a store. Verify VPN/DNS from backend container.
 
 ## Freeze policy
-Review this baseline and requirements in PR. Phase 00 merge establishes the draft; Phase 01 review and explicit freeze PR merge constitute architecture v1.0 approval. Subsequent meaningful changes require a small ADR and PR. Exact third-party versions beyond course pins, callbacks, provider timeouts and Figma layout remain implementation validation decisions.
+Review this baseline and requirements in PR. Phase 00 merge establishes the draft; Phase 01 review and explicit freeze PR merge constitute architecture v1.0 approval. Subsequent meaningful changes require a small ADR and PR. Exact third-party versions beyond course pins, uv lock resolution, callbacks, provider timeouts and Figma layout remain implementation validation decisions. The freeze is a design baseline, not proof of working dependencies or provider compatibility. See [ADR index](decisions/README.md).

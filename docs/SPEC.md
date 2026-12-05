@@ -1,6 +1,6 @@
-# Agentic Painter — Project specification v1.0-draft
+# Agentic Painter — Project specification v1.0
 
-Status: proposed baseline; freeze only after review and merge of planning PR. Source of mandatory requirements: Assignment 3 instructions supplied by the course. Additional requirements: local UI, Figma design, Docker Compose, PR workflow, CI/CD and economical Codex use.
+Status: v1.0 baseline, effective upon approval and merge of Phase 01 architecture-freeze PR. Source of mandatory requirements: Assignment 3 instructions supplied by the course. Additional requirements: local UI, Figma design, Docker Compose, PR workflow, CI/CD, economical Codex use, durable project handoff, uv and Ruff.
 
 ## Purpose
 Build an autonomous two-agent digital painting studio that demonstrates tool use, multimodal evaluation, and feedback-driven refinement. The CLI must independently satisfy the assignment. The local web interface is an extension of the same engine, not another orchestrator.
@@ -9,6 +9,9 @@ Build an autonomous two-agent digital painting studio that demonstrates tool use
 - P0 (assignment): Python >=3.11; google-adk==2.14.1; litellm==1.109.1; both LlmAgents use Lehmus Gemma 4 31B (openai/jwwqblcgkizlhxjjbkcp), API base https://api.lehmus-ai.oulu.fi/v1; actual PNG input to both; 200x200 persistent RGB canvas; at least three drawing tools; exact Painter then Critic order per round; Critic-only normal early exit or 30 rounds; ADK-native orchestration; immutable numbered PNGs, full visible conversation and README with actual observations.
 - P1 (local application): modular Python backend, CLI, FastAPI REST/SSE, SQLite metadata, local files, React/TypeScript/Vite, Figma-designed UI, Docker Compose with two containers, run history, round selection, live progress, feedback and tool events, export.
 - P2 (after P0/P1): quality chart (subjective scores), image comparison, metrics, optional GIF. No production hosting, Nginx, auth service, Redis, broker, Kubernetes or cloud deployment.
+
+## Reproducibility
+Backend uses Python 3.11 as the baseline, uv with committed `backend/pyproject.toml` and `backend/uv.lock`, and Ruff for lint/format. Export and commit `backend/requirements.txt` from the lock with exact course pins for pip compatibility. Installation, lock creation and validation happen in Phase 02; no unverified lockfile is included in planning.
 
 ## Default subject
 Create a stylized winter landscape featuring green northern lights across a dark blue night sky, a moon, snow-covered mountains, pine trees and a partially frozen lake reflecting the aurora. Use harmonious colors, layered geometric shapes and a balanced composition.
@@ -33,3 +36,5 @@ flowchart TD
 P0 complete only after real model execution on campus/VPN, evidence of both multimodal requests, actionable feedback applied in later rounds, valid saved images, final stop reason and full conversation. A failed/interrupted run is not successful completion. Do not fabricate model responses or images. CI mocks are evidence of software behavior, not model quality. Do not include secrets in code, prompts, logs, images, CI or exported bundles. External inference still needs network access even though the app is local.
 
 See [requirements](REQUIREMENTS.md), [architecture](ARCHITECTURE.md), [agents](AGENTS.md), [API](API.md), [data](DATA_MODEL.md), [testing](TESTING.md), [roadmap](ROADMAP.md), [development workflow](DEVELOPMENT.md).
+
+Resume work using [project state](PROJECT_STATE.md) and [decision records](decisions/README.md). Update these alongside the roadmap and changelog at phase boundaries.
