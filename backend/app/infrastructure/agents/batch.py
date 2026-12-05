@@ -47,8 +47,7 @@ def normalize_value(value: Any, annotation: Any, name: str) -> Any:
             raise ValueError(f"{name} must be a bounded JSON array.")
         (item_type,) = get_args(annotation)
         return [
-            normalize_value(item, item_type, f"{name}[{index}]")
-            for index, item in enumerate(value)
+            normalize_value(item, item_type, f"{name}[{index}]") for index, item in enumerate(value)
         ]
     raise ValueError(f"{name}: unsupported argument type.")
 

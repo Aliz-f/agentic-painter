@@ -339,7 +339,6 @@ def test_completed_journal_promotes_png_and_records_progress(monkeypatch, settin
     assert metadata["limits"]["max_llm_calls"] == 30
 
 
-
 def test_real_nested_numeric_strings_are_normalized(monkeypatch, settings):
     operations = [
         {"tool": "fill_background", "arguments": {"color": "#0000FF", "opacity": "1"}},

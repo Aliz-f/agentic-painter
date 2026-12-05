@@ -20,22 +20,60 @@ def test_normalization_matches_all_current_primitive_annotations():
         op("draw_rectangle", x1="1", y1="2", x2="10", y2="20", color="#FFFFFF", rotation="-2.5"),
         op("draw_ellipse", x1="1", y1="2", x2="10", y2="20", color="#FFFFFF", anti_alias="true"),
         op("draw_polygon", points=[["1", "2"], ["10", "20"], ["30", "1"]], color="#FFFFFF"),
-        op("draw_gradient", x1="0", y1="0", x2="199", y2="199", start_color="#000000",
-           end_color="#FFFFFF", direction="vertical"),
+        op(
+            "draw_gradient",
+            x1="0",
+            y1="0",
+            x2="199",
+            y2="199",
+            start_color="#000000",
+            end_color="#FFFFFF",
+            direction="vertical",
+        ),
         op("draw_polyline", points=[["0", "120"], ["199", "90"]], color="#FFFFFF"),
-        op("draw_bezier_curve", points=[["0", "0"], ["1", "2"], ["3", "4"], ["5", "6"]],
-           color="#FFFFFF"),
-        op("draw_arc", x1="0", y1="0", x2="10", y2="10", start_angle="0", end_angle="90.5",
-           color="#FFFFFF"),
-        op("draw_radial_gradient", x="10", y="10", radius="3", start_color="#FFFFFF",
-           end_color="#000000", end_opacity="0"),
-        op("draw_soft_brush", points=[["20", "80"], ["50", "40"]], color="#00ffaa",
-           hardness="0", opacity="0.4"),
+        op(
+            "draw_bezier_curve",
+            points=[["0", "0"], ["1", "2"], ["3", "4"], ["5", "6"]],
+            color="#FFFFFF",
+        ),
+        op(
+            "draw_arc",
+            x1="0",
+            y1="0",
+            x2="10",
+            y2="10",
+            start_angle="0",
+            end_angle="90.5",
+            color="#FFFFFF",
+        ),
+        op(
+            "draw_radial_gradient",
+            x="10",
+            y="10",
+            radius="3",
+            start_color="#FFFFFF",
+            end_color="#000000",
+            end_opacity="0",
+        ),
+        op(
+            "draw_soft_brush",
+            points=[["20", "80"], ["50", "40"]],
+            color="#00ffaa",
+            hardness="0",
+            opacity="0.4",
+        ),
         op("draw_points", points=[["1", "2"]], color="#FFFFFF", radius="0"),
-        op("draw_rounded_rectangle", x1="1", y1="1", x2="20", y2="20", color="#FFFFFF",
-           radius="4"),
-        op("draw_pattern", x1="0", y1="0", x2="10", y2="10", color="#FFFFFF", pattern="noise",
-           seed="42"),
+        op("draw_rounded_rectangle", x1="1", y1="1", x2="20", y2="20", color="#FFFFFF", radius="4"),
+        op(
+            "draw_pattern",
+            x1="0",
+            y1="0",
+            x2="10",
+            y2="10",
+            color="#FFFFFF",
+            pattern="noise",
+            seed="42",
+        ),
     ]
     canvas = Canvas()
     converted = normalize_batch(operations, CanvasTools(canvas))
@@ -67,7 +105,10 @@ def test_bad_coordinate_never_clamps_or_rounds(value):
 @pytest.mark.parametrize("opacity", ["NaN", "Infinity", "1e999", "1.1", True, "-0.1"])
 def test_invalid_opacity_is_rejected(opacity):
     canvas = Canvas()
-    assert batch(canvas)([op("fill_background", color="#000000", opacity=opacity)])["status"] == "error"
+    assert (
+        batch(canvas)([op("fill_background", color="#000000", opacity=opacity)])["status"]
+        == "error"
+    )
     assert canvas.revision == 0
 
 
