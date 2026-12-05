@@ -7,7 +7,11 @@ from test_critic import assessment, submit
 from test_painter import fake_provider, image_in, pixel, response
 
 from app.domain.painting import MAX_ROUNDS, RunRequest
-from app.infrastructure.agents.workflow import AdkPaintingEngine, WorkflowLimitError, bounded_feedback
+from app.infrastructure.agents.workflow import (
+    AdkPaintingEngine,
+    WorkflowLimitError,
+    bounded_feedback,
+)
 
 
 def drawing(color="#0000FF", call_id="background"):
@@ -389,8 +393,9 @@ def test_stalled_refinement_preserves_all_reviews(monkeypatch, settings, tmp_pat
 
 
 def test_time_boundary_hands_off_before_next_painter_request(monkeypatch, settings, tmp_path):
-    from app.infrastructure.agents import workflow
     from google.adk.models.lite_llm import LiteLLMClient
+
+    from app.infrastructure.agents import workflow
 
     clock = [0.0]
     replies = iter([drawing(), submit("STOP")])
