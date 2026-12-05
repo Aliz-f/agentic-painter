@@ -48,12 +48,18 @@ def soft_brush(image, vertices, radius, fill, opacity, hardness):
     """Use maximum coverage along a continuous path, avoiding stamp buildup."""
     mask = Image.new("L", image.size)
     pixels = mask.load()
-    segments = zip(vertices, vertices[1:], strict=False) if len(vertices) > 1 else [(vertices[0], vertices[0])]
+    segments = (
+        zip(vertices, vertices[1:], strict=False)
+        if len(vertices) > 1
+        else [(vertices[0], vertices[0])]
+    )
     for (ax, ay), (bx, by) in segments:
         dx, dy = bx - ax, by - ay
         length2 = dx * dx + dy * dy
         for y in range(max(0, min(ay, by) - radius), min(CANVAS_HEIGHT, max(ay, by) + radius + 1)):
-            for x in range(max(0, min(ax, bx) - radius), min(CANVAS_WIDTH, max(ax, bx) + radius + 1)):
+            for x in range(
+                max(0, min(ax, bx) - radius), min(CANVAS_WIDTH, max(ax, bx) + radius + 1)
+            ):
                 t = 0 if not length2 else max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / length2))
                 distance = math.hypot(x - (ax + dx * t), y - (ay + dy * t)) / radius
                 if distance > 1:

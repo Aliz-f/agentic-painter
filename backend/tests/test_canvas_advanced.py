@@ -39,7 +39,9 @@ def test_outline_and_fill(name):
 
 def test_polygon_outline():
     canvas = Canvas()
-    canvas.draw_polygon([[10, 10], [50, 10], [10, 50]], "#FF0000", outline_color="#0000FF", outline_width=2)
+    canvas.draw_polygon(
+        [[10, 10], [50, 10], [10, 50]], "#FF0000", outline_color="#0000FF", outline_width=2
+    )
     image = rendered(canvas)
     assert image.getpixel((20, 10)) == BLUE
     assert image.getpixel((20, 20)) == RED
@@ -209,7 +211,9 @@ def test_batch_rolls_back_even_after_valid_operation(bad):
     assert canvas.revision == 1
 
 
-@pytest.mark.parametrize("operations", [[], [operation("fill_background", color="#000000")] * 21, None])
+@pytest.mark.parametrize(
+    "operations", [[], [operation("fill_background", color="#000000")] * 21, None]
+)
 def test_batch_limit_and_malformed_payload(operations):
     canvas = Canvas()
     assert CanvasTools(canvas).draw_batch(operations)["status"] == "error"
@@ -222,17 +226,55 @@ def test_batch_limit_and_malformed_payload(operations):
         ("fill_background", {"color": "#000000", "opacity": float("nan")}),
         ("fill_background", {"color": "#000000", "opacity": True}),
         ("draw_line", {"x1": 0, "y1": 0, "x2": 1, "y2": 1, "color": "#000000", "anti_alias": 1}),
-        ("draw_rectangle", {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "rotation": 181}),
-        ("draw_ellipse", {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "outline_color": "bad"}),
+        (
+            "draw_rectangle",
+            {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "rotation": 181},
+        ),
+        (
+            "draw_ellipse",
+            {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "outline_color": "bad"},
+        ),
         ("draw_polyline", {"points": [[0, 0]], "color": "#000000"}),
         ("draw_bezier_curve", {"points": [[0, 0]] * 3, "color": "#000000"}),
-        ("draw_arc", {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "start_angle": 45, "end_angle": 45, "color": "#000000"}),
-        ("draw_radial_gradient", {"x": 0, "y": 0, "radius": 0, "start_color": "#000000", "end_color": "#FFFFFF"}),
+        (
+            "draw_arc",
+            {
+                "x1": 0,
+                "y1": 0,
+                "x2": 10,
+                "y2": 10,
+                "start_angle": 45,
+                "end_angle": 45,
+                "color": "#000000",
+            },
+        ),
+        (
+            "draw_radial_gradient",
+            {"x": 0, "y": 0, "radius": 0, "start_color": "#000000", "end_color": "#FFFFFF"},
+        ),
         ("draw_soft_brush", {"points": [[0, 0]], "color": "#000000", "hardness": 2}),
         ("draw_points", {"points": [[0, 0]] * 501, "color": "#000000"}),
-        ("draw_rounded_rectangle", {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "radius": 20}),
-        ("draw_pattern", {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "pattern": "invalid"}),
-        ("draw_pattern", {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "pattern": "dots", "spacing": 2, "size": 3}),
+        (
+            "draw_rounded_rectangle",
+            {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "radius": 20},
+        ),
+        (
+            "draw_pattern",
+            {"x1": 0, "y1": 0, "x2": 10, "y2": 10, "color": "#000000", "pattern": "invalid"},
+        ),
+        (
+            "draw_pattern",
+            {
+                "x1": 0,
+                "y1": 0,
+                "x2": 10,
+                "y2": 10,
+                "color": "#000000",
+                "pattern": "dots",
+                "spacing": 2,
+                "size": 3,
+            },
+        ),
     ],
 )
 def test_advanced_errors_leave_canvas_unchanged(name, arguments):
