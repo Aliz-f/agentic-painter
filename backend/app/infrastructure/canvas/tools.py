@@ -149,7 +149,7 @@ class CanvasTools:
         opacity: float = 1.0,
         anti_alias: bool = False,
     ) -> ToolResult:
-        """Draw connected line segments through 2..100 [x,y] points."""
+        """Draw connected line segments through 2..100 [x,y] points inside 0..199."""
         return self._invoke(self._canvas.draw_polyline, points, color, width, opacity, anti_alias)
 
     def draw_bezier_curve(
