@@ -1,6 +1,6 @@
 # Phase 05 — Final Painter quality benchmark
 
-Run three single-agent diagnostics with the same configured course model and final Phase 05 branch. Do not modify the prompt or drawing engine between runs. Run sequentially, not concurrently. These are local provider calls and may consume quota. All commands below run from backend/ after uv sync --locked and campus/VPN connection. Batch stays enabled. No real provider requests in CI.
+Run three single-agent diagnostics with the same configured course model and merged Phase 05 implementation (or its reviewed PR head). Do not modify the prompt or drawing engine between runs. Run sequentially, not concurrently. These are local provider calls and may consume quota. All commands below run from backend/ after uv sync --locked and campus/VPN connection. Batch stays enabled. No real provider requests in CI.
 
 ```mermaid
 flowchart LR
@@ -9,7 +9,7 @@ flowchart LR
   C --> D[Hard Japanese garden]
   D --> E[Inspect final PNG and summary]
   E --> F{Technical and visual review}
-  F -->|Accept| G[Owner review and PR merge]
+  F -->|Accept| G[Record benchmark evidence]
   F -->|Issue| H[Targeted fix and repeat affected test]
 ```
 
@@ -43,6 +43,8 @@ For every run require final status completed / finished_turn, a changed PNG, rea
 | Medium | completed | 10/12 | 8/10 | 39 | 274.032 | 74648 |
 | Hard | running checkpoint | 11/11 | 11/11 | 105 | 386.42 | 82753 |
 
-Two medium batches failed with polygon vertices 215 and 205; the adapter now handles these as bounded convex edge intersections. Hard checkpoint showed repeated redraws and poorly recognizable bridge geometry despite no tool errors. All three started within 18 seconds and overlapped, so sequential re-testing is particularly important; do not compare a running checkpoint's time against a completed run. Repeat the exact commands above with snapshots and batch enabled; wait for each terminal result before starting the next. Inspect correction_details for geometric clipping, repeated_primitive_operations, history_compaction_requests, max_omitted_tool_exchanges and original/sent history text sizes. A successful correction is not a tool failure. The goal is zero rejected batches for the observed edge geometry, more purposeful drawing, readable main objects and natural completion within limits. Do not expect a deterministic image, guaranteed token reduction or universal error-free tool selection. Current geometry and efficiency fixes must be evaluated live before merge.
+Two medium batches failed with polygon vertices 215 and 205; the adapter now handles these as bounded convex edge intersections. Hard checkpoint showed repeated redraws and poorly recognizable bridge geometry despite no tool errors. All three started within 18 seconds and overlapped, so sequential re-testing is particularly important; do not compare a running checkpoint's time against a completed run. Repeat the exact commands above with snapshots and batch enabled; wait for each terminal result before starting the next. Inspect correction_details for geometric clipping, repeated_primitive_operations, history_compaction_requests, max_omitted_tool_exchanges and original/sent history text sizes. A successful correction is not a tool failure. The goal is zero rejected batches for the observed edge geometry, more purposeful drawing, readable main objects and natural completion within limits. Do not expect a deterministic image, guaranteed token reduction or universal error-free tool selection. Current geometry and efficiency fixes benefit from further live evaluation; the owner authorized Phase 05 closure using existing completed live runs and passing regression tests.
 
 Latest hard checkpoint (not terminal): 9/10 successful batches, 92 committed operations, 31 repeated operations, 496.115 s. Rejected batch 2 operation 3 contained polyline endpoint [-10,40]; targeted endpoint clipping now computes [0,35] without changing the engine bounds. The next batch recovered. Context compaction and finish_now guidance were observed; final outcome is unknown. Re-test the hard prompt after the targeted fix; use the actual terminal summary rather than a running checkpoint. Do not require all future malformed tool arguments to succeed.
+
+Closure review: the full hard-run terminal outcome and a live replay of the final endpoint adapter are still outstanding. They are follow-up validation, not a mandatory merge gate for Phase 05. Existing successful live Painter and batch runs remain the basis for closure. Continue independent visual quality work in Phase 06/07.

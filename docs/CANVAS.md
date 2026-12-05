@@ -21,7 +21,7 @@ flowchart TD
   P --> I[Future vision adapter and round snapshots]
 ```
 
-Canvas is a run-local concrete infrastructure object with no ADK, UI, filesystem or provider dependency. CanvasTools exposes explicit typed bound functions; actual ADK schema registration and live tool selection are Phase 05. No global mutable image. Internal modules: engine.py (state/transaction), validation.py (bounds/types), geometry.py (shape commands), effects.py (gradients/brush/textures), rendering.py (RGBA compositing), tools.py (agent adapter).
+Canvas is a run-local concrete infrastructure object with no ADK, UI, filesystem or provider dependency. CanvasTools exposes explicit typed bound functions; ADK schema registration and live tool selection were implemented and verified in [Phase 05](PAINTER.md). No global mutable image. Internal modules: engine.py (state/transaction), validation.py (bounds/types), geometry.py (shape commands), effects.py (gradients/brush/textures), rendering.py (RGBA compositing), tools.py (agent adapter).
 
 The canvas starts white, 200x200 pixels, RGB, revision zero. Origin top-left, x increases rightward and y downward, integer coordinates 0..199. The same canvas persists across future rounds. PNG encoding returns immutable bytes, not a mutable image or an automatically saved round file. Locks serialize mutations and snapshots; copy-on-write prevents partially applied changes on exceptions. Revision counts successful public drawing operations, including no-op opacity zero; a successful batch increments it once, not once per inner primitive.
 
@@ -96,7 +96,7 @@ Example JSON arguments:
 }
 ```
 
-The batch accepts only the fourteen explicit primitive names; no nested batch, private method, snapshot access, arbitrary code or filesystem operation. Missing/extra argument keys or invalid primitive arguments return a recoverable error with a one-based operation index. The engine does not mutate live pixels or revision on any failure. A successful tool returns status=ok and revision; expected validation errors return status=error and a safe message; unexpected exceptions propagate for run-level failure handling. A batch may reduce model calls but its nested JSON schema and actual Lehmus tool support must be verified before enabling it in the Painter. Do not silently drop separate primitive tools.
+The batch accepts only the fourteen explicit primitive names; no nested batch, private method, snapshot access, arbitrary code or filesystem operation. Missing/extra argument keys or invalid primitive arguments return a recoverable error with a one-based operation index. The engine does not mutate live pixels or revision on any failure. A successful tool returns status=ok and revision; expected validation errors return status=error and a safe message; unexpected exceptions propagate for run-level failure handling. The Phase 05 agent boundary advertises a scalar JSON-text parameter and normalizes it into this engine's operation list; actual Lehmus batch execution has been observed. Bounded geometry corrections happen only in the agent adapter, not in this strict engine. Batching may reduce tool interactions but does not guarantee fewer model calls or tokens. Do not silently drop separate primitive tools.
 
 ## Dependency management and verification
 
@@ -109,7 +109,7 @@ From backend/:
     uv run --locked ruff format --check .
     uv run --locked pytest
 
-No model or API key needed. Phase 04 will verify actual PNG input; Phase 05 will verify ADK function declarations and live tool selection. Pixel tests establish rendering behavior, not artistic quality or LLM usage savings.
+No model or API key needed. Phase 04 verified actual PNG input and Phase 05 verified ADK function declarations and live tool selection (see [VISION.md](VISION.md) and [PAINTER.md](PAINTER.md)). Pixel tests establish rendering behavior, not artistic quality or LLM usage savings.
 
 ## Minimal offline example
 
