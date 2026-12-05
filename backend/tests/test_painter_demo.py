@@ -91,7 +91,6 @@ def test_cli_failure_before_journal_does_not_publish(monkeypatch, settings, tmp_
     assert "sensitive provider detail" not in capsys.readouterr().err
 
 
-
 def test_reused_journal_has_isolated_snapshot_index(tmp_path):
     journal = painter_demo.DemoJournal(tmp_path, progress=False, snapshots=True)
     canvas = Canvas()

@@ -135,7 +135,9 @@ class DemoJournal:
             (name, png),
             (
                 "summary.json",
-                (json.dumps(metadata, ensure_ascii=True, allow_nan=False, indent=2) + "\n").encode(),
+                (
+                    json.dumps(metadata, ensure_ascii=True, allow_nan=False, indent=2) + "\n"
+                ).encode(),
             ),
         ):
             temporary = self.path / f".{filename}.tmp"
