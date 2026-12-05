@@ -77,7 +77,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print("PASS: ADK received the expected Lehmus text response (Paris).")
+    print("PASS: ADK received the expected model text response (Paris).")
     return 0
 
 

@@ -5,7 +5,7 @@ Updated: 2026-12-05 | Repository: Aliz-f/agentic-painter | Architecture baseline
 ## Verified baseline
 - Phase 00 specification [PR #1](https://github.com/Aliz-f/agentic-painter/pull/1) reviewed by owner, documentation CI [passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427), squash merged to main (067d87f498ae663df46c496fdb938fe68774ca63).
 - Phase 01 [PR #2](https://github.com/Aliz-f/agentic-painter/pull/2) reviewed, [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47513172192), squash merged (daf6ac020e55e2f8c34e6c8c971ea37137eebb71); architecture frozen.
-- Phase 02 branch feat/phase-02-foundation: project config, model factory, text-only probe, tests and backend CI proposed; lock and export generated in [Actions](https://github.com/Aliz-f/agentic-painter/actions/runs/47513974572) (e70fb7cdde1a8df7558f4d41c74127014744cbde); both pins verified; normal CI and live probe must pass before merge. No canvas, frontend, actual artwork or Figma design exists.
+- Phase 02 branch feat/phase-02-foundation: project config, model factory, text-only probe, tests and backend CI proposed; lock and export generated in [Actions](https://github.com/Aliz-f/agentic-painter/actions/runs/47513974572) (e70fb7cdde1a8df7558f4d41c74127014744cbde); both pins verified; [original CI passed 10 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47514169049). Owner feedback: move model and endpoint to env, relax uv constraint and test the installed 0.13.13 version in CI; revised CI and live probe must pass before merge. No canvas, frontend, actual artwork or Figma design exists.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ Verify Phase 02 generated lock/export, Ruff and offline CI; run `uv run --locked
 Local-only Docker Compose (two containers, React/Vite and FastAPI/Uvicorn), no Nginx or production services; modular monolith and lightweight Clean Architecture; ADK Generator–Critic loop; 200x200 real PNG input to both agents; Critic-only early stop or 30 rounds. REST/SSE, SQLite plus local files, Figma after backend. uv and Ruff; short-lived branches, reviewed PRs and CI; graphical diagrams in Markdown; minimize Codex usage; retain required requirements.txt. Full decisions: [ADR index](decisions/README.md).
 
 ## Blockers and pending validation
-Exact dependency packages were resolved by uv in Actions; locked sync and backend tests require normal CI confirmation.  ADK callback signatures and vision/tool conversion, live university network/VPN credentials and Docker connectivity, actual artwork and transcript are unverified. Hosted CI must not use Lehmus or Codex. Branch protection was not enabled at Phase 00/01 inspection; manually enforce PR and CI until enabled if available. Mermaid presence checked, not rendered syntax.
+Exact dependency packages were resolved by uv in Actions; revised CI must confirm configuration and uv compatibility.  ADK callback signatures and vision/tool conversion, live university network/VPN credentials and Docker connectivity, actual artwork and transcript are unverified. Hosted CI must not use Lehmus or Codex. Branch protection was not enabled at Phase 00/01 inspection; manually enforce PR and CI until enabled if available. Mermaid presence checked, not rendered syntax.
 
 ## New chat / agent recovery
 1. Open repository using connected GitHub access. Read root [AGENTS.md](../AGENTS.md) and this file.

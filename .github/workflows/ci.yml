@@ -19,7 +19,11 @@ jobs:
           python-version: '3.11'
       - run: python scripts/check_docs.py
   backend:
-    name: Backend
+    name: Backend (uv ${{ matrix.uv }})
+    strategy:
+      fail-fast: false
+      matrix:
+        uv: ['0.10.0', '0.13.13']
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -34,12 +38,13 @@ jobs:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
         with:
-          version: '0.10.0'
+          version: ${{ matrix.uv }}
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv lock --check
       - run: uv sync --locked
       - name: Check runtime requirements export
+        if: matrix.uv == '0.10.0'
         run: |
           uv export --locked --format requirements-txt --no-dev --no-emit-project --no-hashes --no-header --output-file /tmp/painter-requirements.txt
           diff -u requirements.txt /tmp/painter-requirements.txt

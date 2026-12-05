@@ -4,11 +4,10 @@ from types import SimpleNamespace
 import pytest
 
 from app import probe
-from app.config import Settings
 
 
 @pytest.mark.parametrize("answer", ["Paris", " Paris. "])
-def test_probe_reads_final_response(monkeypatch, answer):
+def test_probe_reads_final_response(monkeypatch, answer, settings):
     class FakeRunner:
         def __init__(self, **kwargs):
             pass
@@ -21,10 +20,10 @@ def test_probe_reads_final_response(monkeypatch, answer):
             )
 
     monkeypatch.setattr(probe, "Runner", FakeRunner)
-    asyncio.run(probe.run_probe(Settings(api_key="fixture-only")))
+    asyncio.run(probe.run_probe(settings))
 
 
-def test_probe_rejects_empty_response(monkeypatch):
+def test_probe_rejects_empty_response(monkeypatch, settings):
     class FakeRunner:
         def __init__(self, **kwargs):
             pass
@@ -34,7 +33,7 @@ def test_probe_rejects_empty_response(monkeypatch):
 
     monkeypatch.setattr(probe, "Runner", FakeRunner)
     with pytest.raises(probe.ProbeError):
-        asyncio.run(probe.run_probe(Settings(api_key="fixture-only")))
+        asyncio.run(probe.run_probe(settings))
 
 
 def test_probe_missing_secret(monkeypatch, capsys):
