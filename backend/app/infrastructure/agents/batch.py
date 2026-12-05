@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from threading import Lock
 from typing import Any, get_args, get_origin
 
+from app.infrastructure.agents.clipping import clip_polygon
 from app.infrastructure.canvas.engine import DRAWING_NAMES
 from app.infrastructure.canvas.tools import CanvasTools, ToolResult
 from app.infrastructure.canvas.validation import CANVAS_WIDTH, MAX_BATCH_OPERATIONS
@@ -97,7 +98,7 @@ def normalize_arguments(
         signature.bind(**arguments)
     except TypeError as exc:
         raise ValueError("Invalid argument names or missing required arguments.") from exc
-    return {
+    normalized = {
         key: normalize_value(
             value,
             signature.parameters[key].annotation,
@@ -107,6 +108,9 @@ def normalize_arguments(
         )
         for key, value in arguments.items()
     }
+    if function.__name__ == "draw_polygon":
+        return clip_polygon(normalized, prefix=prefix, corrections=corrections)
+    return normalized
 
 
 def _unique_object(pairs):

@@ -113,7 +113,7 @@ class CanvasTools:
         outline_width: int = 1,
         rotation: float = 0.0,
     ) -> ToolResult:
-        """Fill a polygon with 3..100 [x,y] points, at least three distinct; optional outline and rotation."""
+        """Fill a polygon with 3..100 [x,y] points in 0..199; optional outline and rotation."""
         return self._invoke(
             self._canvas.draw_polygon,
             points,
@@ -178,7 +178,10 @@ class CanvasTools:
         opacity: float = 1.0,
         anti_alias: bool = False,
     ) -> ToolResult:
-        """Draw an elliptical arc; degrees 0..360 clockwise from the right, distinct start/end."""
+        """Elliptical arc in degrees clockwise from right; 0..180 is lower half.
+
+        Use 180..360 for an upward arch; the interior stays unfilled.
+        """
         return self._invoke(
             self._canvas.draw_arc,
             x1,
