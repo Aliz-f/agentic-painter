@@ -1,19 +1,19 @@
 # Requirements and acceptance criteria
 
-Status: draft. P0 mandatory course requirements; P1 agreed local app extensions; P2 optional. IDs are stable for traceability.
+Status: v1.0 baseline, effective on Phase 01 merge. P0 mandatory course requirements; P1 agreed local app extensions; P2 optional. IDs are stable for traceability.
 
 | ID | Priority | Requirement | Acceptance evidence |
 |---|---|---|---|
 | FR-01 | P0 | Two distinct ADK LlmAgents, same required model | Agent config and real run |
 | FR-02 | P0 | 200x200 RGB canvas retained across rounds | PNG dimensions and canvas continuity tests |
-| FR-03 | P0 | Painter chooses at least three available generic drawing tools | Tool registry and execution trace |
+| FR-03 | P0 | Painter has at least three distinct generic drawing tools available and chooses tool calls autonomously | Tool registry and execution trace |
 | FR-04 | P0 | Both agents receive rendered PNG as image input | Model request inspection with MIME type and image hash; live vision probe |
 | FR-05 | P0 | Painter receives latest Critic feedback and refines | Transcript and round comparisons |
 | FR-06 | P0 | ADK LoopAgent executes Painter then Critic | Workflow config and deterministic test |
 | FR-07 | P0 | Critic stops early via ADK mechanism or 30-round cap | Stop and cap tests |
 | FR-08 | P0 | Exactly one saved numbered image per successful Painter turn | Ordered PNG files; no overwrite |
 | FR-09 | P0 | Save full visible conversation, tool calls and results | Readable log and event records |
-| FR-10 | P0 | Executable CLI and pinned ADK/LiteLLM | Clean setup and real execution |
+| FR-10 | P0 | Executable CLI and committed requirements.txt with pinned ADK/LiteLLM | Clean setup and real execution |
 | FR-11 | P0 | README includes run steps, subject, pattern/tools and actual observations | Submission review |
 | FR-12 | P1 | Start new runs, view status/history/rounds via REST | API tests |
 | FR-13 | P1 | SSE streams ordered events and reconnects | Replay tests |
@@ -35,6 +35,9 @@ Status: draft. P0 mandatory course requirements; P1 agreed local app extensions;
 | NFR-08 | Feature branches, reviewed PRs and passing checks | GitHub history |
 | NFR-09 | Low Codex consumption through scoped changes and local checks | Development workflow |
 | NFR-10 | Accessible UI with keyboard navigation and meaningful statuses | UI review |
+| NFR-11 | Reproducible backend dependency management using uv and a committed lock; pip-compatible requirements export | Locked sync, export drift check, exact course pins |
+| NFR-12 | Ruff lint and format compliance for Python | Ruff check and format check in CI |
+| NFR-13 | Durable handoff state, roadmap, changelog and ADRs with diagrams | Phase PR and new-session recovery review |
 
 ```mermaid
 flowchart LR

@@ -29,7 +29,7 @@ flowchart TD
 | T12 | FR-01,04,05,10,11 | Real Lehmus via ADK vision/tool probe, complete run, manual visual assessment, README observations |
 
 ## CI gates
-Phase 00: documentation structure check, relative doc links and Mermaid presence, conflict markers, secret patterns (baseline only; not full secret scanner). Later: Ruff, pytest, frontend npm ci/lint/typecheck/test/build, Compose config/build; use changed-area checks where practical. Do not start live model in hosted CI. Lock dependencies and report failures, do not disable assertions to pass.
+Phase 00: documentation structure check, relative doc links and Mermaid presence, conflict markers, secret patterns (baseline only; not full secret scanner). Phase 02 onward: from backend/, `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, `uv run --locked pytest`; compare a fresh runtime requirements export against the committed file and assert exact course pins. Later: frontend npm ci/lint/typecheck/test/build, Compose config/build; use changed-area checks where practical. Do not start live model in hosted CI. Lock dependencies and report failures, do not disable assertions to pass.
 
 ## Real-model acceptance
 Verify pinned installed versions, text and image/tool support in ADK, both agents' image input, successful Critic termination or cap, PNG dimensions, ordered transcript, visible improvement. Compare actual first/middle/final images and document specific successes/failures and limitations. Run without manual edits to artwork or hardcoded round actions. Record actual run ID and sanitized evidence. Verify VPN connectivity from Docker separately. A mock run is not submission artwork.

@@ -1,5 +1,7 @@
 # Implementation roadmap
 
+Phase 00: merged ([PR #1](https://github.com/Aliz-f/agentic-painter/pull/1)). Phase 01: freeze candidate; complete only when its PR is merged. Phases 02–14: not started. See [PROJECT_STATE.md](PROJECT_STATE.md) for live handoff; reconcile against GitHub.
+
 Each phase is a small PR from current main, reviewed before squash merge. Phase 00 establishes proposed requirements and architecture; Phase 01 reviews/freezes v1.0 and resolves design questions. Do not start coding until scope is agreed.
 
 ```mermaid
@@ -23,8 +25,8 @@ flowchart TD
 | Phase | Branch suggestion | Exit criterion |
 |---|---|---|
 | 00 | docs/phase-00-specification | Draft specification, diagrams, workflow and initial docs CI |
-| 01 | docs/phase-01-architecture-freeze | Approved architecture baseline; record unresolved validation items |
-| 02 | feat/phase-02-foundation | Python env, exact course pins, config, ADK model probe; backend CI |
+| 01 | docs/phase-01-architecture-freeze | Approved architecture baseline; context handoff, ADRs, uv/Ruff decisions and unresolved validation items |
+| 02 | feat/phase-02-foundation | uv project, Python 3.11, exact course pins, committed lock and pip export, Ruff/pytest, config, ADK model probe; backend CI |
 | 03 | feat/phase-03-canvas | Tested 200x200 primitives and validation |
 | 04 | feat/phase-04-vision | Actual PNG input verified with ADK adapter and real model |
 | 05 | feat/phase-05-painter | Autonomous drawing tool calls |
