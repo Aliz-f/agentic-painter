@@ -9,12 +9,13 @@ flowchart LR
   C --> D[Phase 03 merged]
   D --> E[Phase 04 merged]
   E --> F[Phase 05 Painter merged]
-  F --> G[Phase 06 Critic in review]
+  F --> G[Phase 06 Critic closure]
+  G --> H[Phase 07 native loop next]
 ```
 
-## Phase 06 — Critic agent (pending review/merge)
+## Phase 06 — Critic agent (closure in PR #7, 2026-12-05)
 
-- Add independent native ADK Critic using the same model, immutable round PNG and structured task context; only submit_review tool, no drawing or transfers. Validate feedback fields, current round, decision and optional score; persist review and exact image hash before native exit_loop on STOP. CONTINUE ends only the current Critic turn. Invalid or missing review cannot silently approve. Standalone bounded diagnostic with exact input image, review and visible trace, shared secret-redaction helper, native ADK replay and escalation tests. No dependency or architecture change; owner reported four successful live reviews: completed circle and identical revision STOP/10, garden CONTINUE/3, white canvas CONTINUE/0. Tune prioritization, feasible spatial repairs, preservation and prior-feedback resolution; add optional score bands, cap issues/suggestions at five, reject duplicate entries, classify model-call limit interruptions, and correct initial Ruff formatting failures. 284-test CI passed on both uv versions. Four tuned live follow-up reviews passed: completed circle STOP/10, blank CONTINUE/0, garden CONTINUE/3 and simulated resolved-feedback round 2 STOP/10. Evidence documented; owner review and evidence-only commit CI pending. Phase 07 retains the two-agent workflow.
+- Add independent native ADK Critic using the same model, immutable round PNG and structured task context; only submit_review tool, no drawing or transfers. Validate feedback fields, current round, decision and optional score; persist review and exact image hash before native exit_loop on STOP. CONTINUE ends only the current Critic turn. Invalid or missing review cannot silently approve. Standalone bounded diagnostic with exact input image, review and visible trace, shared secret-redaction helper, native ADK replay and escalation tests. No dependency or architecture change; owner reported four successful live reviews: completed circle and identical revision STOP/10, garden CONTINUE/3, white canvas CONTINUE/0. Tune prioritization, feasible spatial repairs, preservation and prior-feedback resolution; add optional score bands, cap issues/suggestions at five, reject duplicate entries, classify model-call limit interruptions, and correct initial Ruff formatting failures. 284-test CI passed on both uv versions. Four tuned live follow-up reviews passed: completed circle STOP/10, blank CONTINUE/0, garden CONTINUE/3 and simulated resolved-feedback round 2 STOP/10. Evidence documented; evidence-only CI passed. Owner authorized closure. Final consistency review fixes Unicode review revalidation, specific duplicate-key errors and documentation handoff. Current-head CI required before merge. Phase 07 retains the two-agent workflow.
 
 ## Phase 05 — Painter agent (merged 2026-12-05)
 - Add reusable ADK Painter factory, instruction file, run-local drawing tools and fresh image callback; subject/style/feedback input.

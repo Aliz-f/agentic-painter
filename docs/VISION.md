@@ -1,6 +1,6 @@
 # Phase 04 — Multimodal integration
 
-FR-04, T02 (partial integration), T12 (manual vision probe). The implementation provides actual PNG input through Google ADK, without direct API calls or alternative agent frameworks. Phase 04 did not implement Painter, Critic or the native loop; [Phase 05](PAINTER.md) adds the standalone Painter binding.
+FR-04, T02 (partial integration), T12 (manual vision probe). The implementation provides actual PNG input through Google ADK, without direct API calls or alternative agent frameworks. Phase 04 did not implement Painter, Critic or the native loop; [Phase 05](PAINTER.md) adds the standalone Painter binding; [Phase 06](CRITIC.md) adds the standalone Critic binding.
 
 ## Data flow
 
