@@ -124,7 +124,11 @@ def _reject_constant(value):
 
 def decode_json(value: str) -> Any:
     """Parse bounded, strict JSON only; never evaluate code or guess missing fields."""
-    if len(value.encode("utf-8")) > MAX_BATCH_JSON_BYTES:
+    try:
+        size = len(value.encode("utf-8"))
+    except UnicodeError as exc:
+        raise ValueError("Invalid batch JSON encoding.") from exc
+    if size > MAX_BATCH_JSON_BYTES:
         raise ValueError("Batch JSON exceeds the 100000-byte limit.")
     try:
         return json.loads(value, object_pairs_hook=_unique_object, parse_constant=_reject_constant)

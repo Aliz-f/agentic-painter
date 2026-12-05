@@ -9,7 +9,6 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Any
 from uuid import uuid4
@@ -18,6 +17,7 @@ from google.adk.agents.invocation_context import LlmCallsLimitExceededError
 from google.adk.agents.run_config import RunConfig
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
+from google.genai import types
 
 from app.config import ConfigurationError, Settings, load_settings
 from app.infrastructure.agents.painter import (
@@ -32,6 +32,7 @@ from app.infrastructure.canvas import Canvas
 
 APP_NAME = "agentic_painter_demo"
 USER_ID = "local_painter"
+PROGRESS_LABEL = "[Agentic Painter: demo progress]"
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[2] / "data" / "painter-demos"
 
 
@@ -62,16 +63,21 @@ def _safe(value: Any, secret: str) -> Any:
 class DemoJournal:
     """Incrementally preserve a local diagnostic run, even if it fails."""
 
-    def __init__(self, root: Path, *, progress: bool = True) -> None:
+    def __init__(self, root: Path, *, progress: bool = True, snapshots: bool = False) -> None:
         self.root = root
         self.progress = progress
+        self.snapshots = snapshots
         self.path: Path | None = None
+        self.snapshot_index: list[dict[str, Any]] = []
+        self._last_revision: int | None = None
 
     def start(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         self.path = self.root / uuid4().hex
         self.path.mkdir()
         (self.path / "conversation.jsonl").touch(exist_ok=False)
+        if self.snapshots:
+            (self.path / "snapshots").mkdir()
         if self.progress:
             print(f"Output directory: {self.path}", flush=True)
 
@@ -103,6 +109,16 @@ class DemoJournal:
         if self.path is None:
             raise RuntimeError("Demo journal has not started.")
         status = metadata["status"]
+        revision = metadata.get("revision")
+        if self.snapshots and revision is not None and revision != self._last_revision:
+            name = f"revision_{revision:05d}.png"
+            (self.path / "snapshots" / name).write_bytes(png)
+            self.snapshot_index.append(
+                {"revision": revision, "file": f"snapshots/{name}", "sha256": snapshot_sha256(png)}
+            )
+            self._last_revision = revision
+        if self.snapshots:
+            metadata = {**metadata, "snapshots": self.snapshot_index.copy()}
         name = "painting.png" if status == "completed" else "partial.png"
         for filename, data in (
             (name, png),
@@ -143,6 +159,15 @@ async def run_painter(
     batch_calls = batch_successes = batch_failures = batch_operations = 0
     argument_corrections = 0
     failed_tools = 0
+    unchanged_tools = 0
+    tool_duration_ms = 0.0
+    model_duration_ms = 0.0
+    model_responses = 0
+    usage_counts: dict[str, int] = {}
+    usage_reports: dict[str, int] = {}
+    max_context_chars = 0
+    prompt_hash = None
+    request_started = None
     started = monotonic()
     created_at = datetime.now(UTC).isoformat()
     limits = {
@@ -180,6 +205,15 @@ async def run_painter(
                     "batch_failures": batch_failures,
                     "batch_operations_committed": batch_operations,
                     "argument_corrections": argument_corrections,
+                    "primitive_operations_committed": successful_tools - batch_successes + batch_operations,
+                    "unchanged_tools": unchanged_tools,
+                    "tool_duration_ms": round(tool_duration_ms, 3),
+                    "model_response_duration_ms": round(model_duration_ms, 3),
+                    "model_responses_observed": model_responses,
+                    "reported_tokens": usage_counts.copy(),
+                    "token_reporting_responses": usage_reports.copy(),
+                    "max_history_text_chars": max_context_chars,
+                    "prompt_sha256": prompt_hash,
                     "model_requests_prepared": model_requests,
                     "elapsed_seconds": round(monotonic() - started, 3),
                     "limits": limits,
@@ -211,28 +245,86 @@ async def run_painter(
             "available and reserve a model response for the final visible summary. "
             "Do not spend the entire budget on minor details."
         )
+        prompt_hash = snapshot_sha256(agent.instruction.encode("utf-8"))
         vision_callback = agent.before_model_callback
 
         def before_model_callback(callback_context, llm_request):
-            nonlocal model_requests, batch_available
+            nonlocal model_requests, batch_available, request_started, max_context_chars
             vision_callback(callback_context, llm_request)
             available = "draw_batch" in llm_request.tools_dict
             if batch_available and not available:
                 emit({"kind": "batch_disabled", "reason": "repeated_batch_errors"})
             batch_available = available
             model_requests += 1
+            progress = {
+                "canvas_revision": canvas.revision,
+                "requests_prepared": model_requests,
+                "approx_remaining_model_calls_after_this": max(0, max_llm_calls - model_requests),
+                "tool_calls_observed": tool_calls,
+                "approx_remaining_tool_calls": max(0, max_tool_calls - tool_calls),
+                "successful_tools": successful_tools,
+                "batch_available": batch_available,
+                "seconds_remaining_estimate": max(0, int(timeout_seconds - (monotonic() - started))),
+            }
+            # This context is transient and not appended to persistent conversation history.
+            llm_request.contents = [
+                content
+                for content in llm_request.contents
+                if not (
+                    content.role == "user"
+                    and len(content.parts or []) == 1
+                    and (content.parts[0].text or "").startswith(PROGRESS_LABEL + "\n")
+                )
+            ]
+            llm_request.contents.append(
+                types.Content(
+                    role="user",
+                    parts=[types.Part(text=PROGRESS_LABEL + "\n" + json.dumps(progress))],
+                )
+            )
+            history_chars = sum(
+                len(part.text or "")
+                + (len(json.dumps(part.function_call.args or {}, default=str)) if part.function_call else 0)
+                + (len(json.dumps(part.function_response.response or {}, default=str)) if part.function_response else 0)
+                for content in llm_request.contents
+                for part in content.parts or []
+            )
+            max_context_chars = max(max_context_chars, history_chars)
             if journal is not None:
                 emit(
                     {
                         "kind": "model_request",
                         "number": model_requests,
                         "revision": canvas.revision,
+                        "progress": progress,
+                        "history_text_chars": history_chars,
                     }
                 )
                 checkpoint("running", "in_progress")
+            request_started = monotonic()
+            return None
+
+        def after_model_callback(callback_context, llm_response):
+            nonlocal model_duration_ms, model_responses, request_started
+            elapsed = round((monotonic() - request_started) * 1000, 3) if request_started is not None else None
+            request_started = None
+            model_responses += 1
+            if elapsed is not None:
+                model_duration_ms += elapsed
+            usage = llm_response.usage_metadata
+            reported = {}
+            for name in ("prompt_token_count", "candidates_token_count", "total_token_count"):
+                value = getattr(usage, name, None)
+                if type(value) is int and value >= 0:
+                    reported[name] = value
+                    usage_counts[name] = usage_counts.get(name, 0) + value
+                    usage_reports[name] = usage_reports.get(name, 0) + 1
+            if journal is not None:
+                emit({"kind": "model_response", "number": model_responses, "duration_ms": elapsed, "reported_tokens": reported})
             return None
 
         agent.before_model_callback = before_model_callback
+        agent.after_model_callback = after_model_callback
         sessions = InMemorySessionService()
         session = await sessions.create_session(app_name=APP_NAME, user_id=USER_ID)
         runner = Runner(agent=agent, app_name=APP_NAME, session_service=sessions)
@@ -288,6 +380,8 @@ async def run_painter(
                                 else:
                                     batch_failures += 1
                             argument_corrections += result.get("argument_corrections", 0)
+                            unchanged_tools += int(ok and result.get("canvas_changed") is False)
+                            tool_duration_ms += result.get("tool_duration_ms", 0)
                             emit(
                                 {
                                     "kind": "tool_result",
@@ -346,34 +440,25 @@ async def run_painter(
 
 def save_result(result: PaintingResult, output_root: Path) -> Path:
     """Publish a new complete demo bundle; never overwrite previous outputs."""
-    output_root.mkdir(parents=True, exist_ok=True)
-    run_id = uuid4().hex
-    destination = output_root / run_id
-    metadata = {
-        "run_id": run_id,
-        "status": "completed",
-        "created_at": datetime.now(UTC).isoformat(),
-        "model_id": result.model_id,
-        "image_sha256": snapshot_sha256(result.png),
-        "revision": result.revision,
-        "tool_calls": result.tool_calls,
-        "successful_tools": result.successful_tools,
-        "summary": result.summary,
-    }
-    with TemporaryDirectory(prefix=".painter-", dir=output_root) as directory:
-        staging = Path(directory)
-        (staging / "painting.png").write_bytes(result.png)
-        (staging / "conversation.jsonl").write_text(
-            "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in result.trace),
-            encoding="utf-8",
-        )
-        (staging / "summary.json").write_text(
-            json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-        if destination.exists():
-            raise FileExistsError("Demo run directory already exists.")
-        staging.rename(destination)
-    return destination
+    journal = DemoJournal(output_root, progress=False)
+    journal.start()
+    for item in result.trace:
+        journal.append(item)
+    journal.checkpoint(
+        result.png,
+        {
+            "run_id": journal.path.name,
+            "status": "completed",
+            "created_at": datetime.now(UTC).isoformat(),
+            "model_id": result.model_id,
+            "image_sha256": snapshot_sha256(result.png),
+            "revision": result.revision,
+            "tool_calls": result.tool_calls,
+            "successful_tools": result.successful_tools,
+            "summary": result.summary,
+        },
+    )
+    return journal.path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -386,9 +471,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-tool-calls", type=int, default=100)
     parser.add_argument("--timeout", type=int, default=300, help="Timeout in seconds.")
     parser.add_argument("--no-batch", action="store_true", help="Expose only the 14 primitives.")
+    parser.add_argument("--snapshots", action="store_true", help="Retain observed revision PNGs.")
     args = parser.parse_args(argv)
     logging.disable(logging.CRITICAL)
-    journal = DemoJournal(args.output_dir)
+    journal = DemoJournal(args.output_dir, snapshots=args.snapshots)
     try:
         request = PainterRequest(args.subject, args.style, args.feedback)
         settings = load_settings()

@@ -203,7 +203,7 @@ class CanvasTools:
         opacity: float = 1.0,
         end_opacity: float = 1.0,
     ) -> ToolResult:
-        """Draw a circular gradient radius 1..200, with center and edge opacity 0..1; outside unchanged."""
+        """Circular gradient radius 1..200. opacity is center alpha; end_opacity defaults to 1.0.\n\n        For fading light over existing artwork, explicitly use end_opacity=0.0 and low\n        center opacity. A default opaque edge can hide earlier layers. Outside unchanged.\n        """
         return self._invoke(
             self._canvas.draw_radial_gradient,
             x,

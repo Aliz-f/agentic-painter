@@ -1,9 +1,11 @@
 """Reusable Painter agent factory and provider-facing drawing tool declarations."""
 
+import asyncio
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from threading import Lock
+from time import monotonic
 
 from google.adk.agents import LlmAgent
 from google.adk.tools import FunctionTool
@@ -63,11 +65,23 @@ class PainterRequest:
 class DrawingFunctionTool(FunctionTool):
     """Preserve native ADK declarations and invocation; normalize before ADK validation."""
 
-    def __init__(self, func, canvas_tools: CanvasTools) -> None:
+    def __init__(self, func, canvas_tools: CanvasTools, canvas: Canvas, execution_lock) -> None:
         super().__init__(func)
         self.canvas_tools = canvas_tools
+        self.canvas = canvas
+        self.execution_lock = execution_lock
 
     async def run_async(self, *, args, tool_context):
+        # ADK owns dispatch; serialize mutations and their measurements per run.
+        async with self.execution_lock:
+            started = monotonic()
+            before = self.canvas.png_bytes()
+            result = await self._execute(args, tool_context)
+            if result.get("status") == "ok":
+                result = {**result, "canvas_changed": before != self.canvas.png_bytes()}
+            return {**result, "tool_duration_ms": round((monotonic() - started) * 1000, 3)}
+
+    async def _execute(self, args, tool_context):
         corrections: list[str] = []
         try:
             if self.name == "draw_batch":
@@ -98,8 +112,11 @@ def drawing_tools(
 ) -> list[FunctionTool]:
     """Bind fourteen primitives and a scalar JSON batch declaration to this run."""
     tools = CanvasTools(canvas)
+    execution_lock = asyncio.Lock()
     functions = [
-        DrawingFunctionTool(fn, tools) for fn in tools.functions() if fn.__name__ != "draw_batch"
+        DrawingFunctionTool(fn, tools, canvas, execution_lock)
+        for fn in tools.functions()
+        if fn.__name__ != "draw_batch"
     ]
     if enable_batch:
 
@@ -113,7 +130,7 @@ def drawing_tools(
                 return {"status": "error", "message": str(exc)}
             return tools.draw_batch(normalized)
 
-        functions.append(DrawingFunctionTool(draw_batch, tools))
+        functions.append(DrawingFunctionTool(draw_batch, tools, canvas, execution_lock))
     return functions
 
 
