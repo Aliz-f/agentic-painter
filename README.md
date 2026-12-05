@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Architecture v1.0 frozen; Phase 04 merged; Phase 05 standalone Painter implementation in review; completed autonomous painting verified; live batch compatibility pending. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Standalone Painter demo is implemented; real single-agent artwork has been demonstrated; the full Painter–Critic workflow is not available yet.
+**Status:** Architecture v1.0 frozen; Phase 04 merged; Phase 05 standalone Painter implementation in review; completed autonomous painting and live scalar batch execution verified; final quality benchmark pending. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Standalone Painter demo is implemented; real single-agent artwork has been demonstrated; the full Painter–Critic workflow is not available yet.
 
 ```mermaid
 flowchart LR
@@ -53,6 +53,8 @@ From backend/ with root .env configured and university network/VPN connected:
 
     uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"
 
-The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo creates a unique local journal at start, streams progress and checkpoints conversation.jsonl, summary.json and partial.png. Successful visible changes and a final summary publish painting.png; interrupted/failed runs retain partial.png and the reason with a nonzero exit. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live primitive execution and completion are verified; batch execution remains to be verified; no Critic or multi-round loop yet.
+The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo creates a unique local journal at start, streams progress and checkpoints conversation.jsonl, summary.json and partial.png. Successful visible changes and a final summary publish painting.png; interrupted/failed runs retain partial.png and the reason with a nonzero exit. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live primitive execution, autonomous completion and complex scalar batch execution are verified from owner-provided evidence. The enhanced Painter quality and instrumentation require a new local benchmark; no Critic or multi-round loop yet.
 
 At the ADK adapter boundary, batch drawing advertises one JSON-text operations parameter, accepting legacy arrays, flattened or canonical nested operations and unambiguous numeric strings; all drawing tools repair exactly coordinate 200 to 199, with no general clipping. Canvas validation remains strict. Logs report corrections and separate batch statistics. Repeated batch failures automatically disable batch for the run, retaining the fourteen primitives. Use `--no-batch` for a primitive-only diagnostic. The terminal prints specific tool error messages and the journal records fallback.
+
+Run the [three-level Painter benchmark](docs/PAINTER_BENCHMARK.md) from backend/ with the configured model and university network/VPN. The optional `--snapshots` flag retains observed revision PNGs and their hashes. The summary records available token usage, tool and model latency, unchanged tools, primitive counts, history-text size and the effective prompt hash. Completed status verifies execution, not independent artistic quality.

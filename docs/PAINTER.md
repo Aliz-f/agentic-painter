@@ -147,3 +147,26 @@ A small local test is recommended before repeating the complex scene:
     uv run --locked python -m app.painter_demo --subject "A red circle on a blue background" --style "Use draw_batch with a JSON array string containing two ordered operations" --max-llm-calls 12 --timeout 120
 
 Inspect summary.json: status completed, batch_successes >= 1, batch_operations_committed >= 2. A completed run using only individual tools does not validate batch. If the model does not use batch or the provider rejects the new format, share the trace with stage/type diagnostics. The real endpoint is not accessed in CI.
+
+## Live batch validation and quality improvement
+
+The owner subsequently supplied a completed red-circle diagnostic: one successful batch, two committed primitive operations, two prepared model requests, zero corrections, 14.92 seconds. Complex examples recorded six successful outer tool calls (five batches, 30 inner operations) in the northern-lights checkpoint, six successful calls (five batches, 24 inner operations) in the completed mountain sunset, and four successful calls (four batches, 39 inner operations) in the Japanese-garden checkpoint. All 16 returned tool results and 14 batches were successful. Together they committed 95 primitive operations (93 inside batches plus two individual calls). The northern-lights and garden summaries were running checkpoints, not final completed runs. This establishes live scalar transport compatibility for the tested requests, not universal provider correctness. The earlier completed landscape with fallback remains valid baseline evidence. [205-test scalar transport CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47557980095) passed.
+
+The garden image exposed an artistic problem: a large late radial gradient used center opacity 0.4 but omitted end_opacity (defaults to 1.0), obscuring major objects. Keep the existing renderer's contract; clarify both opacity parameters in the tool description and Painter instruction. The prompt now encourages subject-aware composition planning, depth order, restrained lighting, readable silhouettes, intentional anti-aliasing, a visual self-review, targeted correction if budget permits, and honest omissions. It does not impose a specific subject or a separate model call. Technical completion still requires changed artwork, a successful tool and a visible summary; independent artistic approval belongs to the future Critic. The run-local async lock serializes native tool execution and its measurements; the pinned ADK two-call ordering is regression-tested. Use atomic batches for guaranteed dependent ordering; do not rely on arbitrary parallel scheduling. Duplicate operations are discouraged, not removed, because intentional repeated translucent strokes can be meaningful.
+
+```mermaid
+flowchart TD
+  A[Enhanced instruction and task] --> P[Painter LlmAgent]
+  P --> T[Serialized native tool calls]
+  T --> C[Strict canvas]
+  C --> V[Current PNG and transient budget context]
+  V --> P
+  T --> J[Visible trace and metrics]
+  C --> J
+  P --> R[Self-review and visible summary]
+  R --> J
+```
+
+The standalone demo injects a replaced transient progress message before each request, with approximate remaining model/tool calls and time. Counters are observed/prepared counts, not billed requests; ADK limits remain authoritative. After-model callback measures completed response durations and aggregates token fields only when reported. Empty token maps mean unavailable, not zero consumption. History-text character count includes text and serialized tool arguments/results, excludes binary images and tool-schema sizes; it is not a token estimate. Preserve full history; evaluate context growth before considering pruning. Tool duration includes adapter/validation and PNG comparison, not queue wait; unchanged_tools counts successful outer calls whose before/after PNG is identical, not individual operations inside a batch. Primitive count counts committed inner operations plus successful standalone calls. Prompt SHA-256 covers the effective static instruction including demo budget, not the user task or transient context. The journal and legacy save_result helper now share persistence logic. Invalid Unicode batch text is rejected safely. The optional --snapshots flag saves distinct observed revision PNGs at journal checkpoints, with file paths and SHA-256 in summary.json; multiple native calls within a response may advance several revisions before an event is observed, so not every internal operation is captured. This remains a diagnostic journal, not durable transactional multi-agent persistence.
+
+Run the [easy, medium and hard benchmark](PAINTER_BENCHMARK.md) to compare quality and inspect telemetry. Live verification of these final prompt/diagnostic changes remains pending until the owner runs the new version.
