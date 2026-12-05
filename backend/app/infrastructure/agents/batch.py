@@ -118,8 +118,16 @@ def normalize_batch(
     normalized = []
     for index, operation in enumerate(operations, start=1):
         try:
-            if not isinstance(operation, dict) or "tool" not in operation:
-                raise ValueError("Expected an object with tool and arguments.")
+            if not isinstance(operation, dict):
+                raise ValueError(
+                    f"Expected an operation object, received {type(operation).__name__}."
+                )
+            if "tool" not in operation:
+                raise ValueError(
+                    "Operation object is missing the tool field "
+                    f"(field count: {len(operation)}; arguments present: "
+                    f"{'arguments' in operation})."
+                )
             name = operation["tool"]
             if not isinstance(name, str) or name not in DRAWING_NAMES:
                 raise ValueError("Unknown or disallowed primitive.")

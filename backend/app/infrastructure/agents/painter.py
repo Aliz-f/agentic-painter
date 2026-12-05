@@ -91,9 +91,14 @@ class DrawingFunctionTool(FunctionTool):
             else:
                 normalized = normalize_arguments(self.func, args, corrections=corrections)
         except ValueError as exc:
-            return annotate_corrections({"status": "error", "message": str(exc)}, corrections)
+            return annotate_corrections(
+                {"status": "error", "message": str(exc), "stage": "adapter_validation"},
+                corrections,
+            )
         result = await super().run_async(args=normalized, tool_context=tool_context)
-        if self.name == "draw_batch" and result.get("status") == "ok":
+        if result.get("status") != "ok":
+            result = {**result, "stage": "native_tool_execution"}
+        elif self.name == "draw_batch":
             result = {**result, "batch_operations": len(normalized["operations"])}
         return annotate_corrections(result, corrections)
 

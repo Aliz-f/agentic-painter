@@ -1,0 +1,155 @@
+[
+  [
+    {
+      "arguments": {
+        "color": "#050B24",
+        "opacity": "1"
+      },
+      "tool": "fill_background"
+    },
+    {
+      "arguments": {
+        "direction": "vertical",
+        "end_color": "#0A1A4A",
+        "start_color": "#020510",
+        "x1": "0",
+        "x2": "199",
+        "y1": "0",
+        "y2": "150"
+      },
+      "tool": "draw_gradient"
+    },
+    {
+      "arguments": {
+        "color": "#E0F0FF",
+        "opacity": "1",
+        "x1": "0",
+        "x2": "199",
+        "y1": "140",
+        "y2": "199"
+      },
+      "tool": "draw_rectangle"
+    },
+    {
+      "arguments": {
+        "color": "#B0C4DE",
+        "opacity": "0.8",
+        "x1": "0",
+        "x2": "199",
+        "y1": "150",
+        "y2": "199"
+      },
+      "tool": "draw_rectangle"
+    },
+    {
+      "arguments": {
+        "color": "#FFFFFF",
+        "opacity": "0.9",
+        "points": [
+          [
+            "0",
+            "160"
+          ],
+          [
+            "40",
+            "145"
+          ],
+          [
+            "80",
+            "165"
+          ],
+          [
+            "120",
+            "140"
+          ],
+          [
+            "160",
+            "170"
+          ],
+          [
+            "200",
+            "155"
+          ],
+          [
+            "200",
+            "199"
+          ],
+          [
+            "0",
+            "199"
+          ]
+        ]
+      },
+      "tool": "draw_polygon"
+    }
+  ],
+  [
+    {
+      "arguments": {
+        "color": "#050B24",
+        "opacity": "1"
+      },
+      "tool": "fill_background"
+    },
+    {
+      "arguments": {
+        "direction": "vertical",
+        "end_color": "#0A1A4A",
+        "start_color": "#020510",
+        "x1": "0",
+        "x2": "199",
+        "y1": "0",
+        "y2": "150"
+      },
+      "tool": "draw_gradient"
+    },
+    {
+      "arguments": {
+        "color": "#F0F8FF",
+        "opacity": "1",
+        "x1": "0",
+        "x2": "199",
+        "y1": "150",
+        "y2": "199"
+      },
+      "tool": "draw_rectangle"
+    },
+    {
+      "arguments": {
+        "color": "#C0D8F0",
+        "opacity": "0.7",
+        "points": [
+          [
+            "0",
+            "160"
+          ],
+          [
+            "50",
+            "150"
+          ],
+          [
+            "100",
+            "165"
+          ],
+          [
+            "150",
+            "150"
+          ],
+          [
+            "200",
+            "160"
+          ],
+          [
+            "200",
+            "199"
+          ],
+          [
+            "0",
+            "199"
+          ]
+        ]
+      },
+      "tool": "draw_polygon"
+    }
+  ]
+]
