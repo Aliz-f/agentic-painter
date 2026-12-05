@@ -76,7 +76,7 @@ The unique data/critic-demos directory stores reviewed.png (exact bytes), review
 
 Run the standard uv locked sync, Ruff and pytest checks. The native ADK/LiteLlm tests mock only external completion. Check both decisions, schema, malformed/wrong-round feedback, exact image transport, persisted review, retry without escalation, plain-text STOP rejection and round reset with a test-only native LoopAgent. No real model requests in CI.
 
-For local live validation, review a previously completed simple red circle on blue, an incomplete painting of the same subject (use an observed intermediate PNG that lacks the circle, not a fabricated assignment result), and a complex completed painting with its original subject and style. Expect a satisfactory simple image may earn STOP, and a missing essential object should earn CONTINUE with concrete feedback. Do not force decisions in prompts. Record actual outputs, latency, decision, image hash and qualitative observations. The complex image may legitimately earn either decision. A schema-valid response is not evidence that the evaluation is correct; inspect the actual image. The owner has supplied four successful live review outputs, recorded below. The tuned prompt and stricter list checks have not yet been rerun with the real provider.
+For local live validation, review a previously completed simple red circle on blue, an incomplete painting of the same subject (use an observed intermediate PNG that lacks the circle, not a fabricated assignment result), and a complex completed painting with its original subject and style. Expect a satisfactory simple image may earn STOP, and a missing essential object should earn CONTINUE with concrete feedback. Do not force decisions in prompts. Record actual outputs, latency, decision, image hash and qualitative observations. The complex image may legitimately earn either decision. A schema-valid response is not evidence that the evaluation is correct; inspect the actual image. The owner has supplied four successful live review outputs, recorded below. The subsequent tuned-version live results are recorded below.
 
 Phase 07 remains responsible for complete native Painter–Critic ordered refinement, saved round identity, final termination reason, cap and real two-agent evidence.
 
@@ -117,4 +117,19 @@ flowchart TD
   G -->|STOP| I[Store final review then native exit]
 ```
 
-Re-test the same completed red circle, revision zero blank and garden with the updated prompt. Optionally test the completed circle at round 2 with prior feedback describing the missing circle and blue background, checking that the resolved issue is not repeated. The standalone prompt must not be forced to choose a decision. Phase 07 will validate actual multi-round improvement and feedback consumption. No new dependencies or external model calls in CI.
+The follow-up protocol repeated the completed red circle, revision zero blank and garden with the updated prompt, then tested the completed circle at round 2 with prior feedback describing the missing circle and blue background. The standalone prompt must not be forced to choose a decision. Phase 07 will validate actual multi-round improvement and feedback consumption. No new dependencies or external model calls in CI.
+
+## Tuned-version live validation
+
+The owner supplied all four follow-up terminal outputs after the prompt and validation changes. Each returned PASS: validated review.
+
+| Input | Run ID | Round | Decision | Score | Observations |
+|---|---|---:|---|---:|---|
+| Completed red circle | 8dd83f85eb114acda552802151bed07f | 1 | STOP | 10 | Four strengths; no unnecessary issues or suggestions |
+| Initial white canvas | 39fc023ad7f74ab29e7ee716fc95bbdc | 1 | CONTINUE | 0 | Identified blank canvas and both missing elements; two ordered repairs |
+| Japanese garden | 935356f51877425f99de745fe3801719 | 1 | CONTINUE | 3 | Five issues and five suggestions, bridge first, then fish and bamboo, lighting and details |
+| Completed circle with earlier blank-canvas feedback | 886d625ce23b41aea7ed651927b6968a | 2 | STOP | 10 | Recognized requested elements are present; no repeated resolved issues |
+
+The reported SHA-256 values match the three previously evaluated images. No raw image files or full diagnostic logs were supplied for these four runs; file hashes and terminal outcomes are owner-reported, not independently recomputed. The garden review is more focused on recognizable objects and complies with the five-item bound. Preservation guidance is still mostly implicit in strengths, and some suggestions are broad (e.g. atmospheric gradients); Phase 07 must establish whether the Painter can implement such feedback without damaging successful regions. The round-2 review used an existing image plus manually supplied earlier feedback, not an actual multi-agent refinement round. Across both rounds of standalone tests there were eight successful reviews of three distinct images. This is a useful smoke test, not statistical validation of judgment accuracy.
+
+[Final tuned-code CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47566737386) passed all jobs; 284 tests passed in the preceding [code CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47566642713) on both uv versions. Known LoopAgent deprecation warning remains under the assignment-pinned ADK. No further code or prompt changes are necessary for the isolated Phase 06 exit criterion. PR #7 is ready for owner review after this evidence-only documentation update passes CI. Do not claim the actual two-agent loop or iterative artistic improvement is validated.
