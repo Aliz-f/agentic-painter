@@ -17,9 +17,7 @@ def test_probe_reads_final_response(monkeypatch, answer):
             assert kwargs["new_message"].parts[0].text
             yield SimpleNamespace(
                 is_final_response=lambda: True,
-                content=SimpleNamespace(
-                    parts=[SimpleNamespace(text=answer, thought=False)]
-                ),
+                content=SimpleNamespace(parts=[SimpleNamespace(text=answer, thought=False)]),
             )
 
     monkeypatch.setattr(probe, "Runner", FakeRunner)
