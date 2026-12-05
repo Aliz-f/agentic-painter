@@ -51,6 +51,14 @@ class Canvas:
             self._image.save(buffer, format="PNG")
             return buffer.getvalue()
 
+    def fork(self) -> "Canvas":
+        """Return an independent copy for non-mutating previews."""
+        with self._lock:
+            staged = Canvas()
+            staged._image = self._image.copy()
+            staged._revision = self._revision
+            return staged
+
     def _apply(self, operation: Callable[[Image.Image], None]) -> int:
         with self._lock:
             candidate = self._image.copy()

@@ -64,3 +64,39 @@ def test_serialized_operation_and_arguments_recovery_through_runner(monkeypatch,
     returned = next(item["result"] for item in result.trace if item["kind"] == "tool_result")
     assert returned["batch_operations"] == 2
     assert "decoded JSON object" in returned["correction_details"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"tool":"fill_background","arguments":{"color":"#000000"}}',
+        '{"operations":[{"tool":"fill_background","arguments":{"color":"#000000"}}]}',
+        '```json\n[{"tool":"fill_background","arguments":{"color":"#000000"}}]\n```',
+    ],
+)
+def test_unambiguous_batch_envelope_executes(payload):
+    canvas = Canvas()
+    result = drawing_tools(canvas)[-1].func(payload)
+    assert result["status"] == "ok"
+    assert canvas.revision == 1
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ("[]", "Empty batch"),
+        ("null", "JSON array"),
+        ("[" + ",".join(["{}"] * 21) + "]", "21 operations"),
+        ('[{"tool":}]', "line 1, column"),
+        ('[{"tool":"fill_background","arguments":{"color":"#000000"}}]```', "Invalid batch JSON"),
+        ('{"operations":[],"extra":true}', "JSON array"),
+    ],
+)
+def test_batch_failure_diagnostics_preserve_atomicity(payload, message):
+    canvas = Canvas()
+    before = canvas.png_bytes()
+    result = drawing_tools(canvas)[-1].func(payload)
+    assert result["status"] == "error"
+    assert message in result["message"]
+    assert canvas.revision == 0
+    assert canvas.png_bytes() == before

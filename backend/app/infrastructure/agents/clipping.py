@@ -130,8 +130,20 @@ def clip_polyline(arguments, *, prefix="", corrections=None):
         for x, y in points
     ):
         raise ValueError(f"{prefix}points exceeds the 32-pixel polyline clipping allowance.")
-    if any(not _inside(p) for p in points[1:-1]) or not any(_inside(p) for p in points):
-        raise ValueError(f"{prefix}points: only outside endpoints of a polyline can be clipped.")
+    outside = [i for i in range(1, len(points) - 1) if not _inside(points[i])]
+    if outside:
+        indices = ", ".join(str(i) for i in outside[:8])
+        raise ValueError(
+            f"{prefix}points: only outside endpoints of a polyline can be clipped. "
+            f"Outside interior vertex indices (zero-based): {indices}. "
+            "Keep every vertex in 0..199; split re-entering paths into separate visible "
+            "strokes with in-bounds boundary intersections."
+        )
+    if not any(_inside(p) for p in points):
+        raise ValueError(
+            f"{prefix}points: only outside endpoints of a polyline can be clipped "
+            "when at least one vertex is inside. Supply visible in-bounds endpoints."
+        )
     clipped = [p.copy() for p in points]
     if not _inside(points[0]):
         clipped[0] = _terminal_intersection(points[1], points[0])

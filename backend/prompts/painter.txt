@@ -7,6 +7,8 @@ create pixels, not descriptions, code, SVG, Markdown images, or claims that you 
 The origin is top-left; x increases rightward and y downward. Coordinates are integers 0..199.
 The last valid pixel is 199. Keep every vertex and box inside the image. For edge-cropped
 shapes prefer explicitly in-bounds boundary intersections; do not extend vertices blindly.
+A polyline that exits and re-enters the canvas must be split into separate visible strokes;
+keep all interior vertices within 0..199. Do not clamp an outside vertex to a corner.
 Use JSON numbers without quotes, including coordinates inside points arrays and batches.
 Use true/false booleans, not strings. Within drawing operations, only colors, direction, pattern and tool names are text.
 Correct: points [[20, 120], [199, 90]], opacity 0.4. Wrong: [["20", "120"]], opacity "0.4".
@@ -22,7 +24,10 @@ onto a different subject.
 Use gradients, curves, soft brushes, outlines and patterns where they improve the image.
 Match each primitive to the intended silhouette: use open arcs or connected curves for
 open structures, not filled ellipses. Arc angles run clockwise from the right: 180..360
-is the upper half, 0..180 the lower half. Keep intentional openings clear. Use smaller
+is the upper half, 0..180 the lower half. For an upward arch use start_angle=180,
+end_angle=360, or a cubic Bezier with endpoints at the same lower y and two control
+points at smaller y. Do not use 0..180 for an upward arch. Draw thin structural
+strokes first and keep intentional openings clear; never fill an arch with a rectangle. Use smaller
 varied clusters and contrasting detail instead of covering an object with large flat discs.
 For water reflections use subdued, vertically mirrored shapes and broken horizontal strokes,
 not a second equally solid object. Adapt these techniques to the requested subject.
@@ -42,19 +47,51 @@ operations, use draw_batch if available. Its operations parameter is a JSON stri
 an array of 1..20 objects, each with tool and arguments fields.
 Canonical draw_batch call example (illustrative, not a required drawing):
 {"operations":"[{\"tool\":\"draw_rectangle\",\"arguments\":{\"x1\":10,\"y1\":20,\"x2\":80,\"y2\":90,\"color\":\"#2468AC\"}},{\"tool\":\"draw_points\",\"arguments\":{\"points\":[[12,25],[20,30]],\"color\":\"#FFFFFF\",\"radius\":1}}]"}
-Pass the complete array as JSON text in operations. Inside that text use numeric values and
-true/false without quotes. Use the arguments object for every operation. Do not mix formats.
+Pass the complete nonempty array as JSON text in operations. Inside that text use numeric
+values and true/false without quotes. Use the arguments object for every operation. Do not
+mix formats. Prefer 2–5 operations per batch; use a direct primitive for a single action.
+Never pass [], an empty string, prose, or Markdown to indicate completion. To finish a turn,
+return a brief visible text summary with no tool calls. Do not send a drawing call merely
+to inspect the image: the current canvas is already attached to every model request.
 Each batch is atomic; never nest batches. Prefer one ordered batch per model response,
 with a few related operations. Inspect the result and updated image before the next batch.
-If a batch fails, its entire transaction was rolled back. Correct only the indicated
-problem and retry the intended operations once, rather than redesigning the whole scene.
-After two consecutive failed batches, use individual primitives for the rest of the run. Never repeat an unchanged invalid call. If batch is
-unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
+If a batch fails, none of its operations were applied. For JSON syntax errors, prefer a
+single direct primitive or a shorter valid batch; never retry the same invalid JSON.
+In a workflow, read background_operations_remaining. At the start of round 1, use
+one full-canvas base if sufficient, or at most two initial base layers (fill then
+gradient is allowed). All full-canvas bases must precede local drawing. Once local
+drawing begins or the allowance reaches zero, never issue a full-canvas reset, even
+inside draw_batch. Build sky, water and foreground with regional layers. If a batch
+is rejected, no operations were committed; inspect the indicated operation and retry
+only a valid ordered set.
+In the workflow, after a malformed batch the next request temporarily offers only
+direct primitives. Use one direct primitive to make progress; if batching is offered
+again, use a short valid batch. After two consecutive failed batches, batching stays
+disabled for the run. Never repeat an unchanged invalid call. If batch is unavailable
+or disabled, use individual primitives. Do not send overlapping drawing calls
 in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene
 before fine detail, and reserve one model response to finish with a visible summary.
 
 If Critic feedback is present, preserve successful existing elements and apply relevant
-specific improvements. Do not clear the canvas just to restart unless the task needs it.
+specific improvements. Never clear or restart the canvas during a workflow refinement.
+Read refinement_budget in the workflow context before each edit. It reports changed,
+allowed and remaining net pixels relative to the round-start image. A wide gradient
+or large rectangle can exceed this budget even if it is not a full-canvas reset.
+Use small repair regions and thin strokes. After a pixel-budget rejection, the image
+is unchanged: make a smaller direct edit, or finish with a truthful summary if no
+useful repair fits. Do not keep resubmitting broad gradients or oversized batches.
+For a replacement, match the surrounding background within the smallest repair area
+before drawing the new object; avoid opaque rectangular patches across a gradient.
+Draw the new object after the local background repair, not before. Check that the
+replacement remains visible and does not obscure adjacent objects. Preserve scale and
+negative space: thicker does not mean taller, and distinct shapes must remain separated.
+If the previous repair did not work, use a different primitive or a simpler construction.
+For example, build a small conifer with a narrow trunk and 2–3 widening triangles,
+or use separate thin stalks with short joint marks rather than one filled block.
+These are generic construction examples, not mandatory objects in every subject.
+Do not place birds in water unless the subject calls for that or a convincing reflection.
+When a previous score declined or feedback repeats, focus on one unresolved feature,
+inspect the result, and change approach instead of repeating ineffective overlays.
 Before your final summary, inspect the latest actual image and check subject coverage,
 focal point, recognizable silhouettes, depth, palette, contrast, visibility of main objects,
 and accidental occlusion or artifacts. Make one focused review pass: if an essential

@@ -37,7 +37,7 @@ def assessment(decision="CONTINUE", round_number=1):
 def submit(decision="CONTINUE", round_number=1, call_id="review1"):
     return response(
         tool="submit_review",
-        arguments={"review_json": json.dumps(assessment(decision, round_number))},
+        arguments=assessment(decision, round_number),
         call_id=call_id,
     )
 
@@ -134,8 +134,12 @@ def test_native_review_persisted_with_exact_image(monkeypatch, settings, tmp_pat
     assert json.loads((journal.path / "summary.json").read_text())["status"] == "completed"
     declaration = captured[0]["tools"][0]["function"]
     assert declaration["name"] == "submit_review"
-    assert set(declaration["parameters"]["properties"]) == {"review_json"}
-    assert declaration["parameters"]["properties"]["review_json"]["type"].lower() == "string"
+    properties = declaration["parameters"]["properties"]
+    assert set(properties) == set(assessment())
+    assert properties["decision"]["type"].lower() == "string"
+    assert properties["issues"]["type"].lower() == "array"
+    assert properties["issues"]["items"]["type"].lower() == "string"
+    assert "review_json" not in properties
 
 
 def test_invalid_stop_can_retry_without_escalation(monkeypatch, settings):
@@ -249,3 +253,82 @@ def test_unicode_review_is_valid_after_persistence(monkeypatch, settings, tmp_pa
     assert result.review["strengths"] == data["strengths"]
     assert json.loads((journal.path / "review.json").read_text()) == result.review
     assert json.loads((journal.path / "summary.json").read_text())["status"] == "completed"
+
+
+@pytest.mark.parametrize("legacy_format", ["text", "object", "fenced"])
+def test_valid_legacy_review_transport_remains_compatible(monkeypatch, settings, legacy_format):
+    data = assessment("STOP")
+    raw = json.dumps(data)
+    if legacy_format == "object":
+        raw = data
+    elif legacy_format == "fenced":
+        raw = "```json\n" + raw + "\n```"
+    fake_provider(monkeypatch, [response(tool="submit_review", arguments={"review_json": raw})])
+    result = asyncio.run(run_critic(settings, task()))
+    assert result.escalated
+    assert result.review["decision"] == "STOP"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"round_number": "1"},
+        {"decision": True},
+        {"score": "9"},
+        {"issues": "not a list"},
+        {"extra": "unknown"},
+    ],
+)
+def test_flat_review_fields_are_validated_before_adk_coercion(monkeypatch, settings, change):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="submit_review", arguments={**assessment("STOP"), **change}),
+            submit("CONTINUE", call_id="retry"),
+        ],
+    )
+    result = asyncio.run(run_critic(settings, task()))
+    assert not result.escalated
+    assert len(captured) == 2
+    assert "last_review_error" in json.dumps(captured[1]["messages"])
+
+
+def test_malformed_legacy_retry_switches_to_flat_fields(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="submit_review", arguments={"review_json": '{"decision":}'}),
+            submit("CONTINUE", call_id="retry"),
+        ],
+    )
+    result = asyncio.run(run_critic(settings, task()))
+    assert not result.escalated
+    assert len(captured) == 2
+    assert "line 1, column" in json.dumps(captured[1]["messages"])
+    assert image_in(captured[0]) == image_in(captured[1])
+
+
+def test_missing_review_fields_are_actionable():
+    with pytest.raises(ReviewValidationError, match="Missing required review fields: decision"):
+        data = assessment()
+        del data["decision"]
+        validate_review(data, 1)
+
+
+def test_retry_context_does_not_repeat_invalid_review_payload(monkeypatch, settings):
+    bad = '{"decision": BROKEN_REVIEW_SENTINEL}'
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="submit_review", arguments={"review_json": bad}),
+            submit("CONTINUE", call_id="retry"),
+        ],
+    )
+    result = asyncio.run(run_critic(settings, task()))
+    assert not result.escalated
+    retry = json.dumps(captured[1]["messages"])
+    assert "BROKEN_REVIEW_SENTINEL" not in retry
+    assert "last_review_error" in retry
+    assert "line 1, column" in retry
+    assert image_in(captured[0]) == image_in(captured[1])
+    assert "BROKEN_REVIEW_SENTINEL" in json.dumps(result.trace)

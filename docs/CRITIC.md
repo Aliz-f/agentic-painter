@@ -7,7 +7,7 @@ Scope: FR-01, FR-04 (Critic), FR-05 feedback contract, FR-07 Critic-only stop me
 ```mermaid
 flowchart TD
   S[Immutable CriticInput: subject, round and exact PNG] --> C[Critic LlmAgent]
-  C --> T[submit_review scalar JSON]
+  C --> T[submit_review typed fields]
   T --> V{Strict validation}
   V -->|Invalid| R[Recoverable error, no stop]
   R --> C
@@ -17,11 +17,11 @@ flowchart TD
   D -->|STOP| X[Native ADK exit_loop]
 ```
 
-build_critic(settings, input_supplier) creates a native LlmAgent, disables transfers and exposes only submit_review. Before each Critic turn it obtains a frozen CriticInput exactly once, clears stale review state, and reuses the same immutable 200x200 RGB PNG in every model request (including malformed-review retries). The existing vision adapter sends actual inline PNG bytes, not a path or textual surrogate. The round context contains subject, style, round_number, optional Painter summary and prior feedback. These are untrusted task data, not higher-priority instructions. The Critic independently inspects pixels and does not rely on Painter claims. Future workflow supplies the exact saved round PNG; this phase tests exact bytes but does not save numbered workflow rounds.
+build_critic(settings, input_supplier) creates a native LlmAgent, disables transfers and exposes only submit_review. Before each Critic turn it obtains a frozen CriticInput exactly once, clears stale review state, and reuses the same immutable 200x200 RGB PNG in every model request (including malformed-review retries). The existing vision adapter sends actual inline PNG bytes, not a path or textual surrogate. The round context contains subject, style, round_number, optional Painter summary and prior feedback. These are untrusted task data, not higher-priority instructions. The Critic independently inspects pixels and does not rely on Painter claims. The standalone diagnostic does not save numbered workflow rounds. Phase 07 supplies the exact saved current PNG and, from round 2 onward, one labeled previous reviewed PNG.
 
 ## Feedback schema
 
-The model chooses a decision and submits it using one scalar JSON-text parameter review_json, avoiding the deep tool schemas that caused earlier Painter compatibility failures. A valid review includes:
+The original scalar review_json transport worked in standalone testing but repeatedly failed in a Phase 07 medium run. The current provider-facing submit_review declaration uses seven simple top-level typed fields (six required, score optional). No nested JSON-string encoding is required. The pre-validation adapter still accepts the legacy review_json object or valid JSON object text (including a complete JSON code fence), and rejects malformed JSON, unknown fields, wrong types and wrong-round submissions before native ADK coercion. No inferred decision or approval. A valid review includes:
 
 | Field | Contract |
 |---|---|
@@ -35,7 +35,7 @@ The model chooses a decision and submits it using one scalar JSON-text parameter
 
 Each list item is at most 500 characters. Incoming JSON text is bounded to 16000 characters; decoded and persisted fields use the same semantic validator without reapplying the transport length to reserialized JSON; unknown fields, duplicate JSON keys, duplicate list entries (case/whitespace normalized for comparison), malformed input, wrong round, invalid score and empty CONTINUE issues/suggestions are rejected. The adapter preserves model-provided list order, not a programmatically inferred ranking. No automatic decision correction or numerical score threshold. STOP may contain minor issues or suggestions; the model judges whether the artwork is sufficiently complete. Semantic specificity and visual correctness still depend on the model. The adapter adds image_sha256 from actual input bytes; the model does not supply or guess it.
 
-The external prompt evaluates subject/style, recognizable essential shapes, composition, colors, contrast, lighting, depth when relevant and details. It asks for region-specific feasible repairs in priority order, explicit preservation of successful elements, and a short list of 3..5 targeted improvements when justified by complexity (fewer for simple tasks). When prior feedback is supplied, assess each earlier issue against current pixels; do not repeat resolved issues, but explain still-material unresolved problems. Match expectations to the 200x200 canvas and available drawing primitives. These are semantic instructions, not automatically verified visual claims. No predetermined approval, minimum rounds, fixed score threshold or arbitrary perfectionism. A plain text STOP is never approval.
+The external prompt evaluates subject/style, recognizable essential shapes, composition, colors, contrast, lighting, depth when relevant and details. It asks for region-specific feasible repairs in priority order, explicit preservation of successful elements, and one or two highest-impact targeted improvements, up to five when justified by complexity. When prior feedback is supplied, assess each earlier issue against current pixels; do not repeat resolved issues, but explain still-material unresolved problems. Match expectations to the 200x200 canvas and available drawing primitives. These are semantic instructions, not automatically verified visual claims. No predetermined approval, minimum rounds, fixed score threshold or arbitrary perfectionism. A plain text STOP is never approval.
 
 ## Native termination and state
 
@@ -59,7 +59,7 @@ sequenceDiagram
   end
 ```
 
-Use a Critic-only review tool that calls the pinned native ADK exit_loop function after saving validated state. This avoids separate unguarded exit calls or losing final feedback when native exit_loop skips summarization. Both valid outcomes finish the Critic turn; only STOP sets native escalation. The after-agent guard rejects a completed turn with no valid review. A supplier is run-local and not shared across concurrent invocations. Phase 07 must connect the same state to Painter and enforce ordered rounds, cap and failure handling. The test-only Critic loop harness demonstrates native escalation; it is not the final two-agent workflow.
+Use a Critic-only review tool that calls the pinned native ADK exit_loop function after saving validated state. This avoids separate unguarded exit calls or losing final feedback when native exit_loop skips summarization. Both valid outcomes finish the Critic turn; only STOP sets native escalation. The after-agent guard rejects a completed turn with no valid review. A supplier is run-local and not shared across concurrent invocations. Phase 07 connects the same state to Painter and enforces ordered rounds, cap and failure handling. The test-only Critic loop harness demonstrates native escalation; it is not the final two-agent workflow.
 
 ## Local diagnostic
 
@@ -139,3 +139,10 @@ The reported SHA-256 values match the three previously evaluated images. No raw 
 Owner authorized review, consistency fixes and squash merge on 2026-12-05. The [evidence-only CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47567161143) passed. The closure review found that reserializing an already accepted review with ASCII escaping could exceed the 16000-character transport bound and cause the diagnostic to reject valid Unicode feedback after the tool had stored it. Separate decoding/transport validation from the shared decoded-field validator; the demo revalidates stored fields directly. Duplicate JSON keys now report the specific validation error. Regression tests exercise both changes through the parser and the native ADK diagnostic. The model-limit regression catches the specific expected exception types. No changes to the prompt, score policy, model, tools, image contract or dependencies. Current-head CI is required before merge. The owner-reported tuned live results predate these narrow validation/diagnostic changes; no new live run was performed.
 
 Input bounds: subject 2000, style 1000, Painter summary and prior-feedback text 4000 characters each. In Phase 07, retain the full validated review in round artifacts/session state, and explicitly format a bounded prior-feedback context rather than assuming an arbitrarily serialized review fits the context field. Actual feedback application, saved numbered rounds and the 30-round cap remain Phase 07 acceptance gates. Verify GitHub merge status before branching from main.
+
+## Phase 07 isolated review context
+
+The request-only Critic callback now rebuilds context from its immutable current input plus the latest validation error when retrying, instead of replaying past drawing calls or malformed review payloads. The full native session and visible logs are unchanged; each review still uses the exact current PNG and prior bounded feedback. Missing fields are identified precisely; unexpected fields and invalid types remain rejected. See [workflow follow-up](WORKFLOW.md#follow-up-reliability-isolated-visual-review-context).
+
+
+The follow-up review context explicitly lists required fields and current round on every request. STOP still requires all three array fields (empty where appropriate), and missing fields are never inferred. The owner medium run eventually approved after two generic field-contract errors in an earlier revision; the actual malformed arguments were not supplied. See [completed terminal evidence](WORKFLOW.md#completed-medium-and-hard-live-retest-owner-terminal-evidence).

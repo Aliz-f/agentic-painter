@@ -45,12 +45,15 @@ def _tool_keys(content, field):
 
 
 def compact_history(
-    contents: list[types.Content], *, char_limit: int = HISTORY_CHAR_LIMIT
+    contents: list[types.Content],
+    *,
+    char_limit: int = HISTORY_CHAR_LIMIT,
+    retain_exchanges: int = RETAIN_EXCHANGES,
 ) -> tuple[list[types.Content], int]:
     """Remove old, fully matched adjacent tool-call/result pairs only.
 
     The native session and full journal remain unchanged. Preserve all non-tool
-    content, all unmatched/mixed exchanges, and the latest three eligible exchanges.
+    content, all unmatched/mixed exchanges, and the configured number of latest eligible exchanges.
     This is deliberately a soft limit, not a provider context/token guarantee.
     """
     size = history_text_chars(contents)
@@ -69,7 +72,7 @@ def compact_history(
                 continue
         index += 1
     omitted = set()
-    for index in pairs[:-RETAIN_EXCHANGES]:
+    for index in pairs[:-retain_exchanges] if retain_exchanges else pairs:
         if size <= char_limit:
             break
         omitted.update((index, index + 1))
@@ -99,3 +102,35 @@ def time_guidance(
         "estimated_seconds_needed_for_draw_and_finish": reserve,
         "finish_now": finish_now,
     }
+
+
+def drop_failed_batch_exchanges(
+    contents: list[types.Content],
+) -> tuple[list[types.Content], int]:
+    """Omit only matched pure failed batch pairs from transient model context."""
+    kept = []
+    removed = 0
+    index = 0
+    while index < len(contents):
+        first = contents[index]
+        if index + 1 < len(contents) and first.role == "model":
+            second = contents[index + 1]
+            calls = _tool_keys(first, "function_call")
+            results = _tool_keys(second, "function_response")
+            if (
+                second.role in ("user", "tool")
+                and calls
+                and calls == results
+                and all(name == "draw_batch" for _, name in calls)
+                and all(
+                    (part.function_response.response or {}).get("status") == "error"
+                    or "error" in (part.function_response.response or {})
+                    for part in second.parts
+                )
+            ):
+                removed += 1
+                index += 2
+                continue
+        kept.append(first)
+        index += 1
+    return kept, removed
