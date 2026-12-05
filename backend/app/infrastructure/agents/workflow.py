@@ -10,6 +10,7 @@ from time import monotonic
 from google.adk.agents import LoopAgent
 from google.adk.agents.invocation_context import LlmCallsLimitExceededError
 from google.adk.agents.run_config import RunConfig
+from google.adk.models.llm_response import LlmResponse
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
@@ -23,8 +24,9 @@ from app.infrastructure.agents.critic import (
     build_critic,
     validate_review,
 )
-from app.infrastructure.agents.demo_context import compact_history
+from app.infrastructure.agents.demo_context import compact_history, history_text_chars
 from app.infrastructure.agents.painter import PAINTER_NAME, PainterRequest, build_painter
+from app.infrastructure.agents.turn_policy import PainterTurnPolicy
 from app.infrastructure.agents.vision import snapshot_sha256
 from app.infrastructure.agents.workflow_journal import WorkflowJournal
 from app.infrastructure.canvas import Canvas
@@ -32,6 +34,21 @@ from app.infrastructure.canvas import Canvas
 APP_NAME = "agentic_painter"
 USER_ID = "local_painter"
 PAINTER_CONTEXT = "[Agentic Painter: workflow round context]"
+PAINTER_WORKFLOW_GUIDANCE = """
+For this workflow, work efficiently within the provided per-turn budget. Round 1:
+establish the complete composition with a few short ordered batches (3–8 primitives
+each); prioritize all essential recognizable objects before detail. Do not start over.
+In later rounds, only repair the highest-priority one or two Critic issues; preserve
+the successful parts and existing scale, palette and placement. Do not expand small
+foreground elements into dominant objects or cover the sky, focal point or reflections.
+Use small edits, not full-canvas fills or new complete compositions. Inspect each
+result; avoid repeated identical operations and unnecessary polish. Do not exceed
+the remaining primitive budget. If a batch fails, correct the JSON exactly once
+or use individual tools; do not include prose, Markdown or backticks inside JSON.
+If finish_now is true, return a concise truthful visible summary immediately.
+The runtime may close a bounded Painter turn and forward the existing canvas for
+independent review; this is not Critic approval or a claim that the art is complete.
+"""
 
 
 class WorkflowError(RuntimeError):
@@ -40,6 +57,10 @@ class WorkflowError(RuntimeError):
 
 class WorkflowLimitError(WorkflowError):
     """Execution budget reached, not a normal round-cap completion."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
 
 
 def bounded_feedback(review: dict | None) -> str:
@@ -74,6 +95,15 @@ class AdkPaintingEngine:
         number = 0
         requests = 0
         turn_requests = 0
+        turn_started = started
+        last_model_started = None
+        recent_latency = []
+        painter_policy = PainterTurnPolicy(request, canvas)
+        blank_png = canvas.png_bytes()
+        painter_end_reason = "model_summary"
+        painter_metrics = {}
+        unchanged_rounds = 0
+        reviewed_hashes = set()
         review = None
         snapshot = None
         painter_summary = ""
@@ -95,11 +125,24 @@ class AdkPaintingEngine:
                     "elapsed_seconds": round(monotonic() - started, 3),
                     "model_requests_prepared": requests,
                     "rounds_completed": len(rounds),
+                    "active_round": number,
+                    "active_stage": stage,
+                    "painter_progress": painter_policy.metrics(),
                     "rounds": rounds,
                     "limits": {
                         "max_rounds": MAX_ROUNDS,
                         "max_llm_calls": request.max_llm_calls,
                         "timeout_seconds": request.timeout_seconds,
+                        "max_painter_calls": request.max_painter_calls,
+                        "max_refinement_calls": request.max_refinement_calls,
+                        "max_critic_calls": request.max_critic_calls,
+                        "painter_turn_seconds": request.painter_turn_seconds,
+                        "refinement_turn_seconds": request.refinement_turn_seconds,
+                        "critic_turn_seconds": request.critic_turn_seconds,
+                        "max_painter_tools": request.max_painter_tools,
+                        "max_painter_primitives": request.max_painter_primitives,
+                        "max_refinement_primitives": request.max_refinement_primitives,
+                        "max_refinement_change": request.max_refinement_change,
                     },
                 },
             )
@@ -107,27 +150,48 @@ class AdkPaintingEngine:
         def emit(kind, **payload):
             journal.emit(kind, number, **payload)
 
+        def record_latency():
+            nonlocal last_model_started
+            if last_model_started is not None:
+                recent_latency.append(monotonic() - last_model_started)
+                del recent_latency[:-3]
+                last_model_started = None
+
         def prepare(llm_request, author, png):
-            nonlocal requests, turn_requests
-            llm_request.contents, omitted = compact_history(llm_request.contents)
+            nonlocal requests, turn_requests, last_model_started
+            before_chars = history_text_chars(llm_request.contents)
+            llm_request.contents, omitted = compact_history(
+                llm_request.contents,
+                char_limit=6000 if author == PAINTER_NAME else 4000,
+                retain_exchanges=2 if author == PAINTER_NAME else 1,
+            )
             requests += 1
             turn_requests += 1
+            last_model_started = monotonic()
             emit(
                 "model_request",
                 author=author,
                 number=requests,
                 image_sha256=snapshot_sha256(png),
                 compacted_pairs=omitted,
+                turn_request=turn_requests,
+                original_history_chars=before_chars,
+                sent_history_chars=history_text_chars(llm_request.contents),
             )
 
         def before_painter(context):
             nonlocal number, stage, snapshot, painter_summary, turn_requests
+            nonlocal turn_started, painter_end_reason, painter_metrics
             if stage != "ready" or number >= MAX_ROUNDS or escalated:
                 raise WorkflowError("Unexpected Painter turn.")
             if number and (review is None or review["decision"] != "CONTINUE"):
                 raise WorkflowError("Missing previous CONTINUE review.")
             number += 1
             stage = "painting"
+            painter_policy.start(number)
+            painter_end_reason = "model_summary"
+            painter_metrics = {}
+            turn_started = monotonic()
             snapshot = None
             painter_summary = ""
             turn_requests = 0
@@ -138,7 +202,8 @@ class AdkPaintingEngine:
             emit("turn_start", author=PAINTER_NAME)
 
         def after_painter(context):
-            nonlocal snapshot, stage, painter_summary
+            nonlocal snapshot, stage, painter_summary, painter_metrics
+            record_latency()
             if stage != "painting":
                 raise WorkflowError("Unexpected Painter completion.")
             summary = context.state.get("painter_summary")
@@ -153,7 +218,14 @@ class AdkPaintingEngine:
                 raise WorkflowError("Saved round bytes differ from canvas.")
             stage = "snapshot_saved"
             emit("snapshot", author=PAINTER_NAME, image_sha256=snapshot_sha256(snapshot))
-            emit("turn_end", author=PAINTER_NAME)
+            painter_metrics = {
+                **painter_policy.metrics(),
+                "model_requests": turn_requests,
+                "elapsed_seconds": round(monotonic() - turn_started, 3),
+                "end_reason": painter_end_reason,
+            }
+            emit("turn_end", author=PAINTER_NAME, **painter_metrics)
+            status("running", "in_progress")
 
         def critic_input():
             if stage != "reviewing" or snapshot is None:
@@ -168,7 +240,8 @@ class AdkPaintingEngine:
             )
 
         def accept_review(stored, native_stop):
-            nonlocal review, stage, escalated
+            nonlocal review, stage, escalated, unchanged_rounds
+            record_latency()
             if stage != "reviewing" or snapshot is None or not isinstance(stored, dict):
                 raise WorkflowError("Unexpected Critic review.")
             digest = snapshot_sha256(snapshot)
@@ -189,25 +262,80 @@ class AdkPaintingEngine:
                     "image_sha256": digest,
                     "decision": parsed.decision,
                     "score": parsed.score,
+                    "painter": painter_metrics,
+                    "critic_model_requests": turn_requests,
+                    "critic_elapsed_seconds": round(monotonic() - turn_started, 3),
                 }
             )
+            unchanged_rounds = unchanged_rounds + 1 if digest in reviewed_hashes else 0
+            reviewed_hashes.add(digest)
             escalated = native_stop
             stage = "ready"
             emit("review", author=CRITIC_NAME, review=review)
             emit("turn_end", author=CRITIC_NAME)
             status("running", "in_progress")
+            if not native_stop and number < MAX_ROUNDS and unchanged_rounds >= 3:
+                raise WorkflowLimitError("stalled_refinement")
 
         status("running", "in_progress")
         journal.png_file("partial.png", canvas.png_bytes())
         emit("message", author="user", subject=request.subject, style=request.style)
         try:
-            painter = build_painter(self.settings, canvas, enable_batch=request.enable_batch)
+            painter = build_painter(
+                self.settings, canvas, enable_batch=request.enable_batch, policy=painter_policy
+            )
+            painter.instruction += PAINTER_WORKFLOW_GUIDANCE
             critic = build_critic(self.settings, critic_input)
             painter_model = painter.before_model_callback
             critic_model = critic.before_model_callback
             critic_before = critic.before_agent_callback
 
             def painter_request(context, llm_request):
+                nonlocal painter_end_reason
+                record_latency()
+                png = canvas.png_bytes()
+                if turn_requests:
+                    painter_policy.observe_request_boundary(png)
+                call_limit = (
+                    request.max_painter_calls if number == 1 else request.max_refinement_calls
+                )
+                seconds_limit = (
+                    request.painter_turn_seconds if number == 1 else request.refinement_turn_seconds
+                )
+                elapsed = monotonic() - turn_started
+                remaining = request.timeout_seconds - (monotonic() - started)
+                # Reserve time for a genuine Critic request; never fabricate a review.
+                estimated = max(recent_latency, default=15)
+                reserve = max(30, min(request.critic_turn_seconds, estimated + 15))
+                reason = painter_policy.reason
+                if reason is None and turn_requests >= call_limit:
+                    reason = "painter_call_limit"
+                if reason is None and elapsed >= seconds_limit:
+                    reason = "painter_turn_time_limit"
+                if reason is None and turn_requests and remaining <= reserve + estimated:
+                    reason = "critic_time_reserve"
+                if reason is None and turn_requests and request.max_llm_calls - requests <= 2:
+                    reason = "critic_call_reserve"
+                if reason:
+                    if png == blank_png:
+                        raise WorkflowLimitError("painter_no_artwork")
+                    painter_end_reason = reason
+                    painter_policy.reason = reason
+                    unchanged = png == painter_policy.initial_png
+                    detail = "No net canvas change this turn." if unchanged else (
+                        "The current canvas contains committed drawing changes."
+                    )
+                    text = (
+                        f"[Runtime handoff: {reason}] {detail} "
+                        "The Painter turn was bounded by execution policy; "
+                        "the Critic must independently assess the actual image."
+                    )
+                    emit("painter_handoff", author=PAINTER_NAME, reason=reason, text=text)
+                    # Native ADK receives an explicitly runtime-authored final response,
+                    # not a fabricated model assessment. No manual dispatch or escalation.
+                    return LlmResponse(
+                        content=types.Content(role="model", parts=[types.Part(text=text)])
+                    )
                 result = painter_model(context, llm_request)
                 context_data = {
                     "subject": request.subject,
@@ -215,10 +343,16 @@ class AdkPaintingEngine:
                     "round_number": number,
                     "feedback": bounded_feedback(review),
                     "model_calls_remaining": max(0, request.max_llm_calls - requests - 1),
-                    "seconds_remaining": max(
-                        0, int(request.timeout_seconds - (monotonic() - started))
+                    "seconds_remaining": max(0, int(remaining)),
+                    "turn_calls_remaining": call_limit - turn_requests,
+                    "turn_seconds_remaining": max(0, int(seconds_limit - elapsed)),
+                    "primitives_remaining": painter_policy.primitive_limit - painter_policy.primitives,
+                    "tool_calls_remaining": painter_policy.tool_limit - painter_policy.attempts,
+                    "finish_now": png != blank_png and (
+                        turn_requests >= call_limit - 1
+                        or elapsed + estimated >= seconds_limit
+                        or painter_policy.primitives >= painter_policy.primitive_limit - 5
                     ),
-                    "finish_now": turn_requests >= 29 and canvas.revision > 0,
                 }
                 llm_request.contents = [
                     content
@@ -235,19 +369,25 @@ class AdkPaintingEngine:
                         parts=[types.Part(text=PAINTER_CONTEXT + "\n" + json.dumps(context_data))],
                     )
                 )
-                prepare(llm_request, PAINTER_NAME, canvas.png_bytes())
+                prepare(llm_request, PAINTER_NAME, png)
                 return result
 
             def before_critic(context):
-                nonlocal stage, turn_requests
+                nonlocal stage, turn_requests, turn_started
                 if stage != "snapshot_saved":
                     raise WorkflowError("Critic must follow a completed Painter turn.")
                 stage = "reviewing"
                 turn_requests = 0
+                turn_started = monotonic()
                 emit("turn_start", author=CRITIC_NAME)
                 return critic_before(context)
 
             def critic_request(context, llm_request):
+                record_latency()
+                if turn_requests >= request.max_critic_calls:
+                    raise WorkflowLimitError("critic_call_limit")
+                if monotonic() - turn_started >= request.critic_turn_seconds:
+                    raise WorkflowLimitError("critic_turn_time_limit")
                 result = critic_model(context, llm_request)
                 prepare(llm_request, CRITIC_NAME, snapshot)
                 return result
@@ -299,7 +439,14 @@ class AdkPaintingEngine:
                                 if event.author == PAINTER_NAME:
                                     journal.png_file("partial.png", canvas.png_bytes())
                             if part.text and not part.thought:
-                                emit("message", author=event.author, text=part.text)
+                                source = (
+                                    "runtime_guard"
+                                    if event.author == PAINTER_NAME
+                                    and part.text.startswith("[Runtime handoff:")
+                                    and painter_end_reason != "model_summary"
+                                    else "model"
+                                )
+                                emit("message", author=event.author, text=part.text, source=source)
                         if event.usage_metadata:
                             emit(
                                 "usage",
@@ -344,6 +491,8 @@ class AdkPaintingEngine:
                 reason = "timeout"
             elif isinstance(exc, asyncio.CancelledError):
                 reason = "cancelled"
+            elif isinstance(exc, WorkflowLimitError):
+                reason = exc.reason
             else:
                 reason = "model_call_limit"
             journal.png_file("partial.png", canvas.png_bytes())

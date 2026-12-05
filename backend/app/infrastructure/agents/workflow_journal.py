@@ -54,11 +54,12 @@ class WorkflowJournal:
         )
         with (self.path / "events.jsonl").open("a", encoding="utf-8") as file:
             file.write(json.dumps(entry, allow_nan=False) + "\n")
-        if kind in {"message", "tool_call", "tool_result", "review", "run_end"}:
+        if kind in {"message", "tool_call", "tool_result", "review", "painter_handoff", "run_end"}:
             with (self.path / "conversation.log").open("a", encoding="utf-8") as file:
                 file.write(json.dumps(entry, allow_nan=False) + "\n")
         if self.progress and kind in {
             "turn_start",
+            "painter_handoff",
             "model_request",
             "tool_result",
             "review",
@@ -68,6 +69,13 @@ class WorkflowJournal:
             detail = entry.get("name", "")
             if kind == "review":
                 detail = entry["review"]["decision"]
-            elif kind == "run_end":
+            elif kind == "model_request":
+                detail = f"#{entry['number']} (turn #{entry['turn_request']})"
+            elif kind == "tool_result":
+                result = entry.get("result", {})
+                detail += f" — {result.get('status', 'unknown')}"
+                if result.get("status") != "ok":
+                    detail += f": {str(result.get('message', ''))[:300]}"
+            elif kind in {"run_end", "painter_handoff"}:
                 detail = entry["reason"]
             print(f"[round {round_number:02d}] {label} {kind}: {detail}", flush=True)
