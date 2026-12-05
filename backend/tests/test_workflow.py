@@ -547,6 +547,8 @@ def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings,
     assert image_in(captured[1]) == image_in(captured[2])
     assert "line 1, column" in json.dumps(captured[2]["messages"])
     assert "last_tool_error" in json.dumps(captured[2]["messages"])
+    assert "draw_batch" not in {t["function"]["name"] for t in captured[2]["tools"]}
+    assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
     assert pixel((result.path / "round_001.png").read_bytes(), (100, 100)) == (255, 0, 0)
 
 
@@ -650,13 +652,17 @@ def test_background_permission_is_visible_before_each_painter_turn(monkeypatch, 
             )
             for text in texts:
                 if text.startswith("[Agentic Painter: workflow round context]"):
-                    return json.loads(text.split("\n", 1)[1])["background_reset_allowed"]
+                    context = json.loads(text.split("\n", 1)[1])
+                    return (
+                        context["background_reset_allowed"],
+                        context["background_operations_remaining"],
+                    )
         raise AssertionError("Missing Painter round context")
 
-    assert background_permission(captured[0]) is True
-    assert background_permission(captured[1]) is False
-    assert background_permission(captured[3]) is False
-    assert background_permission(captured[4]) is False
+    assert background_permission(captured[0]) == (True, 2)
+    assert background_permission(captured[1]) == (True, 1)
+    assert background_permission(captured[3]) == (False, 0)
+    assert background_permission(captured[4]) == (False, 0)
 
 
 def test_round_two_missing_arrays_retry_then_stop(monkeypatch, settings, tmp_path):
@@ -685,3 +691,65 @@ def test_round_two_missing_arrays_retry_then_stop(monkeypatch, settings, tmp_pat
     assert "submission_contract" in retry
     assert "even for STOP" in retry
     assert summary(result.path)["rounds"][1]["critic_rejected_reviews"] == 1
+
+
+def test_initial_fill_gradient_and_local_shapes_commit_atomically(monkeypatch, settings, tmp_path):
+    operations = [
+        {"tool": "fill_background", "arguments": {"color": "#0000FF"}},
+        {
+            "tool": "draw_gradient",
+            "arguments": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 199,
+                "y2": 199,
+                "start_color": "#0000FF",
+                "end_color": "#FFFFFF",
+                "direction": "vertical",
+            },
+        },
+        {
+            "tool": "draw_ellipse",
+            "arguments": {"x1": 50, "y1": 50, "x2": 150, "y2": 150, "color": "#FF0000"},
+        },
+    ]
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": json.dumps(operations)}),
+            response("Initial composition"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    png = (result.path / "round_001.png").read_bytes()
+    assert pixel(png, (100, 100)) == (255, 0, 0)
+    assert pixel(png, (0, 199)) == (255, 255, 255)
+    assert image_in(captured[2]) == png
+    metrics = summary(result.path)["rounds"][0]["painter"]
+    assert metrics["successful_primitives"] == 3
+    assert metrics["background_operations_remaining"] == 0
+    assert metrics["tool_errors"] == 0
+
+
+def test_second_failed_batch_after_direct_recovery_still_disables_batch(
+    monkeypatch, settings, tmp_path
+):
+    malformed = '{"tool":}'
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response(tool="draw_batch", arguments={"operations": malformed}),
+            circle(),
+            response(tool="draw_batch", arguments={"operations": malformed}, call_id="bad2"),
+            response("Done"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    for index in (2, 4):
+        assert "draw_batch" not in {t["function"]["name"] for t in captured[index]["tools"]}
+    assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
+    assert summary(result.path)["rounds"][0]["painter"]["tool_errors"] == 2
+    assert result.stop_reason == "critic_approved"

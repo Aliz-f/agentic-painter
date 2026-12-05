@@ -11,6 +11,7 @@ from app.infrastructure.canvas import Canvas, CanvasValidationError
 MAX_CONSECUTIVE_ERRORS = 5
 MAX_STAGNANT_REQUESTS = 3
 MAX_REPEAT_REQUESTS = 2
+MAX_INITIAL_BACKGROUND_OPERATIONS = 2
 
 
 def significant_change(before: bytes, after: bytes) -> float:
@@ -51,7 +52,7 @@ class PainterTurnPolicy:
         self.errors = 0
         self.consecutive_errors = 0
         self.last_error = ""
-        self.background_used = False
+        self.background_used = 0
         self.non_background_used = False
         self.seen = {snapshot_sha256(self.initial_png)}
         self.stagnant_requests = 0
@@ -71,8 +72,14 @@ class PainterTurnPolicy:
         return self.request.max_painter_tools
 
     @property
+    def background_operations_remaining(self):
+        if self.number != 1 or self.non_background_used:
+            return 0
+        return MAX_INITIAL_BACKGROUND_OPERATIONS - self.background_used
+
+    @property
     def background_reset_allowed(self):
-        return self.number == 1 and not self.background_used and not self.non_background_used
+        return self.background_operations_remaining > 0
 
     def reject(self, message, **details):
         self.blocked += 1
@@ -97,13 +104,13 @@ class PainterTurnPolicy:
         other = self.non_background_used
         for index, operation in enumerate(operations, start=1):
             if is_background_reset(operation):
-                if self.number > 1 or background or other:
+                if self.number > 1 or other or background >= MAX_INITIAL_BACKGROUND_OPERATIONS:
                     if self.number > 1:
                         reason = "Full-canvas resets are not allowed in refinement rounds."
-                    elif background:
-                        reason = "Choose only one full-canvas background operation."
-                    else:
+                    elif other:
                         reason = "A full-canvas background must precede all other drawing."
+                    else:
+                        reason = "At most two initial full-canvas background operations are allowed."
                     return self.reject(
                         f"Full-canvas restart blocked at operation {index} "
                         f"({operation['tool']}). {reason} "
@@ -113,8 +120,9 @@ class PainterTurnPolicy:
                         operation_index=index,
                         operation_tool=operation["tool"],
                         background_reset_allowed=self.background_reset_allowed,
+                        background_operations_remaining=self.background_operations_remaining,
                     )
-                background = True
+                background += 1
             else:
                 other = True
         if self.number > 1 and self.request.max_refinement_change < 1:
@@ -144,7 +152,7 @@ class PainterTurnPolicy:
         self.repeated += result.get("repeated_operations", 0)
         for operation in operations:
             if is_background_reset(operation):
-                self.background_used = True
+                self.background_used += 1
             else:
                 self.non_background_used = True
         if self.primitives >= self.primitive_limit:
@@ -177,6 +185,7 @@ class PainterTurnPolicy:
             "repeated_operations": self.repeated,
             "tool_errors": self.errors,
             "background_reset_allowed": self.background_reset_allowed,
+            "background_operations_remaining": self.background_operations_remaining,
             "significant_pixel_change": round(
                 significant_change(self.initial_png, self.canvas.png_bytes()), 4
             ),

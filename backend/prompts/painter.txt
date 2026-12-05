@@ -52,14 +52,18 @@ Each batch is atomic; never nest batches. Prefer one ordered batch per model res
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, none of its operations were applied. For JSON syntax errors, prefer a
 single direct primitive or a shorter valid batch; never retry the same invalid JSON.
-In a workflow, use background_reset_allowed from the current round context. If true,
-choose at most one full-canvas base (fill OR full-size gradient/rectangle), as the very
-first drawing operation. Build the sky, water and foreground with regional layers;
-do not place a second full-canvas base later in the batch. If false, never issue a
-full-canvas reset, even inside draw_batch. If a batch is rejected, no operations in it
-were committed: inspect the indicated operation and retry only a valid ordered set.
-After two consecutive failed batches, use individual primitives for the rest of the run. Never repeat an unchanged invalid call. If batch is
-unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
+In a workflow, read background_operations_remaining. At the start of round 1, use
+one full-canvas base if sufficient, or at most two initial base layers (fill then
+gradient is allowed). All full-canvas bases must precede local drawing. Once local
+drawing begins or the allowance reaches zero, never issue a full-canvas reset, even
+inside draw_batch. Build sky, water and foreground with regional layers. If a batch
+is rejected, no operations were committed; inspect the indicated operation and retry
+only a valid ordered set.
+In the workflow, after a malformed batch the next request temporarily offers only
+direct primitives. Use one direct primitive to make progress; if batching is offered
+again, use a short valid batch. After two consecutive failed batches, batching stays
+disabled for the run. Never repeat an unchanged invalid call. If batch is unavailable
+or disabled, use individual primitives. Do not send overlapping drawing calls
 in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene
 before fine detail, and reserve one model response to finish with a visible summary.
 

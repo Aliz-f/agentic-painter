@@ -93,12 +93,18 @@ def test_initial_background_permission_and_restart_diagnostics():
         },
     }
     assert guard.background_reset_allowed
-    rejected = guard.authorize([fill, gradient])
-    assert rejected["operation_index"] == 2
+    assert guard.background_operations_remaining == 2
+    assert guard.authorize([fill, gradient]) is None
+    rejected = guard.authorize([fill, gradient, gradient])
+    assert rejected["operation_index"] == 3
     assert rejected["operation_tool"] == "draw_gradient"
     assert rejected["background_reset_allowed"] is True
-    assert "only one" in rejected["message"]
+    assert "At most two" in rejected["message"]
     assert canvas.revision == 0
+    assert guard.background_operations_remaining == 2
+    canvas.draw_batch([fill])
+    guard.observe({"status": "ok"}, [fill])
+    assert guard.background_operations_remaining == 1
     assert guard.authorize([gradient]) is None
     canvas.draw_batch([gradient])
     guard.observe({"status": "ok"}, [gradient])

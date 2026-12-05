@@ -265,9 +265,11 @@ def annotate_corrections(result: dict[str, Any], corrections: list[str]) -> dict
 class BatchGuard:
     """Run-local circuit breaker: two consecutive failed batches disable batch."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, recovery_request: bool = False) -> None:
         self._failures = 0
         self._disabled = False
+        self._recovery_request = recovery_request
+        self._pause_next_request = False
         self._lock = Lock()
 
     @property
@@ -293,6 +295,16 @@ class BatchGuard:
                 return None
             self._failures += 1
             if self._failures < MAX_BATCH_FAILURES:
+                if self._recovery_request and result.get("stage") == "adapter_validation":
+                    self._pause_next_request = True
+                    return {
+                        **result,
+                        "message": (
+                            f"{result.get('message') or 'Batch failed.'} "
+                            "Batch temporarily unavailable for the next request. "
+                            "Use a direct drawing primitive, then reassess the image."
+                        ),
+                    }
                 return None
             self._disabled = True
             return {
@@ -306,8 +318,11 @@ class BatchGuard:
             }
 
     def filter_request(self, request: Any) -> None:
-        """Remove batch from future declarations; preserve all other tools and history."""
-        if not self.disabled:
+        """Offer a direct-only recovery request, retaining the permanent breaker."""
+        with self._lock:
+            hide_batch = self._disabled or self._pause_next_request
+            self._pause_next_request = False
+        if not hide_batch:
             return
         request.tools_dict.pop("draw_batch", None)
         for group in request.config.tools or []:

@@ -236,7 +236,7 @@ def build_painter(
         type(max_tool_calls) is not int or not 1 <= max_tool_calls <= 300
     ):
         raise ValueError("max_tool_calls must be an integer in 1..300.")
-    guard = BatchGuard()
+    guard = BatchGuard(recovery_request=policy is not None)
     vision = make_canvas_callback(canvas.png_bytes)
     budget = tool_budget(max_tool_calls) if max_tool_calls is not None else None
 

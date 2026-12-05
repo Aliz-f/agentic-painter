@@ -60,3 +60,5 @@ flowchart LR
 - Defined course and local application requirements, architecture, agent roles, API, data model, tests, roadmap, Git conventions and low-Codex strategy.
 - Added documentation checker, PR template, repository AGENTS.md and ignore rules.
 - [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427).
+
+- Phase 07 follow-up: allow up to two initial full-canvas background layers before local drawing, expose remaining allowance, and temporarily offer direct-only recovery after a malformed batch. Preserve two-failure permanent fallback, strict JSON and atomicity. Previous CI 356 tests; latest verification pending.

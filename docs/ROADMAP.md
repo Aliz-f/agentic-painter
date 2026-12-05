@@ -44,3 +44,5 @@ P0 is the critical path. Deliver CLI first before Figma or UI. Optional P2 only 
 
 
 Phase 07 follow-up: typed review transport passed 348 tests; request-only Critic context isolation and rejection metrics added. 352-test isolated-context CI passed; subsequent medium and hard owner terminal results show two reviewed rounds and STOP for each (12 and 17 model requests). Remaining avoidable review-field and background-reset rejections addressed with explicit per-request contract/guard guidance; current-head CI, original images/logs and local retest pending. No merge or Phase 08 work yet.
+
+Phase 07 follow-up: 356-test CI passed; next owner runs reached round 2. Targeted two-base initial allowance and direct-only batch recovery implemented, with current-head CI and local retest pending. No merge or Phase 08 work.
