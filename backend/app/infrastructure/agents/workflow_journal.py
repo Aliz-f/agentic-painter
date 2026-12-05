@@ -58,7 +58,11 @@ class WorkflowJournal:
             with (self.path / "conversation.log").open("a", encoding="utf-8") as file:
                 file.write(json.dumps(entry, allow_nan=False) + "\n")
         if self.progress and kind in {
-            "turn_start", "model_request", "tool_result", "review", "run_end"
+            "turn_start",
+            "model_request",
+            "tool_result",
+            "review",
+            "run_end",
         }:
             label = entry.get("author", "")
             detail = entry.get("name", "")
