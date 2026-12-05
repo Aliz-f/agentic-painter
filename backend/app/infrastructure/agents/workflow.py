@@ -215,7 +215,9 @@ class AdkPaintingEngine:
             painter_end_reason = "model_summary"
             painter_metrics = {}
             turn_started = monotonic()
-            seconds = request.painter_turn_seconds if number == 1 else request.refinement_turn_seconds
+            seconds = (
+                request.painter_turn_seconds if number == 1 else request.refinement_turn_seconds
+            )
             turn_deadline = loop.time() + seconds + 60
             snapshot = None
             painter_summary = ""
