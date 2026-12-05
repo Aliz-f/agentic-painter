@@ -377,7 +377,9 @@ def main(argv: list[str] | None = None) -> int:
         print("Invalid subject, guidance, or execution limits. See --help.", file=sys.stderr)
         return 2
     except TimeoutError:
-        print(f"Painter timeout reached ({args.timeout}s). Partial output retained.", file=sys.stderr)
+        print(
+            f"Painter timeout reached ({args.timeout}s). Partial output retained.", file=sys.stderr
+        )
         return 1
     except PainterLimitError as exc:
         print(f"{exc} Partial output retained.", file=sys.stderr)
