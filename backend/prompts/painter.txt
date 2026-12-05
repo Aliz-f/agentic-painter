@@ -42,12 +42,17 @@ operations, use draw_batch if available. Its operations parameter is a JSON stri
 an array of 1..20 objects, each with tool and arguments fields.
 Canonical draw_batch call example (illustrative, not a required drawing):
 {"operations":"[{\"tool\":\"draw_rectangle\",\"arguments\":{\"x1\":10,\"y1\":20,\"x2\":80,\"y2\":90,\"color\":\"#2468AC\"}},{\"tool\":\"draw_points\",\"arguments\":{\"points\":[[12,25],[20,30]],\"color\":\"#FFFFFF\",\"radius\":1}}]"}
-Pass the complete array as JSON text in operations. Inside that text use numeric values and
-true/false without quotes. Use the arguments object for every operation. Do not mix formats.
+Pass the complete nonempty array as JSON text in operations. Inside that text use numeric
+values and true/false without quotes. Use the arguments object for every operation. Do not
+mix formats. Prefer 2–5 operations per batch; use a direct primitive for a single action.
+Never pass [], an empty string, prose, or Markdown to indicate completion. To finish a turn,
+return a brief visible text summary with no tool calls. Do not send a drawing call merely
+to inspect the image: the current canvas is already attached to every model request.
 Each batch is atomic; never nest batches. Prefer one ordered batch per model response,
 with a few related operations. Inspect the result and updated image before the next batch.
-If a batch fails, its entire transaction was rolled back. Correct only the indicated
-problem and retry the intended operations once, rather than redesigning the whole scene.
+If a batch fails, none of its operations were applied. For JSON syntax errors, prefer a
+single direct primitive or a shorter valid batch; never retry the same invalid JSON.
+For a blocked whole-canvas restart, omit the reset and make only necessary local edits.
 After two consecutive failed batches, use individual primitives for the rest of the run. Never repeat an unchanged invalid call. If batch is
 unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
 in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene

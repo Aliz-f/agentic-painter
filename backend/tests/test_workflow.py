@@ -489,3 +489,62 @@ def test_external_cancellation_preserves_interrupted_state(monkeypatch, settings
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == "cancelled"
     assert not list(path.glob("round_*.png"))
+
+
+@pytest.mark.parametrize("empty", ["[]", []])
+def test_explicit_empty_batch_after_progress_hands_off_without_retry(
+    monkeypatch, settings, tmp_path, empty
+):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            circle(),
+            response(tool="draw_batch", arguments={"operations": empty}, call_id="empty"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert len(captured) == 4
+    metrics = summary(result.path)["rounds"][0]["painter"]
+    assert metrics["end_reason"] == "painter_empty_batch"
+    assert metrics["successful_primitives"] == 2
+    assert image_in(captured[2]) == image_in(captured[3])
+    assert image_in(captured[3]) == (result.path / "round_001.png").read_bytes()
+    assert result.stop_reason == "critic_approved"
+
+
+def test_empty_batch_on_blank_does_not_skip_drawing(monkeypatch, settings, tmp_path):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": "[]"}, call_id="empty"),
+            drawing(),
+            response("Painted the background"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert len(captured) == 4
+    assert "Empty batch" in json.dumps(captured[1]["messages"])
+    assert summary(result.path)["rounds"][0]["painter"]["end_reason"] == "model_summary"
+    assert pixel((result.path / "round_001.png").read_bytes(), (0, 0)) == (0, 0, 255)
+
+
+def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings, tmp_path):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response(tool="draw_batch", arguments={"operations": '[{"tool":}]'}),
+            circle(),
+            response("Completed"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert len(captured) == 5
+    assert image_in(captured[1]) == image_in(captured[2])
+    assert "line 1, column" in json.dumps(captured[2]["messages"])
+    assert "last_tool_error" in json.dumps(captured[2]["messages"])
+    assert pixel((result.path / "round_001.png").read_bytes(), (100, 100)) == (255, 0, 0)

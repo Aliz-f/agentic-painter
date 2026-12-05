@@ -36,15 +36,20 @@ USER_ID = "local_painter"
 PAINTER_CONTEXT = "[Agentic Painter: workflow round context]"
 PAINTER_WORKFLOW_GUIDANCE = """
 For this workflow, work efficiently within the provided per-turn budget. Round 1:
-establish the complete composition with a few short ordered batches (3–8 primitives
-each); prioritize all essential recognizable objects before detail. Do not start over.
+establish the complete composition with short ordered batches (prefer 2–5 primitives);
+prioritize all essential recognizable objects before detail. For a simple task use only
+necessary primitives; as soon as the requested scene is visible, return final text and
+let Critic review it. Never call a drawing tool to announce completion. Do not start over.
 In later rounds, only repair the highest-priority one or two Critic issues; preserve
 the successful parts and existing scale, palette and placement. Do not expand small
 foreground elements into dominant objects or cover the sky, focal point or reflections.
 Use small edits, not full-canvas fills or new complete compositions. Inspect each
 result; avoid repeated identical operations and unnecessary polish. Do not exceed
 the remaining primitive budget. If a batch fails, correct the JSON exactly once
-or use individual tools; do not include prose, Markdown or backticks inside JSON.
+or use individual tools; prefer a single primitive after a JSON syntax failure. Never
+submit an empty batch, use prose, Markdown or backticks inside JSON, or mix a batch with
+other drawing calls in the same response. If a restart is rejected, omit the reset and
+submit only necessary local edits; no part of the rejected batch was applied.
 If finish_now is true, return a concise truthful visible summary immediately.
 The runtime may close a bounded Painter turn and forward the existing canvas for
 independent review; this is not Critic approval or a claim that the art is complete.
@@ -398,6 +403,9 @@ class AdkPaintingEngine:
                     "style": request.style,
                     "round_number": number,
                     "feedback": bounded_feedback(review),
+                    "batch_available": "draw_batch" in llm_request.tools_dict,
+                    "last_tool_error": painter_policy.last_error,
+                    "committed_primitives_this_turn": painter_policy.primitives,
                     "model_calls_remaining": max(0, request.max_llm_calls - requests - 1),
                     "seconds_remaining": max(0, int(remaining)),
                     "turn_calls_remaining": call_limit - turn_requests,

@@ -50,6 +50,7 @@ class PainterTurnPolicy:
         self.repeated = 0
         self.errors = 0
         self.consecutive_errors = 0
+        self.last_error = ""
         self.background_used = False
         self.non_background_used = False
         self.seen = {snapshot_sha256(self.initial_png)}
@@ -94,7 +95,8 @@ class PainterTurnPolicy:
             if is_background_reset(operation):
                 if self.number > 1 or background or other:
                     return self.reject(
-                        "Full-canvas restart blocked; preserve art and repair locally."
+                        "Full-canvas restart blocked; remove the fill or full-size gradient/rectangle "
+                        "from the batch and submit only local edits. No operations were applied."
                     )
                 background = True
             else:
@@ -115,11 +117,13 @@ class PainterTurnPolicy:
     def observe(self, result, operations):
         if result.get("status") != "ok":
             self.errors += 1
+            self.last_error = str(result.get("message", "Drawing tool rejected."))[:400]
             self.consecutive_errors += 1
             if self.consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
                 self.reason = self.reason or "painter_consecutive_errors"
             return
         self.consecutive_errors = 0
+        self.last_error = ""
         self.primitives += len(operations)
         self.repeated += result.get("repeated_operations", 0)
         for operation in operations:

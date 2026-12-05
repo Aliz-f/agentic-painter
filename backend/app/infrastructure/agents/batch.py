@@ -128,6 +128,10 @@ def _reject_constant(value):
     raise ValueError("Nonfinite JSON number.")
 
 
+class EmptyBatchError(ValueError):
+    """An explicitly empty array cannot draw anything."""
+
+
 def decode_json(value: str) -> Any:
     """Parse bounded, strict JSON only; never evaluate code or guess missing fields."""
     try:
@@ -138,16 +142,52 @@ def decode_json(value: str) -> Any:
         raise ValueError("Batch JSON exceeds the 100000-byte limit.")
     try:
         return json.loads(value, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Invalid batch JSON at line {exc.lineno}, column {exc.colno}; "
+            "use a short JSON array of operation objects or an individual drawing tool."
+        ) from exc
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from exc
 
 
-def decode_batch(value: Any) -> list:
-    """Prefer a JSON string; retain the legacy array for provider compatibility."""
+def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
+    """Accept only unambiguous transport envelopes; never repair malformed JSON."""
     if isinstance(value, str):
+        # A complete Markdown fence can be removed without guessing any JSON content.
+        # Apply the original input size limit before removing the envelope.
+        if len(value.encode("utf-8", errors="surrogatepass")) > MAX_BATCH_JSON_BYTES:
+            raise ValueError("Batch JSON exceeds the 100000-byte limit.")
+        fenced = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", value, re.DOTALL)
+        if fenced:
+            value = fenced.group(1)
+            if corrections is not None:
+                corrections.append("operations: removed complete JSON code fence")
         value = decode_json(value)
-    if not isinstance(value, list) or not 1 <= len(value) <= MAX_BATCH_OPERATIONS:
-        raise ValueError("Batch requires a JSON array of 1..20 operations.")
+    if isinstance(value, dict):
+        if set(value) == {"operations"} and isinstance(value["operations"], list):
+            value = value["operations"]
+            if corrections is not None:
+                corrections.append("operations: removed redundant array wrapper")
+        elif "tool" in value and "operations" not in value:
+            value = [value]
+            if corrections is not None:
+                corrections.append("operations: wrapped single operation in array")
+    if not isinstance(value, list):
+        raise ValueError(
+            "Batch requires a JSON array of operation objects; use an individual tool "
+            "for a single drawing operation."
+        )
+    if not value:
+        raise EmptyBatchError(
+            "Empty batch: no drawing operations. If finished, return a final text summary "
+            "without calling a tool; otherwise use a nonempty array."
+        )
+    if len(value) > MAX_BATCH_OPERATIONS:
+        raise ValueError(
+            f"Batch has {len(value)} operations; maximum is {MAX_BATCH_OPERATIONS}. "
+            "Submit a smaller ordered batch; nothing was drawn."
+        )
     return value
 
 
@@ -158,7 +198,7 @@ def normalize_batch(
     corrections: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Accept nested or flat operations; reject mixed/ambiguous objects."""
-    operations = decode_batch(operations)
+    operations = decode_batch(operations, corrections=corrections)
     normalized = []
     for index, operation in enumerate(operations, start=1):
         try:

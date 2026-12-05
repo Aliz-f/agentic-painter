@@ -16,6 +16,7 @@ from google.genai import types
 from app.config import Settings
 from app.infrastructure.agents.batch import (
     BatchGuard,
+    EmptyBatchError,
     annotate_corrections,
     normalize_arguments,
     normalize_batch,
@@ -138,6 +139,15 @@ class DrawingFunctionTool(FunctionTool):
                 normalized = {"operations": json.dumps(operations, separators=(",", ":"))}
             else:
                 normalized = normalize_arguments(self.func, args, corrections=corrections)
+        except EmptyBatchError as exc:
+            if (
+                self.policy is not None
+                and self.policy.primitives > 0
+                and self.canvas.png_bytes() != self.policy.initial_png
+            ):
+                self.policy.reason = "painter_empty_batch"
+                return self.policy.reject(str(exc)), []
+            return {"status": "error", "message": str(exc), "stage": "adapter_validation"}, []
         except ValueError as exc:
             return (
                 annotate_corrections(
@@ -182,7 +192,7 @@ def drawing_tools(
     if enable_batch:
 
         def draw_batch(operations: str) -> ToolResult:
-            """Apply 1..20 primitives atomically. operations is JSON array text of tool/arguments objects."""
+            """Apply 1..20 ordered primitives atomically. Prefer 2..5. Never send an empty batch; return text when done."""
             if batch_guard is not None and (rejected := batch_guard.reject_if_disabled()):
                 return rejected
             try:
