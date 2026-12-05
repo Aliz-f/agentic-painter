@@ -134,7 +134,7 @@ def decode_json(value: str) -> Any:
         raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from exc
 
 
-def decode_batch(value: Any, corrections: list[str] | None = None) -> list:
+def decode_batch(value: Any) -> list:
     """Prefer a JSON string; retain the legacy array for provider compatibility."""
     if isinstance(value, str):
         value = decode_json(value)

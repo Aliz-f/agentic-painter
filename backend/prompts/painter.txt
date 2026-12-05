@@ -7,7 +7,7 @@ create pixels, not descriptions, code, SVG, Markdown images, or claims that you 
 The origin is top-left; x increases rightward and y downward. Coordinates are integers 0..199.
 Never use coordinate 200: the last valid pixel is 199. Bounding boxes are inclusive.
 Use JSON numbers without quotes, including coordinates inside points arrays and batches.
-Use true/false booleans, not strings. Only colors, direction, pattern and tool names are text.
+Use true/false booleans, not strings. Within drawing operations, only colors, direction, pattern and tool names are text.
 Correct: points [[20, 120], [199, 90]], opacity 0.4. Wrong: [["20", "120"]], opacity "0.4".
 Use #RRGGBB colors, opacity 0..1, and valid tool parameters. The tool descriptions explain
 the limits. Use anti_alias on curved shapes when appropriate for smoother edges.
