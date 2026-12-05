@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -115,9 +116,19 @@ def parse_review(review_json: str, expected_round: int) -> CriticReview:
         raise ReviewValidationError("review_json must be bounded JSON object text.")
     try:
         review_json.encode("utf-8")
+        fenced = re.fullmatch(
+            r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", review_json, re.DOTALL
+        )
+        if fenced:
+            review_json = fenced.group(1)
         data = json.loads(review_json, object_pairs_hook=_unique_object)
     except ReviewValidationError:
         raise
+    except json.JSONDecodeError as exc:
+        raise ReviewValidationError(
+            f"Invalid review JSON at line {exc.lineno}, column {exc.colno}. "
+            "Use the declared top-level review fields, not nested JSON text."
+        ) from exc
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise ReviewValidationError("Invalid review JSON object.") from exc
     return validate_review(data, expected_round)
@@ -132,7 +143,7 @@ def validate_review(data: object, expected_round: int) -> CriticReview:
     if type(number) is not int or number != expected_round or not 1 <= number <= 30:
         raise ReviewValidationError("round_number must match the current round.")
     decision = data["decision"]
-    if decision not in ("CONTINUE", "STOP"):
+    if not isinstance(decision, str) or decision not in ("CONTINUE", "STOP"):
         raise ReviewValidationError("decision must be CONTINUE or STOP.")
     lists = {}
     for key in ("strengths", "issues", "suggestions"):
@@ -160,6 +171,33 @@ def validate_review(data: object, expected_round: int) -> CriticReview:
     )
 
 
+
+class ReviewFunctionTool(FunctionTool):
+    """Validate raw arguments before native ADK can coerce any field types."""
+
+    def __init__(self, func, input_supplier, report_error):
+        super().__init__(func)
+        self.input_supplier = input_supplier
+        self.report_error = report_error
+
+    async def run_async(self, *, args, tool_context):
+        current = self.input_supplier()
+        if current is None:
+            return self.report_error("Missing immutable review input.")
+        try:
+            if isinstance(args, dict) and set(args) == {"review_json"}:
+                legacy = args["review_json"]
+                if isinstance(legacy, dict):
+                    review = validate_review(legacy, current.round_number)
+                else:
+                    review = parse_review(legacy, current.round_number)
+            else:
+                review = validate_review(args, current.round_number)
+        except ReviewValidationError as exc:
+            return self.report_error(str(exc))
+        return await super().run_async(args=review.as_json(), tool_context=tool_context)
+
+
 def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) -> LlmAgent:
     """Bind the same course model to an immutable, run-local round supplier.
 
@@ -168,13 +206,20 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
     """
     current: CriticInput | None = None
     accepted = False
+    last_error = None
+
+    def report_error(message):
+        nonlocal last_error
+        last_error = message
+        return {"status": "error", "message": message}
 
     def before_agent_callback(callback_context):
-        nonlocal current, accepted
+        nonlocal current, accepted, last_error
         current = input_supplier()
         if not isinstance(current, CriticInput):
             raise CriticError("Missing immutable review input.")
         accepted = False
+        last_error = None
         callback_context.state[REVIEW_KEY] = None
         return None
 
@@ -190,30 +235,57 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
                 and (content.parts[0].text or "").startswith(CONTEXT_LABEL + "\n")
             )
         ]
+        context = current.context()
+        if last_error:
+            context["last_review_error"] = last_error
+            context["retry_instruction"] = (
+                "Submit the same genuine assessment using the declared top-level fields. "
+                "Keep it short: one or two strengths, issues and suggestions are enough. "
+                "Do not encode the assessment as JSON inside a string."
+            )
         llm_request.contents.append(
             types.Content(
                 role="user",
-                parts=[types.Part(text=CONTEXT_LABEL + "\n" + json.dumps(current.context()))],
+                parts=[types.Part(text=CONTEXT_LABEL + "\n" + json.dumps(context))],
             )
         )
         inject_canvas(llm_request, current.png)
         return None
 
-    def submit_review(review_json: str, tool_context: ToolContext) -> dict:
-        """Submit one visual review as JSON object text. Valid STOP exits the ADK loop.
+    def submit_review(
+        round_number: int,
+        strengths: list[str],
+        issues: list[str],
+        suggestions: list[str],
+        decision: str,
+        rationale: str,
+        tool_context: ToolContext,
+        score: float | None = None,
+    ) -> dict:
+        """Submit one visual review using separate fields. Valid STOP exits the ADK loop.
 
-        Include round_number, strengths, issues, suggestions, decision, rationale,
-        and optional score. List at most eight strengths and five issues and five
-        suggestions, in priority order, without duplicates. CONTINUE requires
-        actionable issues and suggestions.
+        Use the current round_number. Choose CONTINUE or STOP. Supply short arrays
+        of strings, a nonblank rationale, and an optional score from 0 to 10.
+        CONTINUE requires at least one issue and one actionable suggestion.
         """
         nonlocal accepted
         if accepted or current is None:
-            return {"status": "error", "message": "No additional review is allowed this turn."}
+            return report_error("No additional review is allowed this turn.")
         try:
-            review = parse_review(review_json, current.round_number)
+            review = validate_review(
+                {
+                    "round_number": round_number,
+                    "strengths": strengths,
+                    "issues": issues,
+                    "suggestions": suggestions,
+                    "decision": decision,
+                    "rationale": rationale,
+                    "score": score,
+                },
+                current.round_number,
+            )
         except ReviewValidationError as exc:
-            return {"status": "error", "message": str(exc)}
+            return report_error(str(exc))
         stored = {**review.as_json(), "image_sha256": current.image_sha256}
         tool_context.state[REVIEW_KEY] = stored
         accepted = True
@@ -233,7 +305,7 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
         description="Independently evaluates the actual immutable round artwork.",
         model=create_model(settings),
         instruction=PROMPT_PATH.read_text(encoding="utf-8"),
-        tools=[FunctionTool(submit_review)],
+        tools=[ReviewFunctionTool(submit_review, lambda: current, report_error)],
         before_agent_callback=before_agent_callback,
         before_model_callback=before_model_callback,
         after_agent_callback=after_agent_callback,

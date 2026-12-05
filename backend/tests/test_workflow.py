@@ -548,3 +548,22 @@ def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings,
     assert "line 1, column" in json.dumps(captured[2]["messages"])
     assert "last_tool_error" in json.dumps(captured[2]["messages"])
     assert pixel((result.path / "round_001.png").read_bytes(), (100, 100)) == (255, 0, 0)
+
+
+def test_malformed_critic_review_recovers_with_flat_fields(monkeypatch, settings, tmp_path):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            circle(),
+            response("Painted the requested image"),
+            response(tool="submit_review", arguments={"review_json": '{"decision":}'}),
+            submit("STOP", call_id="valid_review"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert result.stop_reason == "critic_approved"
+    assert len(captured) == 5
+    assert image_in(captured[3]) == image_in(captured[4])
+    assert image_in(captured[4]) == (result.path / "round_001.png").read_bytes()
+    assert summary(result.path)["rounds"][0]["critic_model_requests"] == 2
