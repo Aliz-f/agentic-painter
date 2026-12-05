@@ -26,7 +26,7 @@ from app.infrastructure.agents.critic import (
     CriticError,
     CriticInput,
     build_critic,
-    parse_review,
+    validate_review,
 )
 from app.infrastructure.agents.trace import safe_trace
 from app.infrastructure.agents.vision import MAX_PNG_BYTES, VisionError
@@ -193,7 +193,7 @@ async def run_critic(
         if not isinstance(stored, dict) or stored.get("image_sha256") != task.image_sha256:
             raise CriticError("Critic did not persist a valid review of the supplied image.")
         fields = {key: value for key, value in stored.items() if key != "image_sha256"}
-        review = parse_review(json.dumps(fields), task.round_number)
+        review = validate_review(fields, task.round_number)
         if escalated != (review.decision == "STOP"):
             raise CriticError("Review decision and native escalation disagree.")
         safe_review = safe_trace(stored, settings.api_key)

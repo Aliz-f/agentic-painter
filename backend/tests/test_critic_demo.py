@@ -3,7 +3,7 @@ import json
 
 import pytest
 from test_critic import submit, task
-from test_painter import fake_provider
+from test_painter import fake_provider, response
 
 from app import critic_demo
 
@@ -41,13 +41,11 @@ def test_invalid_limits(settings, limits):
 
 
 def test_model_limit_retains_incomplete_journal(monkeypatch, settings, tmp_path):
-    from test_painter import response
-
     fake_provider(
         monkeypatch, [response(tool="submit_review", arguments={"review_json": "invalid"})]
     )
     journal = critic_demo.CriticJournal(tmp_path)
-    with pytest.raises(Exception):
+    with pytest.raises((critic_demo.LlmCallsLimitExceededError, critic_demo.CriticError)):
         asyncio.run(critic_demo.run_critic(settings, task(), max_llm_calls=1, journal=journal))
     summary = json.loads((journal.path / "summary.json").read_text())
     assert summary["status"] == "interrupted"

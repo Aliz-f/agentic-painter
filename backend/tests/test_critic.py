@@ -15,6 +15,7 @@ from app.infrastructure.agents.critic import (
     ReviewValidationError,
     build_critic,
     parse_review,
+    validate_review,
 )
 from app.infrastructure.canvas import Canvas
 
@@ -227,3 +228,24 @@ def test_tuned_prompt_and_prior_feedback_are_delivered(monkeypatch, settings):
     assert result.escalated
     assert image_in(captured[0]) == supplied.png
     assert previous in json.dumps(captured[0]["messages"])
+
+
+def test_duplicate_json_keys_report_specific_error():
+    with pytest.raises(ReviewValidationError, match="Duplicate review field"):
+        parse_review('{"decision":"STOP","decision":"CONTINUE"}', 1)
+
+
+def test_unicode_review_is_valid_after_persistence(monkeypatch, settings, tmp_path):
+    data = assessment()
+    data["strengths"] = [f"Strength {i}: " + "色" * 450 for i in range(4)]
+    data["rationale"] = "描" * 1400
+    raw = json.dumps(data, ensure_ascii=False)
+    assert len(raw) < 16000 < len(json.dumps(data))
+    assert validate_review(parse_review(raw, 1).as_json(), 1).as_json() == data
+    fake_provider(monkeypatch, [response(tool="submit_review", arguments={"review_json": raw})])
+    journal = CriticJournal(tmp_path)
+    result = asyncio.run(run_critic(settings, task(), journal=journal))
+    assert result.review["rationale"] == data["rationale"]
+    assert result.review["strengths"] == data["strengths"]
+    assert json.loads((journal.path / "review.json").read_text()) == result.review
+    assert json.loads((journal.path / "summary.json").read_text())["status"] == "completed"

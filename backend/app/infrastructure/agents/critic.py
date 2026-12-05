@@ -116,8 +116,15 @@ def parse_review(review_json: str, expected_round: int) -> CriticReview:
     try:
         review_json.encode("utf-8")
         data = json.loads(review_json, object_pairs_hook=_unique_object)
+    except ReviewValidationError:
+        raise
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise ReviewValidationError("Invalid review JSON object.") from exc
+    return validate_review(data, expected_round)
+
+
+def validate_review(data: object, expected_round: int) -> CriticReview:
+    """Validate decoded or persisted fields without applying a transport length twice."""
     required = {"round_number", "strengths", "issues", "suggestions", "decision", "rationale"}
     if not isinstance(data, dict) or not required <= data.keys() <= required | {"score"}:
         raise ReviewValidationError("Review fields do not match the required contract.")
