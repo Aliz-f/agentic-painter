@@ -20,11 +20,7 @@ class VisionError(ValueError):
 
 def png_part(png: bytes) -> types.Part:
     """Validate actual canvas bytes and keep them intact in an inline PNG Part."""
-    if (
-        not isinstance(png, bytes)
-        or len(png) > MAX_PNG_BYTES
-        or not png.startswith(PNG_SIGNATURE)
-    ):
+    if not isinstance(png, bytes) or len(png) > MAX_PNG_BYTES or not png.startswith(PNG_SIGNATURE):
         raise VisionError("Expected bounded PNG bytes.")
     try:
         with Image.open(BytesIO(png)) as image:
@@ -71,9 +67,7 @@ def inject_canvas(llm_request: LlmRequest, png: bytes) -> None:
 def make_canvas_callback(png_supplier: Callable[[], bytes]):
     """Read fresh Painter bytes or a frozen Critic snapshot before every model call."""
 
-    def before_model_callback(
-        callback_context: CallbackContext, llm_request: LlmRequest
-    ) -> None:
+    def before_model_callback(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
         # The supplier is bound to the run; no binary data is written to session state.
         inject_canvas(llm_request, png_supplier())
         return None
