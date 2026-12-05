@@ -116,9 +116,7 @@ def parse_review(review_json: str, expected_round: int) -> CriticReview:
         raise ReviewValidationError("review_json must be bounded JSON object text.")
     try:
         review_json.encode("utf-8")
-        fenced = re.fullmatch(
-            r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", review_json, re.DOTALL
-        )
+        fenced = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", review_json, re.DOTALL)
         if fenced:
             review_json = fenced.group(1)
         data = json.loads(review_json, object_pairs_hook=_unique_object)
@@ -169,7 +167,6 @@ def validate_review(data: object, expected_round: int) -> CriticReview:
         score=score,
         **lists,
     )
-
 
 
 class ReviewFunctionTool(FunctionTool):

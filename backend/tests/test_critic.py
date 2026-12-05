@@ -263,9 +263,7 @@ def test_valid_legacy_review_transport_remains_compatible(monkeypatch, settings,
         raw = data
     elif legacy_format == "fenced":
         raw = "```json\n" + raw + "\n```"
-    fake_provider(
-        monkeypatch, [response(tool="submit_review", arguments={"review_json": raw})]
-    )
+    fake_provider(monkeypatch, [response(tool="submit_review", arguments={"review_json": raw})])
     result = asyncio.run(run_critic(settings, task()))
     assert result.escalated
     assert result.review["decision"] == "STOP"

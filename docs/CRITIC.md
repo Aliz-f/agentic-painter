@@ -7,7 +7,7 @@ Scope: FR-01, FR-04 (Critic), FR-05 feedback contract, FR-07 Critic-only stop me
 ```mermaid
 flowchart TD
   S[Immutable CriticInput: subject, round and exact PNG] --> C[Critic LlmAgent]
-  C --> T[submit_review scalar JSON]
+  C --> T[submit_review typed fields]
   T --> V{Strict validation}
   V -->|Invalid| R[Recoverable error, no stop]
   R --> C
@@ -21,7 +21,7 @@ build_critic(settings, input_supplier) creates a native LlmAgent, disables trans
 
 ## Feedback schema
 
-The model chooses a decision and submits it using one scalar JSON-text parameter review_json, avoiding the deep tool schemas that caused earlier Painter compatibility failures. A valid review includes:
+The original scalar review_json transport worked in standalone testing but repeatedly failed in a Phase 07 medium run. The current provider-facing submit_review declaration uses seven simple top-level typed fields (six required, score optional). No nested JSON-string encoding is required. The pre-validation adapter still accepts the legacy review_json object or valid JSON object text (including a complete JSON code fence), and rejects malformed JSON, unknown fields, wrong types and wrong-round submissions before native ADK coercion. No inferred decision or approval. A valid review includes:
 
 | Field | Contract |
 |---|---|
