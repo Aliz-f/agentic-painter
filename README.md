@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Phases 00–06 merged; [PR #7](https://github.com/Aliz-f/agentic-painter/pull/7) and main CI passed with 286 tests. Phase 07 native workflow is implemented on the phase branch with 300 passing offline tests; real-model validation and owner-approved merge remain pending. See [current project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–06 merged; [PR #7](https://github.com/Aliz-f/agentic-painter/pull/7) and main CI passed with 286 tests. Phase 07 native workflow is implemented on the phase branch in PR #8; initial 300-test CI and real native execution verified, but complex live runs exposed reliability and quality issues. Per-turn safeguards and focused prompts added; hardened local retest and owner-approved merge remain pending. See [current project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -76,4 +76,4 @@ From backend/ with root .env configured and university network/VPN:
     uv sync --locked
     uv run --locked python -m app.main --subject "A red circle on a blue background" --max-llm-calls 60 --timeout 600
 
-A single native ADK LoopAgent orders Painter and Critic, with a maximum of 30 rounds and validated Critic-only early approval. Each turn uses actual image input. The output directory contains numbered round PNGs, full validated reviews, visible conversation, event records and summary. The CLI reports failure or interruption distinctly and keeps partial evidence. See [workflow documentation](docs/WORKFLOW.md) for all options and live validation procedure. Actual multi-agent artwork and refinement observations are pending local verification.
+A single native ADK LoopAgent orders Painter and Critic, with a maximum of 30 rounds and validated Critic-only early approval. Each turn uses actual image input. The output directory contains numbered round PNGs, full validated reviews, visible conversation, event records and summary. The CLI reports failure or interruption distinctly and keeps partial evidence. See [workflow documentation](docs/WORKFLOW.md) for all options and live validation procedure. Initial actual multi-agent artwork and feedback-transfer observations are recorded in [workflow live evidence](docs/WORKFLOW.md#initial-live-evidence-2026-12-05). New per-turn model/time/tool/primitive limits, native handoff, watchdog, stagnation protection and refinement pixel-change cap are configurable; repeat the live experiments before closure.

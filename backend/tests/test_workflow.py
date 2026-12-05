@@ -447,7 +447,7 @@ def test_hung_inflight_request_has_own_deadline(monkeypatch, settings, tmp_path,
     with pytest.raises(TimeoutError):
         asyncio.run(
             AdkPaintingEngine(settings, tmp_path).run(
-                RunRequest("Circle", timeout_seconds=30, model_request_seconds=1)
+                RunRequest("Circle", timeout_seconds=300, model_request_seconds=1)
             )
         )
     path = next(tmp_path.iterdir())
@@ -456,3 +456,36 @@ def test_hung_inflight_request_has_own_deadline(monkeypatch, settings, tmp_path,
     assert (path / "round_001.png").exists() is (agent == "critic")
     assert not list(path.glob("review_*.json"))
     assert (path / "partial.png").exists()
+
+
+def test_critic_time_reserve_hands_off_before_global_timeout(monkeypatch, settings, tmp_path):
+    captured = fake_provider(monkeypatch, [drawing(), submit("STOP")])
+    result = asyncio.run(
+        AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", timeout_seconds=20))
+    )
+    assert len(captured) == 2
+    assert summary(result.path)["rounds"][0]["painter"]["end_reason"] == "critic_time_reserve"
+
+
+def test_external_cancellation_preserves_interrupted_state(monkeypatch, settings, tmp_path):
+    from google.adk.models.lite_llm import LiteLLMClient
+
+    async def execute():
+        entered = asyncio.Event()
+
+        async def complete(*args, **kwargs):
+            entered.set()
+            await asyncio.sleep(10)
+
+        monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+        task = asyncio.create_task(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(execute())
+    path = next(tmp_path.iterdir())
+    assert summary(path)["status"] == "interrupted"
+    assert summary(path)["stop_reason"] == "cancelled"
+    assert not list(path.glob("round_*.png"))
