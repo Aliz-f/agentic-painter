@@ -60,7 +60,9 @@ def test_native_request_compaction_keeps_current_png_and_full_local_trace(
     ]
     captured = fake_provider(monkeypatch, [*replies, response("Painted the scene.")])
     journal = DemoJournal(tmp_path, progress=False)
-    result = asyncio.run(run_painter(settings, PainterRequest("A red circle on blue"), journal=journal))
+    result = asyncio.run(
+        run_painter(settings, PainterRequest("A red circle on blue"), journal=journal)
+    )
     assert result.successful_tools == 6
     assert image_in(captured[-1]) == result.png
     progress = progress_in(captured[-1])

@@ -13,11 +13,7 @@ def history_text_chars(contents: list[types.Content]) -> int:
     """Approximate serialized history size; excludes schemas and binary image bytes."""
     return sum(
         len(part.text or "")
-        + (
-            len(json.dumps(part.function_call.args or {}, default=str))
-            if part.function_call
-            else 0
-        )
+        + (len(json.dumps(part.function_call.args or {}, default=str)) if part.function_call else 0)
         + (
             len(json.dumps(part.function_response.response or {}, default=str))
             if part.function_response

@@ -281,7 +281,9 @@ async def run_painter(
                 "tool_calls_observed": tool_calls,
                 "approx_remaining_tool_calls": max(0, max_tool_calls - tool_calls),
                 "successful_tools": successful_tools,
-                "primitive_operations_committed": successful_tools - batch_successes + batch_operations,
+                "primitive_operations_committed": successful_tools
+                - batch_successes
+                + batch_operations,
                 "repeated_primitive_operations": repeated_operations,
                 "batch_available": batch_available,
                 "seconds_remaining_estimate": max(

@@ -94,7 +94,9 @@ class OperationAudit:
 class DrawingFunctionTool(FunctionTool):
     """Preserve native ADK declarations and invocation; normalize before ADK validation."""
 
-    def __init__(self, func, canvas_tools: CanvasTools, canvas: Canvas, execution_lock, audit) -> None:
+    def __init__(
+        self, func, canvas_tools: CanvasTools, canvas: Canvas, execution_lock, audit
+    ) -> None:
         super().__init__(func)
         self.canvas_tools = canvas_tools
         self.canvas = canvas
@@ -137,7 +139,10 @@ class DrawingFunctionTool(FunctionTool):
                 result = {**result, "batch_operations": len(operations)}
             else:
                 operations = [{"tool": self.name, "arguments": normalized}]
-            result = {**result, "repeated_operations": self.audit.record(operations, self.canvas_tools)}
+            result = {
+                **result,
+                "repeated_operations": self.audit.record(operations, self.canvas_tools),
+            }
         return annotate_corrections(result, corrections)
 
 

@@ -15,10 +15,13 @@ PAYLOADS = json.loads(
 )
 
 
-@pytest.mark.parametrize(("operations", "index", "intersection"), [
-    (PAYLOADS[0], 3, 144),
-    (PAYLOADS[1], 6, 181),
-])
+@pytest.mark.parametrize(
+    ("operations", "index", "intersection"),
+    [
+        (PAYLOADS[0], 3, 144),
+        (PAYLOADS[1], 6, 181),
+    ],
+)
 def test_actual_edge_polygon_uses_geometric_intersection(operations, index, intersection):
     canvas = Canvas()
     corrections = []

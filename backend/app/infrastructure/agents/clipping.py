@@ -18,8 +18,7 @@ def _cross(a, b, c):
 
 def _area2(points):
     return sum(
-        a[0] * b[1] - a[1] * b[0]
-        for a, b in zip(points, points[1:] + points[:1], strict=True)
+        a[0] * b[1] - a[1] * b[0] for a, b in zip(points, points[1:] + points[:1], strict=True)
     )
 
 
@@ -46,9 +45,7 @@ def _clip_edge(points, axis, bound, keep_greater):
     for current in points:
         if inside(previous) != inside(current):
             t = (bound - previous[axis]) / (current[axis] - previous[axis])
-            output.append(
-                tuple(previous[i] + t * (current[i] - previous[i]) for i in range(2))
-            )
+            output.append(tuple(previous[i] + t * (current[i] - previous[i]) for i in range(2)))
         if inside(current):
             output.append(current)
         previous = current
