@@ -208,7 +208,5 @@ class PainterTurnPolicy:
             "changed_bounds": list(bounds) if bounds else None,
             "background_reset_allowed": self.background_reset_allowed,
             "background_operations_remaining": self.background_operations_remaining,
-            "significant_pixel_change": round(
-                significant_change(self.initial_png, png), 4
-            ),
+            "significant_pixel_change": round(significant_change(self.initial_png, png), 4),
         }

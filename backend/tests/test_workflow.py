@@ -804,6 +804,4 @@ def test_malformed_batch_text_not_replayed_after_failure(monkeypatch, settings, 
     assert "BROKEN_BATCH_SENTINEL" not in json.dumps(captured[2]["messages"])
     assert "Invalid batch JSON" in json.dumps(captured[2]["messages"])
     assert "BROKEN_BATCH_SENTINEL" in (result.path / "conversation.log").read_text()
-    assert any(
-        e.get("failed_batch_pairs_omitted", 0) > 0 for e in events(result.path)
-    )
+    assert any(e.get("failed_batch_pairs_omitted", 0) > 0 for e in events(result.path))
