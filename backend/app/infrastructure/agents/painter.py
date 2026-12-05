@@ -12,6 +12,7 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
+from app.infrastructure.agents.batch import BatchGuard, normalize_batch
 from app.infrastructure.agents.model import create_model
 from app.infrastructure.agents.vision import make_canvas_callback
 from app.infrastructure.canvas import Canvas, CanvasTools
@@ -64,20 +65,28 @@ class BatchOperation(BaseModel):
     arguments: dict[str, Any]
 
 
-def drawing_tools(canvas: Canvas, *, enable_batch: bool = True) -> list[FunctionTool]:
+def drawing_tools(
+    canvas: Canvas, *, enable_batch: bool = True, batch_guard: BatchGuard | None = None
+) -> list[FunctionTool]:
     """Bind all generic primitives and an explicit nested batch schema to this run."""
     tools = CanvasTools(canvas)
     functions = [FunctionTool(fn) for fn in tools.functions() if fn.__name__ != "draw_batch"]
     if enable_batch:
 
         def draw_batch(operations: list[BatchOperation]) -> ToolResult:
-            """Apply 1..20 ordered objects with tool and arguments atomically; no nested batches."""
+            """Apply 1..20 ordered primitive calls atomically; JSON numbers/booleans, no nested batches."""
+            if batch_guard is not None and (rejected := batch_guard.reject_if_disabled()):
+                return rejected
             if not isinstance(operations, list):
                 return {"status": "error", "message": "Batch requires a list of operations."}
             # ADK may preprocess nested objects into Pydantic instances. Retain the
             # same canvas contract for raw dictionaries and reject invalid values there.
             raw = [op.model_dump() if isinstance(op, BatchOperation) else op for op in operations]
-            return tools.draw_batch(raw)
+            try:
+                normalized = normalize_batch(raw, tools)
+            except ValueError as exc:
+                return {"status": "error", "message": str(exc)}
+            return tools.draw_batch(normalized)
 
         functions.append(FunctionTool(draw_batch))
     return functions
@@ -111,14 +120,36 @@ def build_painter(
         type(max_tool_calls) is not int or not 1 <= max_tool_calls <= 300
     ):
         raise ValueError("max_tool_calls must be an integer in 1..300.")
+    guard = BatchGuard()
+    vision = make_canvas_callback(canvas.png_bytes)
+    budget = tool_budget(max_tool_calls) if max_tool_calls is not None else None
+
+    def before_model_callback(callback_context, llm_request):
+        vision(callback_context, llm_request)
+        guard.filter_request(llm_request)
+        return None
+
+    def before_tool_callback(tool, args, tool_context):
+        if budget is not None:
+            budget(tool, args, tool_context)
+        if tool.name == "draw_batch":
+            return guard.reject_if_disabled()
+        return None
+
+    def after_tool_callback(tool, args, tool_context, tool_response):
+        if tool.name == "draw_batch":
+            return guard.observe(tool_response)
+        return None
+
     return LlmAgent(
         name=PAINTER_NAME,
         description="Creates and refines actual 200x200 artwork using drawing tools.",
         model=create_model(settings),
         instruction=PROMPT_PATH.read_text(encoding="utf-8"),
-        tools=drawing_tools(canvas, enable_batch=enable_batch),
-        before_model_callback=make_canvas_callback(canvas.png_bytes),
-        before_tool_callback=tool_budget(max_tool_calls) if max_tool_calls is not None else None,
+        tools=drawing_tools(canvas, enable_batch=enable_batch, batch_guard=guard),
+        before_model_callback=before_model_callback,
+        before_tool_callback=before_tool_callback,
+        after_tool_callback=after_tool_callback,
         disallow_transfer_to_parent=True,
         disallow_transfer_to_peers=True,
         output_key="painter_summary",

@@ -88,7 +88,12 @@ class DemoJournal:
             elif item["kind"] == "tool_result":
                 status = item["result"].get("status")
                 label = "ok" if status == "ok" else "error or unspecified"
+                detail = item["result"].get("message") or item["result"].get("error")
+                if status != "ok" and detail:
+                    label += f" — {str(detail)[:300]}"
                 print(f"[tool result] {item['name']}: {label}", flush=True)
+            elif item["kind"] == "batch_disabled":
+                print("[fallback] Batch disabled; continuing with individual tools.", flush=True)
             elif item["kind"] == "run_end":
                 print(f"[run] {item['status']}: {item['reason']}", flush=True)
 
@@ -132,6 +137,7 @@ async def run_painter(
     trace: list[dict[str, Any]] = []
     final_text = ""
     tool_calls = successful_tools = model_requests = 0
+    batch_available = enable_batch
     started = monotonic()
     created_at = datetime.now(UTC).isoformat()
     limits = {
@@ -167,6 +173,7 @@ async def run_painter(
                     "elapsed_seconds": round(monotonic() - started, 3),
                     "limits": limits,
                     "batch_enabled": enable_batch,
+                    "batch_available": batch_available,
                     "summary": final_text.strip(),
                 },
                 settings.api_key,
@@ -196,8 +203,12 @@ async def run_painter(
         vision_callback = agent.before_model_callback
 
         def before_model_callback(callback_context, llm_request):
-            nonlocal model_requests
+            nonlocal model_requests, batch_available
             vision_callback(callback_context, llm_request)
+            available = "draw_batch" in llm_request.tools_dict
+            if batch_available and not available:
+                emit({"kind": "batch_disabled", "reason": "repeated_batch_errors"})
+            batch_available = available
             model_requests += 1
             if journal is not None:
                 emit(
