@@ -1,0 +1,62 @@
+# Temporary Phase 02 only. Remove before the phase PR is merged.
+name: Bootstrap Phase 02 lock
+on:
+  push:
+    branches: [feat/phase-02-foundation]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/feat/phase-02-foundation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.10.0'
+          enable-cache: false
+      - name: Resolve lock and export
+        working-directory: backend
+        run: |
+          uv lock
+          uv export --locked --format requirements-txt --no-dev --no-emit-project --no-hashes --no-header --output-file requirements.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-02-dependencies
+          path: |
+            backend/uv.lock
+            backend/requirements.txt
+          if-no-files-found: error
+          retention-days: 7
+  commit-lock:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-02-dependencies
+          path: backend
+      - name: Commit only generated dependency files to phase branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add backend/uv.lock backend/requirements.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: generate uv lock and runtime requirements"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/feat/phase-02-foundation
