@@ -113,7 +113,7 @@ class CanvasTools:
         outline_width: int = 1,
         rotation: float = 0.0,
     ) -> ToolResult:
-        """Fill a polygon with 3..100 [x,y] points, at least three distinct; optional outline and rotation."""
+        """Fill a polygon with 3..100 [x,y] points in 0..199; optional outline and rotation."""
         return self._invoke(
             self._canvas.draw_polygon,
             points,
@@ -149,7 +149,7 @@ class CanvasTools:
         opacity: float = 1.0,
         anti_alias: bool = False,
     ) -> ToolResult:
-        """Draw connected line segments through 2..100 [x,y] points."""
+        """Draw connected line segments through 2..100 [x,y] points inside 0..199."""
         return self._invoke(self._canvas.draw_polyline, points, color, width, opacity, anti_alias)
 
     def draw_bezier_curve(
@@ -178,7 +178,10 @@ class CanvasTools:
         opacity: float = 1.0,
         anti_alias: bool = False,
     ) -> ToolResult:
-        """Draw an elliptical arc; degrees 0..360 clockwise from the right, distinct start/end."""
+        """Elliptical arc in degrees clockwise from right; 0..180 is lower half.
+
+        Use 180..360 for an upward arch; the interior stays unfilled.
+        """
         return self._invoke(
             self._canvas.draw_arc,
             x1,
@@ -203,7 +206,12 @@ class CanvasTools:
         opacity: float = 1.0,
         end_opacity: float = 1.0,
     ) -> ToolResult:
-        """Draw a circular gradient radius 1..200, with center and edge opacity 0..1; outside unchanged."""
+        """Circular gradient radius 1..200; opacity is center alpha.
+
+        end_opacity defaults to 1.0. For fading light, explicitly use end_opacity=0.0
+        and low center opacity. A default opaque edge can hide earlier layers.
+        Outside unchanged.
+        """
         return self._invoke(
             self._canvas.draw_radial_gradient,
             x,

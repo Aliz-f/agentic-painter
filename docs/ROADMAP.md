@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phase 00: merged ([PR #1](https://github.com/Aliz-f/agentic-painter/pull/1)). Phase 01: merged ([PR #2](https://github.com/Aliz-f/agentic-painter/pull/2)); architecture v1.0 frozen. Phase 02: merged ([PR #3](https://github.com/Aliz-f/agentic-painter/pull/3)); offline CI passed on both uv versions; owner subsequently reported successful text probe. Phase 03: merged ([PR #4](https://github.com/Aliz-f/agentic-painter/pull/4)); final CI passed 108 tests. Phase 04: multimodal implementation complete ([PR #5](https://github.com/Aliz-f/agentic-painter/pull/5)); 128 tests passed in CI and locally; owner reported successful text and vision probes; merge status from GitHub. Phases 05–14: not started. See [PROJECT_STATE.md](PROJECT_STATE.md) for live handoff; reconcile against GitHub.
+Phase 00: merged ([PR #1](https://github.com/Aliz-f/agentic-painter/pull/1)). Phase 01: merged ([PR #2](https://github.com/Aliz-f/agentic-painter/pull/2)); architecture v1.0 frozen. Phase 02: merged ([PR #3](https://github.com/Aliz-f/agentic-painter/pull/3)); offline CI passed on both uv versions; owner subsequently reported successful text probe. Phase 03: merged ([PR #4](https://github.com/Aliz-f/agentic-painter/pull/4)); final CI passed 108 tests. Phase 04: merged ([PR #5](https://github.com/Aliz-f/agentic-painter/pull/5)); 128 tests passed in CI and locally; owner reported successful text and vision probes. Phase 05: [PR #6](https://github.com/Aliz-f/agentic-painter/pull/6) ready for closure after final CI, owner authorized merge. Real autonomous Painter completion and scalar batch execution verified; 235-test pre-closure CI passed. Final consistency review and targeted regression fixes included. Latest hard terminal result and final endpoint fix on the real provider remain unverified, tracked as follow-up rather than a merge gate. Phase 06 Critic is next after merge. Phases 06–14: not started. See [PROJECT_STATE.md](PROJECT_STATE.md) for live handoff; reconcile against GitHub.
 
 Each phase is a small PR from current main, reviewed before squash merge. Phase 00 establishes proposed requirements and architecture; Phase 01 reviews/freezes v1.0 and resolves design questions. Do not start coding until scope is agreed.
 
@@ -29,7 +29,7 @@ flowchart TD
 | 02 | feat/phase-02-foundation | uv project, Python 3.11, exact course pins, committed lock and pip export, Ruff/pytest, config, ADK model probe; backend CI |
 | 03 | feat/phase-03-canvas | Tested 200x200 canvas, 14 primitives, atomic batch, rendering options and validation |
 | 04 | feat/phase-04-vision | Actual PNG input verified with ADK adapter and real model |
-| 05 | feat/phase-05-painter | Autonomous drawing tool calls |
+| 05 | feat/phase-05-painter | Painter with actual PNG and validated tool schemas; native ADK execution, bounded demo, saved PNG/trace and real autonomous drawing evidence |
 | 06 | feat/phase-06-critic | Visual feedback and Critic-only termination mechanism |
 | 07 | feat/phase-07-workflow | P0 CLI run, numbered images, logs, loop/cap tests and real evidence |
 | 08 | feat/phase-08-storage | SQLite/file persistence, event contract, isolation, restart status |
