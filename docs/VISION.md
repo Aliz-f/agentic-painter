@@ -61,4 +61,17 @@ Configure all three root .env placeholders with the course model, endpoint and k
 
 The second command draws a random ordered pair of distinct colored rectangles using the canvas engine (12 possible combinations), supplies the actual PNG via the callback, and asks the configured model to identify the colors left to right. The answer is not included in the prompt. The model must answer both correctly; a pass is a limited visual smoke test, not proof of complex artistic understanding (a random correct guess has probability 1/12 if uniform). Repeat with independent random challenges for stronger evidence. The probe prints only fixed status and the PNG SHA-256 on success; no raw requests, provider exceptions or credentials. Exit 0 = success, 1 = incorrect answer/timeout/provider failure, 2 = missing config. A timeout is 120 seconds. Model calls may consume quota. No hardcoded artwork or drawing sequence is part of the future Painter.
 
-Record sanitized pass/fail and configured course model locally; do not claim a live result from offline tests. Phase 04 cannot satisfy its real-model exit criterion until this probe is run on the university network. Phase 05 must verify actual tool schemas, particularly draw_batch, and Phase 07 must establish real two-agent image/feedback and saved-round evidence.
+Record sanitized pass/fail and configured course model locally; do not claim a live result from offline tests. Phase 04 local probe success is recorded below as owner-reported evidence. Phase 05 must verify actual tool schemas, particularly draw_batch, and Phase 07 must establish real two-agent image/feedback and saved-round evidence.
+
+## Validation record
+
+Date: 2026-12-05. [PR #5](https://github.com/Aliz-f/agentic-painter/pull/5).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Hosted CI, uv 0.10.0 and 0.13.13 | Passed | [Run 47549048418](https://github.com/Aliz-f/agentic-painter/actions/runs/47549048418), 128 tests, Ruff, dependency checks and documentation |
+| Local pytest | Passed | Owner supplied summary: 128 passed, 3 warnings in 4.27 s |
+| Local text probe | Successful (owner-reported) | Owner stated all requested commands ran successfully |
+| Local randomized vision probe | Successful (owner-reported) | Same owner report; exact stdout, number of attempts, model configuration and image SHA-256 not independently inspected |
+
+The three pytest warnings come from Pydantic schema handling of third-party TypedDict ReadOnly qualifiers. Keep course pins unchanged and do not globally suppress warnings. Hosted CI does not contact Lehmus. This record supports finishing Phase 04 based on the owner's report; it does not prove real tool calling, both agents' image input or a complete autonomous painting run. Those remain later acceptance gates.
