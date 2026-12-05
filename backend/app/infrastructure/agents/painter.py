@@ -70,7 +70,6 @@ class BatchOperation(BaseModel):
     arguments: dict[str, Any]
 
 
-
 class DrawingFunctionTool(FunctionTool):
     """Preserve native ADK declarations and invocation; normalize before ADK validation."""
 
@@ -92,9 +91,7 @@ class DrawingFunctionTool(FunctionTool):
             else:
                 normalized = normalize_arguments(self.func, args, corrections=corrections)
         except ValueError as exc:
-            return annotate_corrections(
-                {"status": "error", "message": str(exc)}, corrections
-            )
+            return annotate_corrections({"status": "error", "message": str(exc)}, corrections)
         result = await super().run_async(args=normalized, tool_context=tool_context)
         if self.name == "draw_batch" and result.get("status") == "ok":
             result = {**result, "batch_operations": len(normalized["operations"])}
