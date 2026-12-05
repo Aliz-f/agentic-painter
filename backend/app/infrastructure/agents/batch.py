@@ -8,34 +8,54 @@ from typing import Any, get_args, get_origin
 
 from app.infrastructure.canvas.engine import DRAWING_NAMES
 from app.infrastructure.canvas.tools import CanvasTools, ToolResult
-from app.infrastructure.canvas.validation import MAX_BATCH_OPERATIONS
+from app.infrastructure.canvas.validation import CANVAS_WIDTH, MAX_BATCH_OPERATIONS
 
 MAX_BATCH_FAILURES = 2
+COORDINATE_FIELDS = frozenset({"x", "y", "x1", "y1", "x2", "y2", "points"})
 INTEGER = re.compile(r"[+-]?[0-9]{1,20}")
 DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
-def normalize_value(value: Any, annotation: Any, name: str) -> Any:
-    """Accept unambiguous representations; never round, clamp or convert strings as text."""
+def normalize_value(
+    value: Any,
+    annotation: Any,
+    name: str,
+    *,
+    coordinate: bool = False,
+    corrections: list[str] | None = None,
+) -> Any:
+    """Normalize typed values; repair only the exact one-past-edge coordinate."""
     if annotation is int:
+        original = value
         if type(value) is int:
-            return value
-        if isinstance(value, str) and INTEGER.fullmatch(value):
-            return int(value)
-        # Some providers serialize JSON integer values as integral floats.
-        if type(value) is float and math.isfinite(value) and value.is_integer():
-            return int(value)
-        raise ValueError(f"{name} must be an integer; use JSON numbers without quotes.")
+            pass
+        elif isinstance(value, str) and INTEGER.fullmatch(value):
+            value = int(value)
+        elif type(value) is float and math.isfinite(value) and value.is_integer():
+            value = int(value)
+        else:
+            raise ValueError(f"{name} must be an integer; use JSON numbers without quotes.")
+        if corrections is not None and type(original) is not int:
+            corrections.append(f"{name}: converted to integer")
+        if coordinate and value == CANVAS_WIDTH:
+            value = CANVAS_WIDTH - 1
+            if corrections is not None:
+                corrections.append(f"{name}: 200 -> 199")
+        return value
     if annotation is float:
         if isinstance(value, str) and len(value) <= 64 and DECIMAL.fullmatch(value):
             value = float(value)
-        if type(value) not in (int, float) or not math.isfinite(value):
+            if corrections is not None:
+                corrections.append(f"{name}: converted to number")
+        if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
             raise ValueError(f"{name} must be a finite JSON number.")
         return value
     if annotation is bool:
         if type(value) is bool:
             return value
         if type(value) is str and value.lower() in ("true", "false"):
+            if corrections is not None:
+                corrections.append(f"{name}: converted to boolean")
             return value.lower() == "true"
         raise ValueError(f"{name} must be a JSON boolean (true or false).")
     if annotation is str:
@@ -47,42 +67,95 @@ def normalize_value(value: Any, annotation: Any, name: str) -> Any:
             raise ValueError(f"{name} must be a bounded JSON array.")
         (item_type,) = get_args(annotation)
         return [
-            normalize_value(item, item_type, f"{name}[{index}]") for index, item in enumerate(value)
+            normalize_value(
+                item,
+                item_type,
+                f"{name}[{index}]",
+                coordinate=coordinate,
+                corrections=corrections,
+            )
+            for index, item in enumerate(value)
         ]
     raise ValueError(f"{name}: unsupported argument type.")
 
 
-def normalize_batch(operations: list[dict[str, Any]], tools: CanvasTools) -> list[dict[str, Any]]:
-    """Use the registered primitive signatures as the sole type contract."""
+def normalize_arguments(
+    function,
+    arguments: dict[str, Any],
+    *,
+    prefix: str = "",
+    corrections: list[str] | None = None,
+) -> dict[str, Any]:
+    """Bind the allowlisted function signature before any ADK argument coercion."""
+    if not isinstance(arguments, dict) or not all(isinstance(k, str) for k in arguments):
+        raise ValueError("arguments must be a JSON object.")
+    signature = inspect.signature(function)
+    try:
+        signature.bind(**arguments)
+    except TypeError as exc:
+        raise ValueError("Invalid argument names or missing required arguments.") from exc
+    return {
+        key: normalize_value(
+            value,
+            signature.parameters[key].annotation,
+            f"{prefix}{key}",
+            coordinate=key in COORDINATE_FIELDS,
+            corrections=corrections,
+        )
+        for key, value in arguments.items()
+    }
+
+
+def normalize_batch(
+    operations: list[dict[str, Any]],
+    tools: CanvasTools,
+    *,
+    corrections: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Accept nested or flat operations; reject mixed/ambiguous objects."""
     if not isinstance(operations, list) or not 1 <= len(operations) <= MAX_BATCH_OPERATIONS:
         raise ValueError("Batch requires 1..20 operations.")
     normalized = []
     for index, operation in enumerate(operations, start=1):
         try:
-            if not isinstance(operation, dict) or set(operation) != {"tool", "arguments"}:
-                raise ValueError("Expected tool and arguments.")
-            name, arguments = operation["tool"], operation["arguments"]
+            if not isinstance(operation, dict) or "tool" not in operation:
+                raise ValueError("Expected an object with tool and arguments.")
+            name = operation["tool"]
             if not isinstance(name, str) or name not in DRAWING_NAMES:
                 raise ValueError("Unknown or disallowed primitive.")
-            if not isinstance(arguments, dict) or not all(isinstance(k, str) for k in arguments):
-                raise ValueError("arguments must be a JSON object.")
-            signature = inspect.signature(getattr(tools, name))
-            try:
-                signature.bind(**arguments)
-            except TypeError as exc:
-                raise ValueError("Invalid argument names or missing required arguments.") from exc
+            if "arguments" in operation:
+                if set(operation) != {"tool", "arguments"}:
+                    raise ValueError("Do not mix nested arguments with flat parameters.")
+                arguments = operation["arguments"]
+            else:
+                arguments = {key: value for key, value in operation.items() if key != "tool"}
+                if corrections is not None:
+                    corrections.append(f"operations[{index - 1}]: restored arguments object")
             normalized.append(
                 {
                     "tool": name,
-                    "arguments": {
-                        key: normalize_value(value, signature.parameters[key].annotation, key)
-                        for key, value in arguments.items()
-                    },
+                    "arguments": normalize_arguments(
+                        getattr(tools, name),
+                        arguments,
+                        prefix=f"operations[{index - 1}].arguments.",
+                        corrections=corrections,
+                    ),
                 }
             )
         except ValueError as exc:
             raise ValueError(f"Operation {index}: {exc}") from exc
     return normalized
+
+
+def annotate_corrections(result: dict[str, Any], corrections: list[str]) -> dict[str, Any]:
+    """Record bounded correction descriptions without logging arbitrary input values."""
+    if not corrections:
+        return result
+    return {
+        **result,
+        "argument_corrections": len(corrections),
+        "correction_details": "; ".join(corrections[:12]),
+    }
 
 
 class BatchGuard:
@@ -119,8 +192,10 @@ class BatchGuard:
                 return None
             self._disabled = True
             return {
+                **result,
                 "status": "error",
                 "message": (
+                    f"{result.get('message') or result.get('error') or 'Batch failed.'} "
                     "Batch disabled after two consecutive failed batches. "
                     "Do not retry draw_batch; use individual drawing tools."
                 ),

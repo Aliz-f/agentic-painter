@@ -92,6 +92,8 @@ class DemoJournal:
                 if status != "ok" and detail:
                     label += f" — {str(detail)[:300]}"
                 print(f"[tool result] {item['name']}: {label}", flush=True)
+                if count := item["result"].get("argument_corrections"):
+                    print(f"[adapter] {count} argument corrections", flush=True)
             elif item["kind"] == "batch_disabled":
                 print("[fallback] Batch disabled; continuing with individual tools.", flush=True)
             elif item["kind"] == "run_end":
@@ -138,6 +140,9 @@ async def run_painter(
     final_text = ""
     tool_calls = successful_tools = model_requests = 0
     batch_available = enable_batch
+    batch_calls = batch_successes = batch_failures = batch_operations = 0
+    argument_corrections = 0
+    failed_tools = 0
     started = monotonic()
     created_at = datetime.now(UTC).isoformat()
     limits = {
@@ -169,6 +174,12 @@ async def run_painter(
                     "revision": canvas.revision,
                     "tool_calls": tool_calls,
                     "successful_tools": successful_tools,
+                    "failed_tools": failed_tools,
+                    "batch_calls": batch_calls,
+                    "batch_successes": batch_successes,
+                    "batch_failures": batch_failures,
+                    "batch_operations_committed": batch_operations,
+                    "argument_corrections": argument_corrections,
                     "model_requests_prepared": model_requests,
                     "elapsed_seconds": round(monotonic() - started, 3),
                     "limits": limits,
@@ -250,6 +261,8 @@ async def run_painter(
                         if part.function_call:
                             call = part.function_call
                             tool_calls += 1
+                            if call.name == "draw_batch":
+                                batch_calls += 1
                             item = {
                                 "kind": "tool_call",
                                 "author": event.author,
@@ -263,8 +276,18 @@ async def run_painter(
                         if part.function_response:
                             response = part.function_response
                             result = response.response or {}
-                            if result.get("status") == "ok":
+                            ok = result.get("status") == "ok"
+                            if ok:
                                 successful_tools += 1
+                            else:
+                                failed_tools += 1
+                            if response.name == "draw_batch":
+                                if ok:
+                                    batch_successes += 1
+                                    batch_operations += result.get("batch_operations", 0)
+                                else:
+                                    batch_failures += 1
+                            argument_corrections += result.get("argument_corrections", 0)
                             emit(
                                 {
                                     "kind": "tool_result",

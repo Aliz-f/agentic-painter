@@ -12,7 +12,12 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
-from app.infrastructure.agents.batch import BatchGuard, normalize_batch
+from app.infrastructure.agents.batch import (
+    BatchGuard,
+    annotate_corrections,
+    normalize_arguments,
+    normalize_batch,
+)
 from app.infrastructure.agents.model import create_model
 from app.infrastructure.agents.vision import make_canvas_callback
 from app.infrastructure.canvas import Canvas, CanvasTools
@@ -65,12 +70,45 @@ class BatchOperation(BaseModel):
     arguments: dict[str, Any]
 
 
+
+class DrawingFunctionTool(FunctionTool):
+    """Preserve native ADK declarations and invocation; normalize before ADK validation."""
+
+    def __init__(self, func, canvas_tools: CanvasTools) -> None:
+        super().__init__(func)
+        self.canvas_tools = canvas_tools
+
+    async def run_async(self, *, args, tool_context):
+        corrections: list[str] = []
+        try:
+            if self.name == "draw_batch":
+                if not isinstance(args, dict) or set(args) != {"operations"}:
+                    raise ValueError("Expected exactly the operations array.")
+                normalized = {
+                    "operations": normalize_batch(
+                        args["operations"], self.canvas_tools, corrections=corrections
+                    )
+                }
+            else:
+                normalized = normalize_arguments(self.func, args, corrections=corrections)
+        except ValueError as exc:
+            return annotate_corrections(
+                {"status": "error", "message": str(exc)}, corrections
+            )
+        result = await super().run_async(args=normalized, tool_context=tool_context)
+        if self.name == "draw_batch" and result.get("status") == "ok":
+            result = {**result, "batch_operations": len(normalized["operations"])}
+        return annotate_corrections(result, corrections)
+
+
 def drawing_tools(
     canvas: Canvas, *, enable_batch: bool = True, batch_guard: BatchGuard | None = None
 ) -> list[FunctionTool]:
     """Bind all generic primitives and an explicit nested batch schema to this run."""
     tools = CanvasTools(canvas)
-    functions = [FunctionTool(fn) for fn in tools.functions() if fn.__name__ != "draw_batch"]
+    functions = [
+        DrawingFunctionTool(fn, tools) for fn in tools.functions() if fn.__name__ != "draw_batch"
+    ]
     if enable_batch:
 
         def draw_batch(operations: list[BatchOperation]) -> ToolResult:
@@ -88,7 +126,7 @@ def drawing_tools(
                 return {"status": "error", "message": str(exc)}
             return tools.draw_batch(normalized)
 
-        functions.append(FunctionTool(draw_batch))
+        functions.append(DrawingFunctionTool(draw_batch, tools))
     return functions
 
 

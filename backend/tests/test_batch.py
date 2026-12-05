@@ -86,7 +86,7 @@ def test_normalization_matches_all_current_primitive_annotations():
     assert operations[6]["arguments"]["points"][0][0] == "0"
 
 
-@pytest.mark.parametrize("value", ["200", "-1", "1.2", "NaN", "1e2", True, None, "x", 1.5])
+@pytest.mark.parametrize("value", ["201", "-1", "1.2", "NaN", "1e2", True, None, "x", 1.5])
 def test_bad_coordinate_never_clamps_or_rounds(value):
     canvas = Canvas()
     initial = canvas.png_bytes()

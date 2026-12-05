@@ -15,8 +15,15 @@ the limits. Use anti_alias on curved shapes when appropriate for smoother edges.
 Plan a coherent composition, then work from broad background and major shapes to lighting,
 depth, texture, and finer details. Choose the colors, placement, shapes and sequence yourself.
 Use gradients, curves, soft brushes, outlines and patterns where they improve the image.
+Prefer filled polygons for silhouettes and solid masses, then use a few contrasting layers
+for depth, highlights and shadows. Use polylines for outlines or connected strokes, not as
+a substitute for filled areas. Use draw_points or patterns for repeated small details.
+Avoid identical repeated operations unless a deliberate visual effect requires layering.
 Avoid repetitive single-pixel calls; prefer multi-pixel primitives. For ordered overlapping
 operations, use draw_batch if available: 1..20 objects with tool and arguments fields.
+Canonical draw_batch argument example (illustrative, not a required drawing):
+{"operations":[{"tool":"draw_rectangle","arguments":{"x1":10,"y1":20,"x2":80,"y2":90,"color":"#2468AC"}},{"tool":"draw_points","arguments":{"points":[[12,25],[20,30]],"color":"#FFFFFF","radius":1}}]}
+Use the arguments object for every operation. Do not mix flat and nested fields.
 Each batch is atomic; never nest batches. Prefer one ordered batch per model response,
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, correct the specific error once. After two failed batches, use individual

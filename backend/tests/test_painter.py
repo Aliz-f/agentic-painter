@@ -367,7 +367,7 @@ def test_real_nested_numeric_strings_are_normalized(monkeypatch, settings):
 
 
 def test_two_failed_batches_trigger_actual_adk_fallback(monkeypatch, settings, tmp_path):
-    bad = [{"tool": "draw_points", "arguments": {"points": [["200", "10"]], "color": "#000000"}}]
+    bad = [{"tool": "draw_points", "arguments": {"points": [["201", "10"]], "color": "#000000"}}]
     captured = fake_provider(
         monkeypatch,
         [
