@@ -163,6 +163,8 @@ packaging==26.4
     #   google-adk
     #   huggingface-hub
     #   litellm
+pillow==13.0.0
+    # via agentic-painter
 propcache==0.5.4
     # via
     #   aiohttp

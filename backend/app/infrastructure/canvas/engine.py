@@ -77,9 +77,7 @@ class Canvas:
 
     def fill_background(self, color: str) -> int:
         rgb = _color(color)
-        return self._apply(
-            lambda image: image.paste(rgb, (0, 0, CANVAS_WIDTH, CANVAS_HEIGHT))
-        )
+        return self._apply(lambda image: image.paste(rgb, (0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)))
 
     def draw_line(self, x1: int, y1: int, x2: int, y2: int, color: str, width: int = 1) -> int:
         start, end = _point(x1, y1), _point(x2, y2)
@@ -129,9 +127,13 @@ class Canvas:
             draw = ImageDraw.Draw(image)
             for i in range(span + 1):
                 # Exact endpoints; round halves up with integer arithmetic.
-                rgb = start if span == 0 else tuple(
-                    (2 * (a * (span - i) + b * i) + span) // (2 * span)
-                    for a, b in zip(start, end, strict=True)
+                rgb = (
+                    start
+                    if span == 0
+                    else tuple(
+                        (2 * (a * (span - i) + b * i) + span) // (2 * span)
+                        for a, b in zip(start, end, strict=True)
+                    )
                 )
                 if horizontal:
                     draw.line((left + i, top, left + i, bottom), fill=rgb)
