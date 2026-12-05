@@ -89,3 +89,33 @@ def test_cli_failure_before_journal_does_not_publish(monkeypatch, settings, tmp_
     assert painter_demo.main(["--subject", "Test", "--output-dir", str(tmp_path)]) == 1
     assert list(tmp_path.iterdir()) == []
     assert "sensitive provider detail" not in capsys.readouterr().err
+
+
+
+def test_reused_journal_has_isolated_snapshot_index(tmp_path):
+    journal = painter_demo.DemoJournal(tmp_path, progress=False, snapshots=True)
+    canvas = Canvas()
+    journal.start()
+    first = journal.path
+    journal.checkpoint(canvas.png_bytes(), {"status": "running", "revision": 0})
+    canvas.fill_background("#000000")
+    journal.checkpoint(canvas.png_bytes(), {"status": "completed", "revision": 1})
+    journal.start()
+    assert journal.path != first
+    journal.checkpoint(Canvas().png_bytes(), {"status": "running", "revision": 0})
+    metadata = json.loads((journal.path / "summary.json").read_text())
+    assert [entry["revision"] for entry in metadata["snapshots"]] == [0]
+    assert (journal.path / metadata["snapshots"][0]["file"]).exists()
+
+
+def test_malformed_provider_data_can_be_logged_as_valid_json(tmp_path):
+    journal = painter_demo.DemoJournal(tmp_path, progress=False)
+    journal.start()
+    item = painter_demo._safe(
+        {"kind": "message", "text": "broken\ud800", "number": float("nan")}, "secret"
+    )
+    journal.append(item)
+    journal.checkpoint(Canvas().png_bytes(), {"status": "running", "item": item})
+    assert json.loads((journal.path / "conversation.jsonl").read_text()) == item
+    assert json.loads((journal.path / "summary.json").read_text())["item"] == item
+    assert item["number"] == "[omitted nonfinite number]"

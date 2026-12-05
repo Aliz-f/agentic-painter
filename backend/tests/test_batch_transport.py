@@ -13,6 +13,7 @@ from app.painter_demo import run_painter
     "payload",
     [
         "not JSON",
+        "\ud800",
         "[]",
         "{}",
         "[null]",

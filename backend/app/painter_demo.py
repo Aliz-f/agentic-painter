@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import logging
+import math
 import sys
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -61,6 +62,8 @@ def _safe(value: Any, secret: str) -> Any:
         return {_safe(str(k), secret): _safe(v, secret) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_safe(v, secret) for v in value]
+    if type(value) is float and not math.isfinite(value):
+        return "[omitted nonfinite number]"
     if value is None or type(value) in (bool, int, float):
         return value
     return "[omitted non-JSON value]"
@@ -81,6 +84,8 @@ class DemoJournal:
         self.root.mkdir(parents=True, exist_ok=True)
         self.path = self.root / uuid4().hex
         self.path.mkdir()
+        self.snapshot_index = []
+        self._last_revision = None
         (self.path / "conversation.jsonl").touch(exist_ok=False)
         if self.snapshots:
             (self.path / "snapshots").mkdir()
@@ -91,7 +96,7 @@ class DemoJournal:
         if self.path is None:
             raise RuntimeError("Demo journal has not started.")
         with (self.path / "conversation.jsonl").open("a", encoding="utf-8") as file:
-            file.write(json.dumps(item, ensure_ascii=False) + "\n")
+            file.write(json.dumps(item, ensure_ascii=True, allow_nan=False) + "\n")
         if self.progress:
             if item["kind"] == "model_request":
                 print(f"[model request {item['number']}] preparing canvas", flush=True)
@@ -128,7 +133,10 @@ class DemoJournal:
         name = "painting.png" if status == "completed" else "partial.png"
         for filename, data in (
             (name, png),
-            ("summary.json", (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode()),
+            (
+                "summary.json",
+                (json.dumps(metadata, ensure_ascii=True, allow_nan=False, indent=2) + "\n").encode(),
+            ),
         ):
             temporary = self.path / f".{filename}.tmp"
             temporary.write_bytes(data)
@@ -500,6 +508,7 @@ def save_result(result: PaintingResult, output_root: Path) -> Path:
         {
             "run_id": journal.path.name,
             "status": "completed",
+            "reason": "finished_turn",
             "created_at": datetime.now(UTC).isoformat(),
             "model_id": result.model_id,
             "image_sha256": snapshot_sha256(result.png),

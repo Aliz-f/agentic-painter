@@ -118,7 +118,7 @@ class DrawingFunctionTool(FunctionTool):
         try:
             if self.name == "draw_batch":
                 if not isinstance(args, dict) or set(args) != {"operations"}:
-                    raise ValueError("Expected exactly the operations array.")
+                    raise ValueError("Expected exactly the operations parameter (JSON array text).")
                 operations = normalize_batch(
                     args["operations"], self.canvas_tools, corrections=corrections
                 )

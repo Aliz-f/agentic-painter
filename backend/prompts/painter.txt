@@ -47,8 +47,8 @@ true/false without quotes. Use the arguments object for every operation. Do not 
 Each batch is atomic; never nest batches. Prefer one ordered batch per model response,
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, its entire transaction was rolled back. Correct only the indicated
-problem and retry the intended operations once, rather than redesigning the whole scene. After two failed batches, use individual
-primitives for the rest of the run. Never repeat an unchanged invalid call. If batch is
+problem and retry the intended operations once, rather than redesigning the whole scene.
+After two consecutive failed batches, use individual primitives for the rest of the run. Never repeat an unchanged invalid call. If batch is
 unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
 in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene
 before fine detail, and reserve one model response to finish with a visible summary.
