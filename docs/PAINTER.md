@@ -1,0 +1,79 @@
+# Phase 05 — Painter agent
+
+FR-01/03/04 (Painter portion), FR-05 input preparation, T02/T03 (single-agent subset) and manual T12 tool/vision diagnostic. No Critic, multi-agent orchestration, final persistence layer or UI yet.
+
+## Component and execution design
+
+```mermaid
+flowchart TD
+  U[Subject, optional style and feedback] --> R[Single ADK Runner invocation]
+  R --> P[Painter LlmAgent]
+  M[Shared model factory] --> P
+  I[Painter instruction file] --> P
+  P -->|Function calls| T[ADK FunctionTool registry]
+  T --> C[Run-local CanvasTools and Canvas]
+  C -->|Exact PNG bytes| V[Phase 04 vision callback]
+  V --> P
+  P -->|Visible final summary| R
+  R --> O[Validate actual changes and publish demo bundle]
+```
+
+build_painter(settings, canvas) returns a fresh LlmAgent with the existing configured LiteLlm model, fourteen typed primitive FunctionTools and a typed nested batch adapter, the current-image callback and instruction loaded from backend/prompts/painter.txt. No drawing or provider call occurs during construction. Agent transfers to parent/peers are disabled; the only callable tools are drawing functions. output_key=painter_summary is available for later session-state orchestration. Future workflow reuses this factory and the same canvas across rounds; it must not repeatedly invoke the standalone demo.
+
+PainterRequest validates nonblank subject (max 2000 characters), optional style (max 1000), optional feedback (max 4000), and serializes those strings as a user message. The instruction tells Painter to treat task fields as artwork guidance, inspect the canvas, layer the composition, use valid generic tools, avoid unnecessary work, preserve useful existing art, and return a brief truthful visible summary. No subject-specific drawing routine or precomputed painting. The demo starts on a blank canvas; its optional feedback is guidance only, not a real Critic evaluation or resumed run. The later workflow will supply latest real feedback via session state.
+
+## Tool schema and execution
+
+```mermaid
+sequenceDiagram
+  participant R as ADK Runner
+  participant P as Painter model
+  participant T as FunctionTool
+  participant C as Canvas
+  R->>P: Subject and current PNG
+  P-->>R: Drawing tool call
+  R->>T: Execute validated arguments
+  T->>C: Apply primitive or atomic batch
+  C-->>T: Status and revision
+  T-->>R: Tool result
+  R->>P: Result and fresh PNG
+  P-->>R: More calls or final summary
+```
+
+The existing CanvasTools contract is documented in [CANVAS.md](CANVAS.md). All fourteen standalone primitives keep their signatures. The ADK-facing draw_batch wrapper uses list[BatchOperation], where each operation has a required tool string and arguments object; it converts typed objects back into the existing engine format. The engine is still the source of truth for allowlisting, bounds, 1..20 operations and atomic rollback. The typed adapter exposes the nested shape explicitly to the model rather than relying on a list of unstructured dictionaries. Use only one ordered batch (or sequential calls) for overlapping operations; ADK can schedule multiple independent calls concurrently. --no-batch exposes the fourteen individual primitives if the live provider rejects the nested schema. This is a compatibility diagnostic, not proof that the provider supports batch execution. Do not remove the engine batch tool or claim live batch validation without evidence.
+
+The standalone demo uses exactly one native Runner.run_async invocation. Its event loop observes ADK events, never manually dispatches tools or selects the next model/agent. Explicit RunConfig max_llm_calls defaults to 30 (1..80), demo-scoped before_tool_callback max_tool_calls defaults to 100 (1..300, counts attempts; one batch is one call), and asyncio timeout defaults to 300 seconds (1..900). Native ADK limits and the timeout abort incomplete execution; they are not the future workflow's 30-round cap. These budgets are demo-level safeguards, not cost guarantees. Use modest subjects to start and do not set a conflicting ADK_MAX_LLM_CALLS environment override. A future multi-round budget policy is separate. A failed/incomplete invocation or no visible pixel change is not a successful demo.
+
+## Local demonstration and outputs
+
+From backend/ after configuring root .env as in [FOUNDATION.md](FOUNDATION.md) and connecting to university network/VPN:
+
+    uv sync --locked
+    uv run --locked python -m app.painter_demo --subject "Northern lights over a snowy Finnish landscape" --style "Layered stylized illustration"
+
+Try a simpler subject for the initial live tool check, for example:
+
+    uv run --locked python -m app.painter_demo --subject "A red circle on a blue background" --max-llm-calls 12 --timeout 120
+
+The model chooses actual operations; these example prompts are not hardcoded in the application. --help lists the options. --output-dir overrides the output root; by default local data/painter-demos is ignored by Git. --no-batch explicitly disables the nested tool for diagnosis. Run once and inspect the output before retrying; calls may consume quota.
+
+```mermaid
+flowchart LR
+  A[Completed ADK turn] --> B{Successful tool and changed PNG and summary}
+  B -->|Yes| C[Stage complete files]
+  C --> D[Publish unique run directory]
+  B -->|No| E[Nonzero exit, no completed bundle]
+```
+
+    data/painter-demos/<unique-run-id>/
+      painting.png
+      conversation.jsonl
+      summary.json
+
+painting.png contains exact final 200x200 RGB bytes. conversation.jsonl records user task, visible agent text, tool names, IDs, arguments and results in event order (excluding hidden reasoning, raw model requests and image data). summary.json records run ID, UTC timestamp, configured model ID, PNG hash, revision, tool call counts, successful tool results and visible summary. The configured API key is redacted from JSON data. Do not put unrelated secrets in task text; this is targeted redaction, not a general secret scanner. Local diagnostic errors are summarized without raw provider exceptions. A complete bundle is staged and published to a unique directory only after a completed, visibly changed canvas; failed runs are not saved as successful output. Durable per-round snapshots, failed-run evidence, complete multi-agent logs and formal storage arrive in later phases.
+
+## Verification
+
+Run the standard uv locked sync, Ruff and pytest checks. The new tests use actual ADK LlmAgent, FunctionTool, Runner and pinned LiteLlm conversion, replacing only the external completion with a scripted response. They cover subject validation, tool registration, nested batch schema and execution, invalid batch rollback, exact before/after image bytes, tool context, successful output and no-change/incomplete failure, run isolation, limits, safe trace and unique bundle publishing. Offline scripted tool calls are test fixtures, not real autonomous artwork.
+
+Live acceptance: run the diagnostic locally with the configured course model and share sanitized CLI status, painting.png (if desired), summary.json and relevant tool-call count/trace (without secrets). Inspect the actual image, verify meaningful tool calls, including a real batch call if selected, and record observations. A passing offline test alone does not establish live schema acceptance, artistic quality or autonomy. If the provider accepts the declarations but chooses only primitives, live batch execution is still unverified. Phase 06 introduces Critic; Phase 07 must establish the actual two-agent native loop, per-round image identity and termination.

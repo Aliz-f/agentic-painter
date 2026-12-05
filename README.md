@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Architecture v1.0 frozen; Phase 04 multimodal implementation and local probe validation complete (merge status: [PR #5](https://github.com/Aliz-f/agentic-painter/pull/5)); Phase 05 Painter is next. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Core painting workflow and autonomous artwork are not available yet.
+**Status:** Architecture v1.0 frozen; Phase 04 merged; Phase 05 standalone Painter implementation in review; live autonomous painting validation pending. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Standalone Painter demo is implemented; the full Painter–Critic workflow and verified autonomous artwork are not available yet.
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,7 @@ Python, Google ADK 2.14.1, LiteLLM 1.109.1, Gemma 4 through Lehmus AI, Pillow, F
 Default subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake.
 
 ## Documentation
+- [Painter agent and standalone demo](docs/PAINTER.md)
 - [Multimodal integration and vision probe](docs/VISION.md)
 - [Canvas engine and drawing tools](docs/CANVAS.md)
 - [Backend foundation and local probe](docs/FOUNDATION.md)
@@ -46,3 +47,10 @@ The independent 200x200 RGB canvas supports fourteen generic drawing primitives 
 
 ## Multimodal diagnostic
 From backend/ with local .env configured and university network/VPN connected, run `uv run --locked python -m app.vision_probe`. It sends a real randomized 200x200 PNG through ADK and checks the visual answer. See [vision documentation](docs/VISION.md). Offline CI verifies the adapter path with a mocked client; the owner reported successful local text and vision probes on 2026-12-05. See the [validation record](docs/VISION.md#validation-record).
+
+## Standalone Painter demo
+From backend/ with root .env configured and university network/VPN connected:
+
+    uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"
+
+The native ADK agent receives the actual canvas image and chooses drawing tool calls. The demo saves a unique local bundle (painting.png, conversation.jsonl, summary.json) only on successful visible changes and a final summary. See [Painter documentation](docs/PAINTER.md) for limits, advanced options and verification. Live tool execution remains to be verified; no Critic or multi-round loop yet.

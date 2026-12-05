@@ -7,10 +7,18 @@ flowchart LR
   A[Phase 00 baseline merged] --> B[Phase 01 merged]
   B --> C[Phase 02 merged]
   C --> D[Phase 03 merged]
-  D --> E[Phase 04 vision validated]
+  D --> E[Phase 04 merged]
+  E --> F[Phase 05 Painter in review]
 ```
 
-## Phase 04 — multimodal integration (validated 2026-12-05; PR #5 merge status on GitHub)
+## Phase 05 — Painter agent (pending review/merge)
+- Add reusable ADK Painter factory, instruction file, run-local drawing tools and fresh image callback; subject/style/feedback input.
+- Expose fourteen primitives and typed nested batch through FunctionTool; optional no-batch compatibility switch. Native ADK Runner demo with explicit execution budgets, safe trace, exact PNG and unique output bundle; reject false success.
+- Add pin-specific offline tool execution/schema and CLI/output tests. Real Painter and batch evidence pending. No new dependency or Codex.
+- [Painter documentation](docs/PAINTER.md).
+
+## Phase 04 — multimodal integration (merged 2026-12-05)
+- [PR #5](https://github.com/Aliz-f/agentic-painter/pull/5), squash merge d355e643014f21e43c459a638e9e1aa813937031; [final CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47550569876).
 - Add validated exact-byte PNG parts and SHA-256, run-local before-model callback with fresh/frozen image suppliers, replacement of only owned image context.
 - Add actual pinned LiteLlm converter and ADK Runner/client-boundary offline regression tests; opt-in randomized color vision probe. No new dependencies or live CI calls. [CI passed 128 tests on both uv versions](https://github.com/Aliz-f/agentic-painter/actions/runs/47549048418); owner shared local pytest summary (128 passed, 3 warnings in 4.27 s) and reported successful text and randomized vision probes. Exact live output and hashes not provided; see [validation record](docs/VISION.md#validation-record).
 - [Vision documentation](docs/VISION.md).

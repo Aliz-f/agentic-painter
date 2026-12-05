@@ -5,17 +5,18 @@ from io import BytesIO
 
 import pytest
 from google.adk.agents import LlmAgent
+from google.adk.agents.invocation_context import LlmCallsLimitExceededError
 from google.adk.models.lite_llm import LiteLLMClient
 from litellm import ModelResponse
 from PIL import Image
 
 from app.infrastructure.agents.painter import (
     PainterError,
+    PainterLimitError,
     PainterRequest,
     build_painter,
     drawing_tools,
     tool_budget,
-    PainterLimitError,
 )
 from app.infrastructure.canvas import Canvas
 from app.infrastructure.canvas.engine import DRAWING_NAMES
@@ -239,8 +240,6 @@ def test_native_model_call_limit(monkeypatch, settings):
         monkeypatch,
         [response(tool="fill_background", arguments={"color": "#000000"})],
     )
-    from google.adk.agents.invocation_context import LlmCallsLimitExceededError
-
     with pytest.raises(LlmCallsLimitExceededError):
         asyncio.run(run_painter(settings, PainterRequest("A painting"), max_llm_calls=1))
     assert len(captured) == 1
