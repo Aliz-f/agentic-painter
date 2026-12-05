@@ -30,7 +30,7 @@ flowchart LR
 ```
 
 ## Next action
-Phase 07 branch feat/phase-07-workflow implements native ordered Painter–Critic workflow and CLI; see [WORKFLOW.md](WORKFLOW.md). Deterministic integration tests and CI verification pending at this commit; live local full-run evidence is required before closure. Main remains Phase 06 baseline until owner-approved squash merge. Phase 08 persistence is not started. Preserve exact dependency pins and previous agent contracts.
+Phase 07 branch feat/phase-07-workflow implements native ordered Painter–Critic workflow and CLI; see [WORKFLOW.md](WORKFLOW.md). Initial CI detected one journal Ruff formatting issue; corrected. [code CI run 47569339686](https://github.com/Aliz-f/agentic-painter/actions/runs/47569339686) passed documentation and both uv jobs (300 tests, 11 expected LoopAgent deprecation warnings per job, 52 Python files formatted). No new dependencies. Full live local run evidence is required before closure; verify current-head CI after this documentation-only commit. Main remains Phase 06 baseline until owner-approved squash merge. Phase 08 persistence is not started. Preserve exact dependency pins and previous agent contracts.
 
 ## Standing decisions
 Local-only Docker Compose (two containers, React/Vite and FastAPI/Uvicorn), no Nginx or production services; modular monolith and lightweight Clean Architecture; ADK Generator–Critic loop; 200x200 real PNG input to both agents; Critic-only early stop or 30 rounds. REST/SSE, SQLite plus local files, Figma after backend. uv and Ruff; short-lived branches, reviewed PRs and CI; graphical diagrams in Markdown; minimize Codex usage; retain required requirements.txt. Full decisions: [ADR index](decisions/README.md).

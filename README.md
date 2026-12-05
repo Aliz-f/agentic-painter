@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Phases 00–06 merged; [PR #7](https://github.com/Aliz-f/agentic-painter/pull/7) and main CI passed with 286 tests. Phase 07 native workflow is implemented on the phase branch pending CI, real-model validation and owner-approved merge. See [current project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–06 merged; [PR #7](https://github.com/Aliz-f/agentic-painter/pull/7) and main CI passed with 286 tests. Phase 07 native workflow is implemented on the phase branch with 300 passing offline tests; real-model validation and owner-approved merge remain pending. See [current project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR

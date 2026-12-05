@@ -15,7 +15,7 @@ flowchart LR
 
 ## Phase 07 — Native workflow and CLI (pending PR)
 
-- Compose existing Painter and Critic in one native ADK LoopAgent with 30-round cap; callback-driven round snapshots, bounded prior feedback, immutable reviews and explicit stop/failure status. Add reusable application port, local evidence journal and CLI; test actual ADK with scripted external completion. CI and live validation pending. No new dependencies or architecture changes.
+- Compose existing Painter and Critic in one native ADK LoopAgent with 30-round cap; callback-driven round snapshots, bounded prior feedback, immutable reviews and explicit stop/failure status. Add reusable application port, local evidence journal and CLI; test actual ADK with scripted external completion. Initial Ruff journal formatting issue corrected; [code CI run 47569339686](https://github.com/Aliz-f/agentic-painter/actions/runs/47569339686) passed both uv jobs with 300 tests (14 new). Live validation and current-head documentation CI pending. No new dependencies or architecture changes.
 
 ## Phase 06 — Critic agent (merged in PR #7, 2026-12-05)
 
