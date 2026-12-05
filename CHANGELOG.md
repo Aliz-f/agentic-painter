@@ -6,10 +6,17 @@ Phase-based history. Entries on a pending branch describe proposed changes, not 
 flowchart LR
   A[Phase 00 baseline merged] --> B[Phase 01 merged]
   B --> C[Phase 02 merged]
-  C --> D[Phase 03 canvas in review]
+  C --> D[Phase 03 merged]
+  D --> E[Phase 04 vision in review]
 ```
 
-## Phase 03 — canvas engine (pending review/merge)
+## Phase 04 — multimodal integration (pending review/merge)
+- Add validated exact-byte PNG parts and SHA-256, run-local before-model callback with fresh/frozen image suppliers, replacement of only owned image context.
+- Add actual pinned LiteLlm converter and ADK Runner/client-boundary offline regression tests; opt-in randomized color vision probe. No new dependencies or live CI calls; actual provider probe pending.
+- [Vision documentation](docs/VISION.md).
+
+## Phase 03 — canvas engine (merged 2026-12-05)
+- [PR #4](https://github.com/Aliz-f/agentic-painter/pull/4), squash merge 3e9ea23a648d0de07ed2a7cad1190ea92e46fcbe; [final CI passed 108 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47547788683).
 - Add a run-local 200x200 RGB Pillow canvas with immutable PNG snapshots, revision tracking, six original generic drawing primitives and atomic validation.
 - Add typed, JSON-friendly drawing tool adapter and offline tests for pixel output, invalid inputs, isolation and tool contracts.
 - Declare Pillow as a direct runtime dependency; [regenerated lock/export](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) pins Pillow 13.0.0 and preserves both course pins; temporary branch-scoped workflow removed. Verify regular CI before merge.

@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting studio built with Google ADK, featuring autonomous Painter–Critic collaboration, iterative visual refinement, real-time monitoring, and local Docker deployment.
 
-**Status:** Architecture v1.0 frozen; Phase 02 merged, Phase 03 canvas in review; live model validation pending. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Core painting workflow and real model results are not available yet.
+**Status:** Architecture v1.0 frozen; Phase 03 merged, Phase 04 multimodal integration in review; live model validation pending. See [current project state](docs/PROJECT_STATE.md) for verified progress and next actions. Core painting workflow and real model results are not available yet.
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,7 @@ Python, Google ADK 2.14.1, LiteLLM 1.109.1, Gemma 4 through Lehmus AI, Pillow, F
 Default subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake.
 
 ## Documentation
+- [Multimodal integration and vision probe](docs/VISION.md)
 - [Canvas engine and drawing tools](docs/CANVAS.md)
 - [Backend foundation and local probe](docs/FOUNDATION.md)
 - [Project state / handoff](docs/PROJECT_STATE.md)
@@ -42,3 +43,6 @@ Use uv >=0.10.0,<1.0 (CI checks 0.10.0 and 0.13.13), copy `.env.example` to `.en
 
 ## Canvas engine
 The independent 200x200 RGB canvas supports fourteen generic drawing primitives plus atomic batch, with opacity, optional anti-aliasing, outlines, rotation, curves, brush effects and textures, validated arguments, immutable PNG snapshots and structured tool results. See [canvas documentation](docs/CANVAS.md). It can be exercised offline; no model is called by canvas tests.
+
+## Multimodal diagnostic
+From backend/ with local .env configured and university network/VPN connected, run `uv run --locked python -m app.vision_probe`. It sends a real randomized 200x200 PNG through ADK and checks the visual answer. See [vision documentation](docs/VISION.md). Offline CI verifies the adapter path with a mocked client; the live result remains outstanding.
