@@ -245,6 +245,7 @@ def test_native_model_call_limit(monkeypatch, settings):
         asyncio.run(run_painter(settings, PainterRequest("A painting"), max_llm_calls=1))
     assert len(captured) == 1
 
+
 def test_actual_adk_tool_budget_aborts_invocation(monkeypatch, settings):
     captured = fake_provider(
         monkeypatch,
