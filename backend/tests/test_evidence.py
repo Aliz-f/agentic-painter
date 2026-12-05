@@ -16,7 +16,14 @@ from app.verify_run import main
 def completed(monkeypatch, settings, tmp_path):
     fake_provider(
         monkeypatch,
-        [drawing(), response("Background"), submit(), circle(), response("Circle"), submit("STOP", 2)],
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            circle(),
+            response("Circle"),
+            submit("STOP", 2),
+        ],
     )
     return asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle"))).path
 
@@ -37,7 +44,16 @@ def test_evidence_verifier_cli(completed, capsys):
 
 @pytest.mark.parametrize(
     "corruption",
-    ["image", "review", "missing_log", "request_hash", "prior_hash", "sequence", "decision", "extra_png"],
+    [
+        "image",
+        "review",
+        "missing_log",
+        "request_hash",
+        "prior_hash",
+        "sequence",
+        "decision",
+        "extra_png",
+    ],
 )
 def test_reject_inconsistent_bundle(completed, corruption):
     if corruption == "image":
@@ -65,7 +81,9 @@ def test_reject_inconsistent_bundle(completed, corruption):
             critic = next(
                 e
                 for e in events
-                if e["kind"] == "model_request" and e["author"] == "critic" and e["round_number"] == 2
+                if e["kind"] == "model_request"
+                and e["author"] == "critic"
+                and e["round_number"] == 2
             )
             key = "image_sha256" if corruption == "request_hash" else "previous_image_sha256"
             critic[key] = "0" * 64
