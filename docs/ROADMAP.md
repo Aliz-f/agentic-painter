@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phase 00: merged ([PR #1](https://github.com/Aliz-f/agentic-painter/pull/1)). Phase 01: merged ([PR #2](https://github.com/Aliz-f/agentic-painter/pull/2)); architecture v1.0 frozen. Phase 02: foundation in review; lock and live probe pending verification. Phases 03–14: not started. See [PROJECT_STATE.md](PROJECT_STATE.md) for live handoff; reconcile against GitHub.
+Phase 00: merged ([PR #1](https://github.com/Aliz-f/agentic-painter/pull/1)). Phase 01: merged ([PR #2](https://github.com/Aliz-f/agentic-painter/pull/2)); architecture v1.0 frozen. Phase 02: foundation in review; lock generated; normal CI and live probe pending verification. Phases 03–14: not started. See [PROJECT_STATE.md](PROJECT_STATE.md) for live handoff; reconcile against GitHub.
 
 Each phase is a small PR from current main, reviewed before squash merge. Phase 00 establishes proposed requirements and architecture; Phase 01 reviews/freezes v1.0 and resolves design questions. Do not start coding until scope is agreed.
 
