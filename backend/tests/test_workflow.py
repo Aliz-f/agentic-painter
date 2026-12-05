@@ -628,7 +628,14 @@ def test_failed_critic_retry_counts_and_reason_are_preserved(monkeypatch, settin
 def test_background_permission_is_visible_before_each_painter_turn(monkeypatch, settings, tmp_path):
     captured = fake_provider(
         monkeypatch,
-        [drawing(), response("Background"), submit(), circle(), response("Circle"), submit("STOP", 2)],
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            circle(),
+            response("Circle"),
+            submit("STOP", 2),
+        ],
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
     assert result.rounds == 2
@@ -636,9 +643,11 @@ def test_background_permission_is_visible_before_each_painter_turn(monkeypatch, 
     def background_permission(call):
         for message in call["messages"]:
             content = message.get("content")
-            texts = [content] if isinstance(content, str) else [
-                block.get("text", "") for block in content or [] if isinstance(block, dict)
-            ]
+            texts = (
+                [content]
+                if isinstance(content, str)
+                else [block.get("text", "") for block in content or [] if isinstance(block, dict)]
+            )
             for text in texts:
                 if text.startswith("[Agentic Painter: workflow round context]"):
                     return json.loads(text.split("\n", 1)[1])["background_reset_allowed"]
