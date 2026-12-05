@@ -1,4 +1,4 @@
-# Architecture v1.0 — freeze candidate
+# Architecture v1.0 — frozen
 
 ## Decisions
 Client–server monorepo; lightweight Clean Architecture and modular monolith backend; Generator–Critic via ADK LoopAgent; component-based frontend; REST and SSE; SQLite plus local file storage; two local Compose services. No Nginx, production deployment, external broker or microservices.
@@ -58,6 +58,9 @@ flowchart LR
   L --> D[Backend container runtime sync]
   E --> A[Pip compatible submission]
 ```
+
+## Canvas implementation
+The run-local [canvas engine](CANVAS.md) is a concrete Pillow infrastructure component. CanvasTools exposes fourteen generic, typed bound primitives plus a bounded atomic batch, validates through Canvas and reports recoverable argument errors. Validation, geometry, effects and rendering are separate modules. Optional 4x anti-aliased RGBA overlays composite onto the same RGB image; no new rendering dependency. The same 200x200 RGB image persists across a run; PNG bytes are immutable snapshots. No ADK imports in the canvas module. ADK registration and vision are later phases.
 
 ## Runtime
 A run factory constructs fresh agents, canvas, session and run-specific callbacks/tools. Start a single Runner invocation; consume events for logging only. ADK controls all turns. Painter completion snapshot is saved before Critic evaluation; Critic reads that exact snapshot. Prefer current image plus latest feedback rather than accumulating stale images in model context; retain full transcript outside model context. Pinned API signatures and actual LiteLLM image conversion must be verified before implementation freeze of adapter details.
