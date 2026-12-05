@@ -1,0 +1,35 @@
+# Verification strategy and acceptance gates
+
+Tests are specified before implementation; test status is not yet executed. Deterministic CI uses a fake ADK-compatible model/adapter and fixtures, no Lehmus credentials, no paid inference, no Codex. Real provider behavior needs explicit local validation via university network/VPN.
+
+```mermaid
+flowchart TD
+  U[Unit: canvas validation and state] --> I[Integration: ADK workflow and storage]
+  I --> A[API/SSE contract tests]
+  A --> F[Frontend component tests]
+  F --> D[Compose build and smoke checks]
+  D --> R[Manual real Lehmus run]
+  R --> E[Inspect PNGs and transcript]
+  E --> S[Submission gate]
+```
+
+| Test | Requirement | Expected |
+|---|---|---|
+| T01 | FR-02,03 | Canvas starts 200x200; each valid tool changes expected pixels; invalid args leave bytes unchanged |
+| T02 | FR-04 | Painter starts with image/png Part; later sees updated PNG; Critic image hash equals saved round PNG |
+| T03 | FR-05,06 | Fake model triggers tool calls, actionable critique and next Painter receives latest feedback; exact ordered turns |
+| T04 | FR-07 | Critic-only stop on selected round; no subsequent Painter |
+| T05 | FR-07 | Continue-only Critic runs exactly 30 rounds; final reason cap |
+| T06 | FR-08,09 | One immutable PNG per Painter turn, full visible message/tool log, chronological IDs |
+| T07 | NFR-02,04,05 | Two runs isolated; concurrent start 409; restart and simulated failure persist correct state |
+| T08 | FR-12,13 | API schemas, validation, SSE replay/no gaps, disconnect independence |
+| T09 | FR-14,16 | UI displays current image and historical rounds, feedback, tool states, keyboard access |
+| T10 | FR-15,NFR-01 | ZIP complete, no secrets or unsafe paths |
+| T11 | FR-17,NFR-03 | Compose starts both services, host binding only localhost, durable data |
+| T12 | FR-01,04,05,10,11 | Real Lehmus via ADK vision/tool probe, complete run, manual visual assessment, README observations |
+
+## CI gates
+Phase 00: documentation structure check, relative doc links and Mermaid presence, conflict markers, secret patterns (baseline only; not full secret scanner). Later: Ruff, pytest, frontend npm ci/lint/typecheck/test/build, Compose config/build; use changed-area checks where practical. Do not start live model in hosted CI. Lock dependencies and report failures, do not disable assertions to pass.
+
+## Real-model acceptance
+Verify pinned installed versions, text and image/tool support in ADK, both agents' image input, successful Critic termination or cap, PNG dimensions, ordered transcript, visible improvement. Compare actual first/middle/final images and document specific successes/failures and limitations. Run without manual edits to artwork or hardcoded round actions. Record actual run ID and sanitized evidence. Verify VPN connectivity from Docker separately. A mock run is not submission artwork.
