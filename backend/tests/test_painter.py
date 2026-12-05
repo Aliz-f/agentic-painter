@@ -169,7 +169,7 @@ def test_actual_adk_tool_and_updated_image(monkeypatch, settings):
     ]
 
 
-def test_actual_adk_nested_batch_schema_and_execution(monkeypatch, settings):
+def test_actual_adk_scalar_batch_schema_and_legacy_array_execution(monkeypatch, settings):
     captured = fake_provider(
         monkeypatch,
         [
@@ -183,12 +183,9 @@ def test_actual_adk_nested_batch_schema_and_execution(monkeypatch, settings):
     )
     schema = batch["parameters"]
     operations = schema["properties"]["operations"]
-    assert operations["type"].lower() == "array"
-    item = operations["items"]
-    if "$ref" in item:
-        item = schema["$defs"][item["$ref"].split("/")[-1]]
-    assert {"tool", "arguments"} <= set(item["properties"])
-    assert set(item["required"]) >= {"tool", "arguments"}
+    assert operations["type"].lower() == "string"
+    assert "operations" in schema["required"]
+    assert "items" not in operations
     assert result.revision == result.successful_tools == 1
     assert pixel(result.png, (0, 0)) == (0, 0, 255)
     assert pixel(result.png, (100, 100)) == (255, 0, 0)

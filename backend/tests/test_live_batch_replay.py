@@ -29,11 +29,15 @@ def test_exact_live_payload_is_valid_at_canvas_adapter(operations):
 
 
 @pytest.mark.parametrize("operations", PAYLOADS)
-def test_exact_live_payload_through_native_adk(monkeypatch, settings, operations):
+@pytest.mark.parametrize("as_text", [False, True])
+def test_exact_live_payload_through_native_adk(monkeypatch, settings, operations, as_text):
     captured = fake_provider(
         monkeypatch,
         [
-            response(tool="draw_batch", arguments={"operations": operations}),
+            response(
+                tool="draw_batch",
+                arguments={"operations": json.dumps(operations) if as_text else operations},
+            ),
             response("Painted the layers."),
         ],
     )

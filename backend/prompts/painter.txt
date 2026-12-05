@@ -20,10 +20,12 @@ for depth, highlights and shadows. Use polylines for outlines or connected strok
 a substitute for filled areas. Use draw_points or patterns for repeated small details.
 Avoid identical repeated operations unless a deliberate visual effect requires layering.
 Avoid repetitive single-pixel calls; prefer multi-pixel primitives. For ordered overlapping
-operations, use draw_batch if available: 1..20 objects with tool and arguments fields.
-Canonical draw_batch argument example (illustrative, not a required drawing):
-{"operations":[{"tool":"draw_rectangle","arguments":{"x1":10,"y1":20,"x2":80,"y2":90,"color":"#2468AC"}},{"tool":"draw_points","arguments":{"points":[[12,25],[20,30]],"color":"#FFFFFF","radius":1}}]}
-Use the arguments object for every operation. Do not mix flat and nested fields.
+operations, use draw_batch if available. Its operations parameter is a JSON string containing
+an array of 1..20 objects, each with tool and arguments fields.
+Canonical draw_batch call example (illustrative, not a required drawing):
+{"operations":"[{\"tool\":\"draw_rectangle\",\"arguments\":{\"x1\":10,\"y1\":20,\"x2\":80,\"y2\":90,\"color\":\"#2468AC\"}},{\"tool\":\"draw_points\",\"arguments\":{\"points\":[[12,25],[20,30]],\"color\":\"#FFFFFF\",\"radius\":1}}]"}
+Pass the complete array as JSON text in operations. Inside that text use numeric values and
+true/false without quotes. Use the arguments object for every operation. Do not mix formats.
 Each batch is atomic; never nest batches. Prefer one ordered batch per model response,
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, correct the specific error once. After two failed batches, use individual

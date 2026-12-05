@@ -4,12 +4,10 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from threading import Lock
-from typing import Any
 
 from google.adk.agents import LlmAgent
 from google.adk.tools import FunctionTool
 from google.genai import types
-from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
 from app.infrastructure.agents.batch import (
@@ -62,14 +60,6 @@ class PainterRequest:
         )
 
 
-class BatchOperation(BaseModel):
-    """One named primitive and its arguments, validated by the canvas engine."""
-
-    model_config = ConfigDict(extra="forbid", strict=True)
-    tool: str
-    arguments: dict[str, Any]
-
-
 class DrawingFunctionTool(FunctionTool):
     """Preserve native ADK declarations and invocation; normalize before ADK validation."""
 
@@ -83,11 +73,11 @@ class DrawingFunctionTool(FunctionTool):
             if self.name == "draw_batch":
                 if not isinstance(args, dict) or set(args) != {"operations"}:
                     raise ValueError("Expected exactly the operations array.")
-                normalized = {
-                    "operations": normalize_batch(
-                        args["operations"], self.canvas_tools, corrections=corrections
-                    )
-                }
+                operations = normalize_batch(
+                    args["operations"], self.canvas_tools, corrections=corrections
+                )
+                # Native ADK receives only a scalar string, not nested Pydantic objects.
+                normalized = {"operations": json.dumps(operations, separators=(",", ":"))}
             else:
                 normalized = normalize_arguments(self.func, args, corrections=corrections)
         except ValueError as exc:
@@ -99,31 +89,26 @@ class DrawingFunctionTool(FunctionTool):
         if result.get("status") != "ok":
             result = {**result, "stage": "native_tool_execution"}
         elif self.name == "draw_batch":
-            result = {**result, "batch_operations": len(normalized["operations"])}
+            result = {**result, "batch_operations": len(operations)}
         return annotate_corrections(result, corrections)
 
 
 def drawing_tools(
     canvas: Canvas, *, enable_batch: bool = True, batch_guard: BatchGuard | None = None
 ) -> list[FunctionTool]:
-    """Bind all generic primitives and an explicit nested batch schema to this run."""
+    """Bind fourteen primitives and a scalar JSON batch declaration to this run."""
     tools = CanvasTools(canvas)
     functions = [
         DrawingFunctionTool(fn, tools) for fn in tools.functions() if fn.__name__ != "draw_batch"
     ]
     if enable_batch:
 
-        def draw_batch(operations: list[BatchOperation]) -> ToolResult:
-            """Apply 1..20 ordered primitive calls atomically; JSON numbers/booleans, no nested batches."""
+        def draw_batch(operations: str) -> ToolResult:
+            """Apply 1..20 primitives atomically. operations is JSON array text of tool/arguments objects."""
             if batch_guard is not None and (rejected := batch_guard.reject_if_disabled()):
                 return rejected
-            if not isinstance(operations, list):
-                return {"status": "error", "message": "Batch requires a list of operations."}
-            # ADK may preprocess nested objects into Pydantic instances. Retain the
-            # same canvas contract for raw dictionaries and reject invalid values there.
-            raw = [op.model_dump() if isinstance(op, BatchOperation) else op for op in operations]
             try:
-                normalized = normalize_batch(raw, tools)
+                normalized = normalize_batch(operations, tools)
             except ValueError as exc:
                 return {"status": "error", "message": str(exc)}
             return tools.draw_batch(normalized)

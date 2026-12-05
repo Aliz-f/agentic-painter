@@ -1,8 +1,10 @@
 """Normalize provider batch arguments without weakening strict canvas validation."""
 
 import inspect
+import json
 import math
 import re
+from collections.abc import Mapping
 from threading import Lock
 from typing import Any, get_args, get_origin
 
@@ -11,6 +13,7 @@ from app.infrastructure.canvas.tools import CanvasTools, ToolResult
 from app.infrastructure.canvas.validation import CANVAS_WIDTH, MAX_BATCH_OPERATIONS
 
 MAX_BATCH_FAILURES = 2
+MAX_BATCH_JSON_BYTES = 100_000
 COORDINATE_FIELDS = frozenset({"x", "y", "x1", "y1", "x2", "y2", "points"})
 INTEGER = re.compile(r"[+-]?[0-9]{1,20}")
 DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
@@ -106,18 +109,57 @@ def normalize_arguments(
     }
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object field.")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Nonfinite JSON number.")
+
+
+def decode_json(value: str) -> Any:
+    """Parse bounded, strict JSON only; never evaluate code or guess missing fields."""
+    if len(value.encode("utf-8")) > MAX_BATCH_JSON_BYTES:
+        raise ValueError("Batch JSON exceeds the 100000-byte limit.")
+    try:
+        return json.loads(
+            value, object_pairs_hook=_unique_object, parse_constant=_reject_constant
+        )
+    except (ValueError, RecursionError, UnicodeError) as exc:
+        raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from exc
+
+
+def decode_batch(value: Any, corrections: list[str] | None = None) -> list:
+    """Prefer a JSON string; retain the legacy array for provider compatibility."""
+    if isinstance(value, str):
+        value = decode_json(value)
+    if not isinstance(value, list) or not 1 <= len(value) <= MAX_BATCH_OPERATIONS:
+        raise ValueError("Batch requires a JSON array of 1..20 operations.")
+    return value
+
+
 def normalize_batch(
-    operations: list[dict[str, Any]],
+    operations: Any,
     tools: CanvasTools,
     *,
     corrections: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Accept nested or flat operations; reject mixed/ambiguous objects."""
-    if not isinstance(operations, list) or not 1 <= len(operations) <= MAX_BATCH_OPERATIONS:
-        raise ValueError("Batch requires 1..20 operations.")
+    operations = decode_batch(operations)
     normalized = []
     for index, operation in enumerate(operations, start=1):
         try:
+            if isinstance(operation, str):
+                operation = decode_json(operation)
+                if corrections is not None:
+                    corrections.append(f"operations[{index - 1}]: decoded JSON object")
+            if isinstance(operation, Mapping):
+                operation = dict(operation)
             if not isinstance(operation, dict):
                 raise ValueError(
                     f"Expected an operation object, received {type(operation).__name__}."
@@ -139,6 +181,12 @@ def normalize_batch(
                 arguments = {key: value for key, value in operation.items() if key != "tool"}
                 if corrections is not None:
                     corrections.append(f"operations[{index - 1}]: restored arguments object")
+            if isinstance(arguments, str):
+                arguments = decode_json(arguments)
+                if corrections is not None:
+                    corrections.append(f"operations[{index - 1}].arguments: decoded JSON object")
+            if isinstance(arguments, Mapping):
+                arguments = dict(arguments)
             normalized.append(
                 {
                     "tool": name,
