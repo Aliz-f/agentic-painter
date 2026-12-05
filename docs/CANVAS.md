@@ -1,76 +1,128 @@
 # Phase 03 — Canvas engine and drawing tools
 
-Requirements: FR-02, FR-03; T01. This phase implements deterministic primitives, not an AI-generated painting or the Painter agent itself.
+Requirements: FR-02, FR-03; T01. Owner-approved extension of Phase 03: fourteen generic primitives and one bounded batch tool, with transparency, smooth edges, outlines, rotation, brush hardness and seeded textures. No AI artwork or subject-specific routines.
 
 ## Component design
+
 ```mermaid
 flowchart TD
-  P[Future Painter LlmAgent] --> T[CanvasTools bound to run]
-  T --> V[Canvas argument validation]
-  V --> D[Copy-on-write Pillow operations]
-  V -->|Invalid| E[Structured error]
-  D --> C[200x200 RGB canvas and revision]
-  C -->|Immutable PNG bytes| I[Future vision adapter and snapshots]
-  D -->|Success and revision| T
+  A[Future Painter LlmAgent] --> T[CanvasTools: 15 bound functions]
+  T --> B{Batch or primitive}
+  B -->|Batch| S[Staged canvas transaction]
+  B -->|Primitive| V[Validation]
+  S --> V
+  V -->|Invalid| E[Structured error and rollback]
+  V --> G[Geometry]
+  V --> F[Effects]
+  G --> R[RGBA overlay and compositing]
+  F --> R
+  R --> C[Commit RGB canvas and revision]
+  C --> P[Immutable 200x200 PNG bytes]
+  P --> I[Future vision adapter and round snapshots]
 ```
 
-- Canvas is a run-local concrete infrastructure object with no ADK, UI, filesystem or provider dependency. CanvasTools exposes six typed bound functions; registration with LlmAgent happens in Phase 05. No global mutable image.
-- A canvas starts white, 200x200 pixels, RGB, with revision zero. The origin is top-left; x increases rightward and y downward. Integer pixel coordinates range 0..199. A single canvas persists through the rounds of a future run.
-- All successful operations increment revision even if the resulting pixels are identical. Validate before mutation. A lock serializes copy-on-write operations and PNG encoding; unexpected drawing exceptions do not commit a partial mutation.
-- png_bytes() returns immutable, real PNG bytes. It does not create round files; durable numbering, exact snapshot selection, and orchestration are later phases. The engine does not expose a mutable image.
+Canvas is a run-local concrete infrastructure object with no ADK, UI, filesystem or provider dependency. CanvasTools exposes explicit typed bound functions; actual ADK schema registration and live tool selection are Phase 05. No global mutable image. Internal modules: engine.py (state/transaction), validation.py (bounds/types), geometry.py (shape commands), effects.py (gradients/brush/textures), rendering.py (RGBA compositing), tools.py (agent adapter).
+
+The canvas starts white, 200x200 pixels, RGB, revision zero. Origin top-left, x increases rightward and y downward, integer coordinates 0..199. The same canvas persists across future rounds. PNG encoding returns immutable bytes, not a mutable image or an automatically saved round file. Locks serialize mutations and snapshots; copy-on-write prevents partially applied changes on exceptions. Revision counts successful public drawing operations, including no-op opacity zero; a successful batch increments it once, not once per inner primitive.
 
 ## Drawing contract
 
-| Tool | Arguments | Behavior |
-|---|---|---|
-| fill_background | color | Fill entire canvas |
-| draw_line | x1,y1,x2,y2,color,width=1 | Line with width 1..200, edge clipping by Pillow |
-| draw_rectangle | x1,y1,x2,y2,color | Filled inclusive box |
-| draw_ellipse | x1,y1,x2,y2,color | Filled ellipse in inclusive box |
-| draw_polygon | points,color | Filled polygon; JSON array of 3..100 [x,y] points, at least 3 distinct |
-| draw_gradient | x1,y1,x2,y2,start_color,end_color,direction | Filled box with horizontal (left to right) or vertical (top to bottom) RGB interpolation |
+Color values are exactly #RRGGBB, case insensitive. Common optional opacity is numeric 0..1, default 1.0; bool is not a number. For geometry, anti_alias is boolean, default false. Filled rectangles, ellipses, polygons and rounded rectangles also support outline_color (empty string means no outline), outline_width (1..200, default 1), rotation (degrees -180..180 counterclockwise about the bounding box center, default 0). Rotation and wide strokes may be clipped at canvas edges. All boxes use inclusive corners x1,y1,x2,y2, ordered top-left to bottom-right.
 
-Color is exactly #RRGGBB (case insensitive). Reject floats, booleans, invalid coordinates, reversed box corners, invalid colors, invalid line widths, malformed or oversized polygons and invalid directions. Polygon self-intersections and collinear points are rasterized by Pillow; the engine is not a vector geometry validator. Gradient endpoints are inclusive with integer round-half-up; a one-pixel span uses start color. Tool errors return status=error and a safe message; success returns status=ok and revision. Unexpected errors propagate for later run-level failure handling. No subject-specific drawing functions.
+| Tool | Required arguments | Extra optional arguments and behavior |
+|---|---|---|
+| fill_background | color | opacity; fills entire canvas |
+| draw_line | x1,y1,x2,y2,color | width=1 (1..200), opacity, anti_alias |
+| draw_rectangle | x1,y1,x2,y2,color | opacity, anti_alias, outline_color, outline_width, rotation |
+| draw_ellipse | x1,y1,x2,y2,color | same shape options |
+| draw_polygon | points,color | same shape options; 3..100 [x,y] pairs, at least 3 distinct |
+| draw_gradient | x1,y1,x2,y2,start_color,end_color,direction | opacity; horizontal left to right or vertical top to bottom |
+| draw_polyline | points,color | 2..100 points, width=1, opacity, anti_alias |
+| draw_bezier_curve | points,color | exactly four cubic control points, width=1, opacity, anti_alias |
+| draw_arc | x1,y1,x2,y2,start_angle,end_angle,color | degrees 0..360 clockwise from right, distinct angles; width=1, opacity, anti_alias |
+| draw_radial_gradient | x,y,radius,start_color,end_color | radius 1..200; opacity at center, end_opacity=1.0 at edge; outside circle unchanged |
+| draw_soft_brush | points,color | 1..100 points; radius=8 (1..50), opacity, hardness=0 (0..1) |
+| draw_points | points,color | 1..500 points; radius=0 (0..20), opacity, anti_alias; zero radius is one pixel |
+| draw_rounded_rectangle | x1,y1,x2,y2,color | radius=8 (0..half shorter inclusive side), shape options |
+| draw_pattern | x1,y1,x2,y2,color,pattern | dots, horizontal, vertical, crosshatch or noise; spacing=8 (2..40), size=1 (1..spacing), seed=0 (0..2^32-1), opacity |
+| draw_batch | operations | 1..20 objects, each with tool and arguments; no recursion or arbitrary methods |
+
+## Rendering and effects
+
+```mermaid
+flowchart LR
+  V[Validated geometry] --> O[Transparent RGBA overlay]
+  O --> A{Anti-alias enabled}
+  A -->|Yes| H[800x800 supersampled overlay]
+  H --> D[Downsample to 200x200]
+  A -->|No| N[200x200 overlay]
+  D --> C[Apply opacity and composite]
+  N --> C
+  C --> R[200x200 RGB canvas]
+```
+
+The optional anti-aliasing path draws on a 4x overlay, rotates when requested, downsamples using Lanczos, then composites opacity once. The existing RGB canvas is never enlarged or repeatedly resampled. With anti_alias=false and rotation=0 the original opaque primitive behavior is preserved. Opacity blends against existing artwork, not a white replacement. Outline and fill share the same operation opacity. Linear gradients interpolate channels with integer round-half-up and exact inclusive endpoints; a single-pixel span uses start_color. Radial gradients interpolate color and alpha inside a circle; end_opacity=0 is useful for glow. Soft brushes use maximum coverage along continuous line segments with radial falloff rather than repeatedly accumulating stamp opacity; hardness=1 is a hard edge. Seeded noise uses a local deterministic random generator; patterns clip to their box. Polygon self-intersections and collinear points are rasterized by Pillow, not a vector geometry validator.
+
+## Atomic batch contract
 
 ```mermaid
 sequenceDiagram
-  participant A as Future Painter
+  participant A as Painter
   participant T as CanvasTools
   participant C as Canvas
-  A->>T: Drawing function arguments
-  T->>C: Validate and apply
-  alt Valid
-    C->>C: Copy, draw, commit, increment revision
-    C-->>T: Revision
-    T-->>A: status ok + revision
-  else Invalid
-    C-->>T: CanvasValidationError
-    T-->>A: status error + message
+  participant S as Staged canvas
+  A->>T: draw_batch operations
+  T->>C: Validate bounded list and acquire lock
+  C->>S: Copy current pixels
+  loop Ordered allowlisted operations
+    C->>S: Validate and apply primitive
+  end
+  alt All operations succeed
+    S-->>C: Commit staged image once
+    C-->>A: status ok and revision
+  else Invalid operation
+    C->>C: Discard staged image
+    C-->>A: status error and operation index
   end
 ```
 
-## Dependency management
-Pillow is a direct runtime dependency with range >=11,<14 and version 13.0.0 in the generated lock/export. [GitHub Actions](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) regenerated both files using canonical uv 0.10.0 and formatted the new Python files. The temporary write-enabled phase workflow was removed before opening the PR.
+Example JSON arguments:
+```json
+{
+  "operations": [
+    {"tool": "draw_rectangle", "arguments": {"x1": 10, "y1": 10, "x2": 50, "y2": 50, "color": "#FF0000"}},
+    {"tool": "draw_ellipse", "arguments": {"x1": 60, "y1": 60, "x2": 100, "y2": 100, "color": "#0000FF", "opacity": 0.6}}
+  ]
+}
+```
 
-## Verification
-Tests decode actual PNG bytes with Pillow and assert dimensions, RGB mode, exact pixels, boundary behavior, gradient endpoints and midpoint, layering, snapshot immutability, run isolation, invalid arguments and JSON tool responses. Test registry names and signatures. Run from backend/:
+The batch accepts only the fourteen explicit primitive names; no nested batch, private method, snapshot access, arbitrary code or filesystem operation. Missing/extra argument keys or invalid primitive arguments return a recoverable error with a one-based operation index. The engine does not mutate live pixels or revision on any failure. A successful tool returns status=ok and revision; expected validation errors return status=error and a safe message; unexpected exceptions propagate for run-level failure handling. A batch may reduce model calls but its nested JSON schema and actual Lehmus tool support must be verified before enabling it in the Painter. Do not silently drop separate primitive tools.
+
+## Dependency management and verification
+
+Pillow is a direct runtime dependency (>=11,<14, lock 13.0.0). [Initial lock generation](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) used canonical uv 0.10.0. The expanded toolset needs no new dependency. Original six-tool [CI passed 59 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47545858999); expanded tests cover geometry, gradients, opacity, outlines, rotation, brush falloff, seeded patterns, batch equivalence/rollback/allowlist/limits and the original pixel contracts. See current PR CI for verified totals.
+
+From backend/:
 
     uv sync --locked
     uv run --locked ruff check .
     uv run --locked ruff format --check .
     uv run --locked pytest
 
-No network or API key needed. Phase 04 will verify the actual PNG part and provider vision; Phase 05 will verify ADK schema registration and live tool selection. These tests are not evidence of live model inference.
+No model or API key needed. Phase 04 will verify actual PNG input; Phase 05 will verify ADK function declarations and live tool selection. Pixel tests establish rendering behavior, not artistic quality or LLM usage savings.
 
 ## Minimal offline example
-From backend/:
+
+From backend/, in Python:
 
     from pathlib import Path
     from app.infrastructure.canvas import Canvas, CanvasTools
 
     canvas = Canvas()
     tools = CanvasTools(canvas)
-    tools.draw_rectangle(10, 10, 50, 50, "#FF0000")
+    tools.fill_background("#101C33")
+    tools.draw_radial_gradient(100, 100, 60, "#FBBF24", "#FBBF24", end_opacity=0)
+    tools.draw_bezier_curve([[10, 160], [50, 20], [150, 180], [190, 40]], "#60A5FA", width=4, anti_alias=True)
     Path("example.png").write_bytes(canvas.png_bytes())
 
-This example illustrates a primitive for testing only; it is not an assignment painting or hardcoded agent behavior.
+This example illustrates generic primitives for testing only; it is not an assignment painting or hardcoded agent behavior.

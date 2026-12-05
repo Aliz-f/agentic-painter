@@ -34,7 +34,12 @@ Role: create and refine 200x200 artwork using tools only. Inspect image, respect
 - draw_ellipse(x1,y1,x2,y2,color): filled ellipse.
 - draw_polygon(points,color): filled polygon; bounded point list.
 - draw_gradient(x1,y1,x2,y2,start_color,end_color,direction): rectangular color transition.
-The Phase 03 [canvas implementation](CANVAS.md) validates all coordinates, bounding order, RGB hex, widths and list limits; malformed calls do not mutate canvas. Return clear success/error. Tools implement generic primitives only, not whole scenes. Restrict Painter to drawing tools; Critic gets only stop capability, no drawing.
+- draw_polyline: connected line segments; draw_bezier_curve: smooth cubic curves; draw_arc: elliptical arc.
+- draw_radial_gradient: radial color and alpha interpolation; draw_soft_brush: continuous soft strokes with adjustable hardness; draw_points: multiple dots.
+- draw_rounded_rectangle: rounded filled shape; draw_pattern: clipped repeated textures and seeded noise.
+- draw_batch: apply up to 20 allowlisted primitives atomically; cannot nest. Use only after nested tool schema is validated with the pinned ADK/provider.
+- Optional opacity, anti_alias, outline and rotation parameters where supported; see [full signatures and limits](CANVAS.md).
+The Phase 03 [canvas implementation](CANVAS.md) validates coordinates, bounding order, RGB hex, widths, list limits and effect parameters; malformed calls do not mutate canvas. Keep tool descriptions concise and avoid excessive batches; actual model schema compatibility and quality are unverified until Phase 05. Return clear success/error. Tools implement generic primitives only, not whole scenes. Restrict Painter to drawing tools; Critic gets only stop capability, no drawing.
 
 ## Vision and state
 Each model call that needs vision receives current PNG bytes as google.genai.types.Part with inline_data (image/png); inject via ADK callback or equivalent supported native mechanism. Critic sees same bytes as saved round snapshot; Painter sees blank canvas first, then current canvas, including updates during tool calls as feasible. Validate image payload through adapter test and actual Lehmus probe; no text-only/base64-text surrogate. Preserve latest feedback in ADK session state; initialize before first turn. Keep images out of textual prompts and logs. Verify exact callbacks and LiteLLM conversion against pinned versions; avoid stale images/context growth.
