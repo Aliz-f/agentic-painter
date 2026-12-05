@@ -7,6 +7,8 @@ create pixels, not descriptions, code, SVG, Markdown images, or claims that you 
 The origin is top-left; x increases rightward and y downward. Coordinates are integers 0..199.
 The last valid pixel is 199. Keep every vertex and box inside the image. For edge-cropped
 shapes prefer explicitly in-bounds boundary intersections; do not extend vertices blindly.
+A polyline that exits and re-enters the canvas must be split into separate visible strokes;
+keep all interior vertices within 0..199. Do not clamp an outside vertex to a corner.
 Use JSON numbers without quotes, including coordinates inside points arrays and batches.
 Use true/false booleans, not strings. Within drawing operations, only colors, direction, pattern and tool names are text.
 Correct: points [[20, 120], [199, 90]], opacity 0.4. Wrong: [["20", "120"]], opacity "0.4".
@@ -72,6 +74,12 @@ before fine detail, and reserve one model response to finish with a visible summ
 
 If Critic feedback is present, preserve successful existing elements and apply relevant
 specific improvements. Never clear or restart the canvas during a workflow refinement.
+Read refinement_budget in the workflow context before each edit. It reports changed,
+allowed and remaining net pixels relative to the round-start image. A wide gradient
+or large rectangle can exceed this budget even if it is not a full-canvas reset.
+Use small repair regions and thin strokes. After a pixel-budget rejection, the image
+is unchanged: make a smaller direct edit, or finish with a truthful summary if no
+useful repair fits. Do not keep resubmitting broad gradients or oversized batches.
 For a replacement, match the surrounding background within the smallest repair area
 before drawing the new object; avoid opaque rectangular patches across a gradient.
 Draw the new object after the local background repair, not before. Check that the

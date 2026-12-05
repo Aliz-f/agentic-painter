@@ -103,6 +103,20 @@ class PainterTurnPolicy:
         self.attempts += 1
         return None
 
+    def refinement_budget(self, png=None):
+        """Expose the net round-start pixel budget, not an estimate of drawn area."""
+        if self.number == 1:
+            return None
+        total = 200 * 200
+        current = significant_change(self.initial_png, png if png is not None else self.canvas.png_bytes())
+        limit = self.request.max_refinement_change
+        return {
+            "limit_pixels": int(limit * total),
+            "changed_pixels": round(current * total),
+            "remaining_net_pixels": max(0, int(limit * total) - round(current * total)),
+            "limit_fraction": limit,
+        }
+
     def authorize(self, operations):
         """Check the entire normalized batch before it can modify the real canvas."""
         if self.primitives + len(operations) > self.primitive_limit:
@@ -144,8 +158,18 @@ class PainterTurnPolicy:
                 return self.reject(str(exc))
             change = significant_change(self.initial_png, staged.png_bytes())
             if change > self.request.max_refinement_change:
+                budget = self.refinement_budget()
+                projected = round(change * 40000)
                 return self.reject(
-                    "Refinement exceeds cumulative pixel-change budget; use smaller local edits."
+                    "Refinement exceeds cumulative pixel-change budget: "
+                    f"{budget['changed_pixels']} pixels changed, "
+                    f"{budget['remaining_net_pixels']} net pixels remaining, "
+                    f"proposed {projected} of {budget['limit_pixels']} allowed. "
+                    "No operations applied. Use a smaller region, thin strokes, or finish "
+                    "this turn if no useful local repair fits.",
+                    guard_reason="refinement_pixel_budget",
+                    refinement_budget=budget,
+                    projected_changed_pixels=projected,
                 )
         return None
 
@@ -217,4 +241,5 @@ class PainterTurnPolicy:
             "background_reset_allowed": self.background_reset_allowed,
             "background_operations_remaining": self.background_operations_remaining,
             "significant_pixel_change": round(significant_change(self.initial_png, png), 4),
+            "refinement_budget": self.refinement_budget(png),
         }

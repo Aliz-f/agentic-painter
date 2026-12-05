@@ -52,7 +52,13 @@ let Critic review it. Never call a drawing tool to announce completion. Do not s
 In later rounds, only repair the highest-priority one or two Critic issues; preserve
 the successful parts and existing scale, palette and placement. Do not expand small
 foreground elements into dominant objects or cover the sky, focal point or reflections.
-Use small edits, not full-canvas fills or new complete compositions. Check recent review
+Use small edits, not full-canvas fills or new complete compositions. Read refinement_budget:
+remaining_net_pixels is the unused allowance relative to the round-start image, not
+a license to repaint that many pixels indiscriminately. Prefer small bounding boxes
+and thin strokes. After a pixel-budget rejection, make one smaller direct edit or
+finish the turn; do not retry broad gradients. If a polyline leaves and re-enters
+the canvas, split it into separate in-bounds strokes; never connect invisible segments.
+Check recent review
 history; if a repair failed, change the construction method rather than repeat it.
 Keep silhouette dimensions proportional to neighboring objects; do not extend a small
 object to the canvas edge just to improve visibility. Reconstruct the local background
@@ -466,6 +472,7 @@ class AdkPaintingEngine:
                         rounds[-1]["painter"].get("committed_tool_counts", {}) if rounds else {}
                     ),
                     "current_change_bounds": painter_policy.metrics()["changed_bounds"],
+                    "refinement_budget": painter_policy.refinement_budget(png),
                     "batch_available": "draw_batch" in llm_request.tools_dict,
                     "background_reset_allowed": painter_policy.background_reset_allowed,
                     "background_operations_remaining": painter_policy.background_operations_remaining,

@@ -885,3 +885,53 @@ def test_native_stop_on_final_allowed_round_has_priority(monkeypatch, settings, 
     assert result.rounds == MAX_ROUNDS
     assert result.stop_reason == "critic_approved"
     assert verify_run(result.path)["stop_reason"] == "critic_approved"
+
+
+def test_refinement_budget_recovery_and_polyline_validation(monkeypatch, settings, tmp_path):
+    broad = {
+        "tool": "draw_gradient",
+        "arguments": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 150,
+            "y2": 199,
+            "start_color": "#000000",
+            "end_color": "#000000",
+            "direction": "vertical",
+        },
+    }
+    invalid = {
+        "tool": "draw_polyline",
+        "arguments": {"points": [[10, 10], [210, 80], [10, 100]], "color": "#FFFFFF"},
+    }
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            response(tool="draw_batch", arguments={"operations": json.dumps([broad])}),
+            circle(),
+            response(tool="draw_batch", arguments={"operations": json.dumps([invalid])}),
+            response(
+                tool="draw_polyline",
+                arguments={"points": [[10, 10], [199, 80]], "color": "#FFFFFF"},
+            ),
+            response("Local repairs"),
+            submit("STOP", 2),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert result.rounds == 2
+    assert image_in(captured[3]) == image_in(captured[4])
+    assert image_in(captured[5]) == image_in(captured[6])
+    assert "draw_batch" not in {t["function"]["name"] for t in captured[4]["tools"]}
+    assert "draw_batch" in {t["function"]["name"] for t in captured[5]["tools"]}
+    assert "draw_batch" not in {t["function"]["name"] for t in captured[6]["tools"]}
+    assert "refinement_budget" in json.dumps(captured[3]["messages"])
+    assert "14000 net pixels remaining" in json.dumps(captured[4]["messages"])
+    assert "Outside interior vertex indices" in json.dumps(captured[6]["messages"])
+    metrics = summary(result.path)["rounds"][1]["painter"]
+    assert metrics["tool_errors"] == 2
+    assert metrics["refinement_budget"]["changed_pixels"] <= 14000
+    assert verify_run(result.path)["rounds"] == 2

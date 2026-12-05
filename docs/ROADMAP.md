@@ -50,3 +50,5 @@ Phase 07 follow-up: 356-test CI passed; next owner runs reached round 2. Targete
 Phase 07 follow-up: actual two-round execution verified but quality regressions observed; bounded prior-image comparison, repair context and failed-call accounting added. Current-head CI and local visual validation pending; no merge or Phase 08 work.
 
 Phase 07 engineering closure: prior 360-test CI passed; owner latest medium completed cleanly with two rounds but weak artwork. Runtime provenance, fresh checkpoints and completion/trace integrity verifier added, with regression cases. Current-head CI and local verification pending. Owner approval required before merge.
+
+Phase 07 follow-up: explicit refinement pixel-budget context, direct-only recovery after a rejected oversized batch, and interior polyline diagnostics. Prior 375-test CI passed; latest CI and live acceptance pending. No merge or Phase 08 work.

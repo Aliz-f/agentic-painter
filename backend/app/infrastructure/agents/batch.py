@@ -317,6 +317,12 @@ class BatchGuard:
                 ),
             }
 
+    def pause_for_recovery(self) -> None:
+        """A policy rejection is not a batch transport failure."""
+        with self._lock:
+            if self._recovery_request and not self._disabled:
+                self._pause_next_request = True
+
     def filter_request(self, request: Any) -> None:
         """Offer a direct-only recovery request, retaining the permanent breaker."""
         with self._lock:

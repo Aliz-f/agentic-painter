@@ -66,3 +66,5 @@ flowchart LR
 - Phase 07 visual follow-up: analyze owner medium and in-progress hard artifacts; add previous reviewed image comparison to Critic, targeted repair/geometry guidance, prior review and tool metrics, native dispatch error accounting and transient failed batch pruning. Preserve exact current snapshot, strict validation, native termination and full logs. Current-head CI and real model retest pending.
 
 - Phase 07 engineering closure: record runtime/prompt/source fingerprints, checkpoint progress, reject summary-only first turn, count blocked invocations, distinguish direct provider timeout, verify original numbered PNGs/reviews/trace/summary before completion and expose offline verification CLI. Prior CI 360 tests; final CI and live validation pending.
+
+- Phase 07 follow-up: expose actual refinement pixel budget and projected changes, offer direct-only recovery after oversized batch rejection without penalizing transport breaker, and diagnose interior polyline vertices. Strict clipping and atomicity retained. Prior 375-test CI passed; current-head verification pending.

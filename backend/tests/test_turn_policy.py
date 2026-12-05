@@ -57,7 +57,17 @@ def test_cumulative_preview_blocks_several_individually_small_edits():
     canvas.draw_batch([first])
     guard.observe({"status": "ok"}, [first])
     before = canvas.png_bytes()
-    assert guard.authorize([second])["stage"] == "turn_guard"
+    rejection = guard.authorize([second])
+    assert rejection["stage"] == "turn_guard"
+    assert rejection["guard_reason"] == "refinement_pixel_budget"
+    assert rejection["projected_changed_pixels"] == 20000
+    assert rejection["refinement_budget"] == {
+        "limit_pixels": 14000,
+        "changed_pixels": 10000,
+        "remaining_net_pixels": 4000,
+        "limit_fraction": 0.35,
+    }
+    assert "4000 net pixels remaining" in rejection["message"]
     assert canvas.png_bytes() == before
     assert significant_change(guard.initial_png, before) == 0.25
 

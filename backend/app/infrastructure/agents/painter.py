@@ -253,8 +253,11 @@ def build_painter(
         return None
 
     def after_tool_callback(tool, args, tool_context, tool_response):
-        if tool.name == "draw_batch" and tool_response.get("stage") != "turn_guard":
-            return guard.observe(tool_response)
+        if tool.name == "draw_batch":
+            if tool_response.get("guard_reason") == "refinement_pixel_budget":
+                guard.pause_for_recovery()
+            elif tool_response.get("stage") != "turn_guard":
+                return guard.observe(tool_response)
         return None
 
     return LlmAgent(
