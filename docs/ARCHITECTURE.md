@@ -1,0 +1,57 @@
+# Architecture v1.0 — proposed for freeze
+
+## Decisions
+Client–server monorepo; lightweight Clean Architecture and modular monolith backend; Generator–Critic via ADK LoopAgent; component-based frontend; REST and SSE; SQLite plus local file storage; two local Compose services. No Nginx, production deployment, external broker or microservices.
+
+```mermaid
+flowchart TD
+  B[Browser localhost:5173] --> V
+  subgraph Local Docker Compose
+    V[React + TypeScript + Vite]
+    V -->|REST and SSE via Vite proxy| A[FastAPI + Uvicorn]
+    A --> M[Application run service]
+    M --> E[ADK adapter: Runner + LoopAgent]
+    E --> P[Painter LlmAgent]
+    E --> C[Critic LlmAgent]
+    P --> D[Pillow drawing tools]
+    D --> X[Isolated canvas]
+    X -->|PNG parts| P
+    X -->|PNG parts| C
+    E --> O[Event and snapshot adapters]
+    O --> S[(SQLite + PNGs + logs in bind mount)]
+  end
+  P --> L[LiteLLM]
+  C --> L
+  L --> G[Lehmus AI Gemma 4 via campus or VPN]
+  CLI[CLI entry point] --> M
+```
+
+## Dependency rules
+Domain defines run/round/feedback/events and invariants; application defines use cases and ports; infrastructure implements ADK, Pillow, SQLite/files and events; presentation holds CLI and API. Domain/application do not import FastAPI, ADK or concrete storage. A composition root wires implementations. Keep interfaces small; no speculative abstraction.
+
+```mermaid
+flowchart LR
+  P[Presentation] --> A[Application]
+  A --> D[Domain]
+  I[Infrastructure] --> A
+  I --> D
+  R[Composition root] --> I
+  R --> P
+```
+
+## Proposed layout
+- backend/app/domain, application, infrastructure/{agents,canvas,persistence,events}, presentation/{api,cli}, config.py, main.py
+- backend/prompts, backend/tests, backend/requirements.txt, backend/Dockerfile
+- frontend/src/{components,features,pages,hooks,services,types}, frontend/Dockerfile
+- docs/, scripts/, .github/workflows/, examples/ (sanitized evidence), data/ (ignored local state), compose.yaml, .env.example, README.md, AGENTS.md.
+
+## Runtime
+A run factory constructs fresh agents, canvas, session and run-specific callbacks/tools. Start a single Runner invocation; consume events for logging only. ADK controls all turns. Painter completion snapshot is saved before Critic evaluation; Critic reads that exact snapshot. Prefer current image plus latest feedback rather than accumulating stale images in model context; retain full transcript outside model context. Pinned API signatures and actual LiteLLM image conversion must be verified before implementation freeze of adapter details.
+
+Single Uvicorn worker, one active run, in-process task owned by run service (not SSE connection). Persist event before publishing; replay using event ID. Browser disconnect never stops run. Restart marks unfinished runs interrupted; no automatic continuation. Unexpected errors stop with failed status; no fabricated feedback.
+
+## Local deployment
+Frontend Vite binds 0.0.0.0 inside container, publish 127.0.0.1:5173 only; proxy /api to http://backend:8000. Backend Uvicorn binds internal 0.0.0.0:8000; no host port necessary. Backend receives LEHMUS_API_KEY from ignored .env; never expose to frontend. Bind mount ./data to backend data directory. Compose health check and frontend startup dependency; no production reverse proxy. CLI can run locally or through compose run backend with explicit CLI command. Verify VPN/DNS from backend container.
+
+## Freeze policy
+Review this baseline and requirements in PR. Merge to main constitutes architecture v1.0 approval; subsequent meaningful changes require a small ADR and PR. Exact third-party versions beyond course pins, callbacks, provider timeouts and Figma layout remain implementation validation decisions.

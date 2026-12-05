@@ -1,0 +1,35 @@
+# Agentic Painter — Project specification v1.0-draft
+
+Status: proposed baseline; freeze only after review and merge of planning PR. Source of mandatory requirements: Assignment 3 instructions supplied by the course. Additional requirements: local UI, Figma design, Docker Compose, PR workflow, CI/CD and economical Codex use.
+
+## Purpose
+Build an autonomous two-agent digital painting studio that demonstrates tool use, multimodal evaluation, and feedback-driven refinement. The CLI must independently satisfy the assignment. The local web interface is an extension of the same engine, not another orchestrator.
+
+## Scope and priorities
+- P0 (assignment): Python >=3.11; google-adk==2.14.1; litellm==1.109.1; both LlmAgents use Lehmus Gemma 4 31B (openai/jwwqblcgkizlhxjjbkcp), API base https://api.lehmus-ai.oulu.fi/v1; actual PNG input to both; 200x200 persistent RGB canvas; at least three drawing tools; exact Painter then Critic order per round; Critic-only normal early exit or 30 rounds; ADK-native orchestration; immutable numbered PNGs, full visible conversation and README with actual observations.
+- P1 (local application): modular Python backend, CLI, FastAPI REST/SSE, SQLite metadata, local files, React/TypeScript/Vite, Figma-designed UI, Docker Compose with two containers, run history, round selection, live progress, feedback and tool events, export.
+- P2 (after P0/P1): quality chart (subjective scores), image comparison, metrics, optional GIF. No production hosting, Nginx, auth service, Redis, broker, Kubernetes or cloud deployment.
+
+## Default subject
+Create a stylized winter landscape featuring green northern lights across a dark blue night sky, a moon, snow-covered mountains, pine trees and a partially frozen lake reflecting the aurora. Use harmonious colors, layered geometric shapes and a balanced composition.
+User can supply another subject at run start. No pre-drawn artwork, subject-specific drawing functions or hardcoded refinement sequence.
+
+## System behavior
+```mermaid
+flowchart TD
+  U[Subject via CLI or web] --> R[Initialize isolated run and blank canvas]
+  R --> P[Painter: inspect current PNG and feedback]
+  P --> T[Generic drawing tools]
+  T --> S[Save round PNG]
+  S --> C[Critic: inspect actual PNG]
+  C --> D{Critic requests stop?}
+  D -- Yes --> F[Finalize outputs]
+  D -- No --> L{30 rounds reached?}
+  L -- Yes --> F
+  L -- No --> P
+```
+
+## Acceptance and constraints
+P0 complete only after real model execution on campus/VPN, evidence of both multimodal requests, actionable feedback applied in later rounds, valid saved images, final stop reason and full conversation. A failed/interrupted run is not successful completion. Do not fabricate model responses or images. CI mocks are evidence of software behavior, not model quality. Do not include secrets in code, prompts, logs, images, CI or exported bundles. External inference still needs network access even though the app is local.
+
+See [requirements](REQUIREMENTS.md), [architecture](ARCHITECTURE.md), [agents](AGENTS.md), [API](API.md), [data](DATA_MODEL.md), [testing](TESTING.md), [roadmap](ROADMAP.md), [development workflow](DEVELOPMENT.md).

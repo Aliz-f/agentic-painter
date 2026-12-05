@@ -1,0 +1,45 @@
+# Agent design and multimodal contracts
+
+## Pattern
+Generator–Critic (Evaluator–Optimizer). Both agents use Google ADK LlmAgent, same Lehmus Gemma model via LiteLlm. The root LoopAgent has ordered sub_agents [Painter, Critic], max_iterations=30. Neither API nor CLI manually loops over agent calls. Runner event iteration is only observation.
+
+```mermaid
+sequenceDiagram
+  participant A as ADK LoopAgent
+  participant P as Painter
+  participant X as Canvas and snapshots
+  participant C as Critic
+  loop Up to 30 rounds
+    A->>P: Subject, latest feedback, current PNG
+    P->>X: Validated generic drawing calls
+    X-->>P: Tool results and current visual context
+    P->>X: End-of-turn snapshot callback
+    A->>C: Subject and exact saved PNG
+    C-->>A: Strengths, issues, suggestions, decision
+    alt Critic requests stop
+      C->>A: ADK exit_loop
+    else Continue
+      A->>P: Latest feedback next round
+    end
+  end
+```
+
+## Painter instruction contract
+Role: create and refine 200x200 artwork using tools only. Inspect image, respect coordinate system (0..199, origin top-left), apply specific feedback while preserving strengths, choose shapes/colors independently, use multiple-pixel operations, summarize changes after tools. Never stop workflow or impersonate Critic. Do not reset canvas unless needed for explicit feedback.
+
+## Tool proposal
+- fill_background(color): uniform RGB fill; use sparingly after round 1.
+- draw_line(x1,y1,x2,y2,color,width): line pixels.
+- draw_rectangle(x1,y1,x2,y2,color): filled rectangle.
+- draw_ellipse(x1,y1,x2,y2,color): filled ellipse.
+- draw_polygon(points,color): filled polygon; bounded point list.
+- draw_gradient(x1,y1,x2,y2,start_color,end_color,direction): rectangular color transition.
+Validate all coordinates, bounding order, RGB hex, widths and list limits; reject malformed calls without mutating canvas. Return clear success/error. Tools implement generic primitives only, not whole scenes. Restrict Painter to drawing tools; Critic gets only stop capability, no drawing.
+
+## Vision and state
+Each model call that needs vision receives current PNG bytes as google.genai.types.Part with inline_data (image/png); inject via ADK callback or equivalent supported native mechanism. Critic sees same bytes as saved round snapshot; Painter sees blank canvas first, then current canvas, including updates during tool calls as feasible. Validate image payload through adapter test and actual Lehmus probe; no text-only/base64-text surrogate. Preserve latest feedback in ADK session state; initialize before first turn. Keep images out of textual prompts and logs. Verify exact callbacks and LiteLLM conversion against pinned versions; avoid stale images/context growth.
+
+## Critic instruction contract
+Assess actual image against subject, completeness, composition, colors, clarity, detail and prior feedback. Give specific location/color/action suggestions, list strengths and issues, avoid arbitrary perfectionism. Decide CONTINUE or STOP independently; if satisfactory, record final assessment then call exit_loop (or a Critic-only ADK tool that escalates after storing assessment if built-in behavior cannot preserve it). No forced minimum rounds or predetermined approval. At cap, retain final Critic assessment even if CONTINUE. Ensure stop tool does not discard final feedback; validate with integration test.
+
+Feedback fields: round_number, strengths (list), issues (list), suggestions (list), decision (CONTINUE/STOP), optional score 0..10, rationale. Use schema validation or structured tool arguments compatible with pinned ADK; malformed feedback is explicit and must not silently count as STOP. Store raw visible response as evidence. Optional score is subjective and never sole stopping gate.
