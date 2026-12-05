@@ -1,6 +1,6 @@
 # Verification strategy and acceptance gates
 
-Tests are specified before implementation; test status is not yet executed. Deterministic CI uses a fake ADK-compatible model/adapter and fixtures, no Lehmus credentials, no paid inference, no Codex. Real provider behavior needs explicit local validation via university network/VPN.
+Tests are specified before implementation. Phase 02 offline CI passed; Phase 03 implements T01 in the canvas test suite; consult [project state](PROJECT_STATE.md) for verified results. Deterministic CI uses a fake ADK-compatible model/adapter and fixtures, no Lehmus credentials, no paid inference, no Codex. Real provider behavior needs explicit local validation via university network/VPN.
 
 ```mermaid
 flowchart TD

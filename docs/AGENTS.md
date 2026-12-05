@@ -27,14 +27,14 @@ sequenceDiagram
 ## Painter instruction contract
 Role: create and refine 200x200 artwork using tools only. Inspect image, respect coordinate system (0..199, origin top-left), apply specific feedback while preserving strengths, choose shapes/colors independently, use multiple-pixel operations, summarize changes after tools. Never stop workflow or impersonate Critic. Do not reset canvas unless needed for explicit feedback.
 
-## Tool proposal
+## Drawing tool contract
 - fill_background(color): uniform RGB fill; use sparingly after round 1.
 - draw_line(x1,y1,x2,y2,color,width): line pixels.
 - draw_rectangle(x1,y1,x2,y2,color): filled rectangle.
 - draw_ellipse(x1,y1,x2,y2,color): filled ellipse.
 - draw_polygon(points,color): filled polygon; bounded point list.
 - draw_gradient(x1,y1,x2,y2,start_color,end_color,direction): rectangular color transition.
-Validate all coordinates, bounding order, RGB hex, widths and list limits; reject malformed calls without mutating canvas. Return clear success/error. Tools implement generic primitives only, not whole scenes. Restrict Painter to drawing tools; Critic gets only stop capability, no drawing.
+The Phase 03 [canvas implementation](CANVAS.md) validates all coordinates, bounding order, RGB hex, widths and list limits; malformed calls do not mutate canvas. Return clear success/error. Tools implement generic primitives only, not whole scenes. Restrict Painter to drawing tools; Critic gets only stop capability, no drawing.
 
 ## Vision and state
 Each model call that needs vision receives current PNG bytes as google.genai.types.Part with inline_data (image/png); inject via ADK callback or equivalent supported native mechanism. Critic sees same bytes as saved round snapshot; Painter sees blank canvas first, then current canvas, including updates during tool calls as feasible. Validate image payload through adapter test and actual Lehmus probe; no text-only/base64-text surrogate. Preserve latest feedback in ADK session state; initialize before first turn. Keep images out of textual prompts and logs. Verify exact callbacks and LiteLLM conversion against pinned versions; avoid stale images/context growth.

@@ -1,0 +1,66 @@
+# Temporary phase branch workflow. Remove before opening the PR.
+name: Bootstrap Phase 03 lock
+on:
+  push:
+    branches: [feat/phase-03-canvas]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/feat/phase-03-canvas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.10.0'
+      - name: Resolve lock and export
+        run: |
+          uv lock
+          uv export --locked --format requirements-txt --no-dev --no-emit-project --no-hashes --no-header --output-file requirements.txt
+      - run: uv sync --locked
+      - name: Format new canvas files
+        run: uv run --locked ruff format app/infrastructure/canvas tests/test_canvas.py tests/test_canvas_tools.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-03-generated
+          path: |
+            backend/uv.lock
+            backend/requirements.txt
+            backend/app/infrastructure/canvas/*.py
+            backend/tests/test_canvas.py
+            backend/tests/test_canvas_tools.py
+          if-no-files-found: error
+          retention-days: 7
+  commit-generated:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-03-generated
+          path: backend
+      - name: Commit only generated dependency and formatted phase files
+        run: |
+          git add backend/uv.lock backend/requirements.txt backend/app/infrastructure/canvas/*.py backend/tests/test_canvas.py backend/tests/test_canvas_tools.py
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: regenerate uv lock and format canvas files"
+          git push origin HEAD:refs/heads/feat/phase-03-canvas
