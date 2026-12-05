@@ -1,0 +1,246 @@
+import asyncio
+import base64
+import json
+from io import BytesIO
+
+import pytest
+from google.adk.agents import LlmAgent
+from google.adk.models.lite_llm import LiteLLMClient
+from litellm import ModelResponse
+from PIL import Image
+
+from app.infrastructure.agents.painter import (
+    PainterError,
+    PainterRequest,
+    build_painter,
+    drawing_tools,
+    tool_budget,
+    PainterLimitError,
+)
+from app.infrastructure.canvas import Canvas
+from app.infrastructure.canvas.engine import DRAWING_NAMES
+from app.painter_demo import run_painter
+
+BATCH = [
+    {"tool": "fill_background", "arguments": {"color": "#0000FF"}},
+    {
+        "tool": "draw_ellipse",
+        "arguments": {"x1": 50, "y1": 50, "x2": 150, "y2": 150, "color": "#FF0000"},
+    },
+]
+
+
+def response(content=None, *, tool=None, arguments=None, call_id="draw1"):
+    message = {"role": "assistant", "content": content}
+    if tool:
+        message["tool_calls"] = [
+            {
+                "id": call_id,
+                "type": "function",
+                "function": {"name": tool, "arguments": json.dumps(arguments)},
+            }
+        ]
+    return ModelResponse(
+        choices=[
+            {
+                "index": 0,
+                "message": message,
+                "finish_reason": "tool_calls" if tool else "stop",
+            }
+        ]
+    )
+
+
+def fake_provider(monkeypatch, replies):
+    captured = []
+    remaining = iter(replies)
+
+    async def complete(self, model, messages, tools, **kwargs):
+        captured.append(
+            {
+                "messages": [m if isinstance(m, dict) else m.model_dump() for m in messages],
+                "tools": tools,
+            }
+        )
+        return next(remaining)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+    return captured
+
+
+def image_in(call):
+    blocks = [
+        block
+        for message in call["messages"]
+        if isinstance(message.get("content"), list)
+        for block in message["content"]
+        if block.get("type") == "image_url"
+    ]
+    assert len(blocks) == 1
+    uri = blocks[0]["image_url"]["url"]
+    assert uri.startswith("data:image/png;base64,")
+    return base64.b64decode(uri.split(",", 1)[1])
+
+
+def pixel(png, xy):
+    with Image.open(BytesIO(png)) as image:
+        assert image.size == (200, 200)
+        assert image.mode == "RGB"
+        return image.getpixel(xy)
+
+
+def test_painter_factory(settings):
+    canvas = Canvas()
+    agent = build_painter(settings, canvas)
+    assert isinstance(agent, LlmAgent)
+    assert agent.name == "painter"
+    assert agent.model.model == settings.model_id
+    assert agent.disallow_transfer_to_parent and agent.disallow_transfer_to_peers
+    assert agent.output_key == "painter_summary"
+    assert agent.before_model_callback
+    assert [tool.name for tool in agent.tools] == [*DRAWING_NAMES, "draw_batch"]
+    assert canvas.revision == 0
+    assert "persistent" in agent.instruction
+
+
+def test_batch_can_be_disabled(settings):
+    agent = build_painter(settings, Canvas(), enable_batch=False)
+    assert [tool.name for tool in agent.tools] == list(DRAWING_NAMES)
+
+
+@pytest.mark.parametrize("subject", ["", "   ", "a" * 2001, None])
+def test_subject_validation(subject):
+    with pytest.raises(ValueError):
+        PainterRequest(subject)
+
+
+def test_request_carries_optional_guidance():
+    request = PainterRequest("A landscape", "Ink", "Add contrast")
+    message = request.message()
+    assert message.role == "user"
+    assert json.loads(message.parts[0].text) == {
+        "subject": "A landscape",
+        "style": "Ink",
+        "feedback": "Add contrast",
+    }
+
+
+def test_demo_tool_budget():
+    callback = tool_budget(1)
+    assert callback(None, {}, None) is None
+    with pytest.raises(PainterLimitError):
+        callback(None, {}, None)
+
+
+def test_run_local_tool_isolation():
+    first, second = Canvas(), Canvas()
+    first_tools, second_tools = drawing_tools(first), drawing_tools(second)
+    first_tools[0].func("#000000")
+    assert first.revision == 1
+    assert second.revision == 0
+    assert second_tools[0].func("#FF0000")["status"] == "ok"
+    assert first.png_bytes() != second.png_bytes()
+
+
+def test_actual_adk_tool_and_updated_image(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="fill_background", arguments={"color": "#0000FF"}),
+            response("Painted the background."),
+        ],
+    )
+    result = asyncio.run(run_painter(settings, PainterRequest("Blue canvas")))
+    assert len(captured) == 2
+    assert result.revision == result.tool_calls == result.successful_tools == 1
+    assert pixel(image_in(captured[0]), (0, 0)) == (255, 255, 255)
+    assert pixel(image_in(captured[1]), (0, 0)) == (0, 0, 255)
+    assert image_in(captured[1]) == result.png
+    assert result.summary == "Painted the background."
+    names = [tool["function"]["name"] for tool in captured[0]["tools"]]
+    assert set(names) == {*DRAWING_NAMES, "draw_batch"}
+    assert len(names) == 15
+    assert any(m["role"] == "tool" for m in captured[1]["messages"])
+    assert [item["kind"] for item in result.trace] == [
+        "message",
+        "tool_call",
+        "tool_result",
+        "message",
+    ]
+
+
+def test_actual_adk_nested_batch_schema_and_execution(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": BATCH}),
+            response("Created two layers."),
+        ],
+    )
+    result = asyncio.run(run_painter(settings, PainterRequest("A red circle on blue")))
+    batch = next(t["function"] for t in captured[0]["tools"] if t["function"]["name"] == "draw_batch")
+    schema = batch["parameters"]
+    operations = schema["properties"]["operations"]
+    assert operations["type"].lower() == "array"
+    item = operations["items"]
+    if "$ref" in item:
+        item = schema["$defs"][item["$ref"].split("/")[-1]]
+    assert {"tool", "arguments"} <= set(item["properties"])
+    assert set(item["required"]) >= {"tool", "arguments"}
+    assert result.revision == result.successful_tools == 1
+    assert pixel(result.png, (0, 0)) == (0, 0, 255)
+    assert pixel(result.png, (100, 100)) == (255, 0, 0)
+    assert image_in(captured[1]) == result.png
+
+
+def test_invalid_batch_rolls_back_and_model_can_retry(monkeypatch, settings):
+    bad = [BATCH[0], {"tool": "draw_batch", "arguments": {"operations": []}}]
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": bad}),
+            response(tool="fill_background", arguments={"color": "#FF0000"}, call_id="draw2"),
+            response("Corrected the operation."),
+        ],
+    )
+    result = asyncio.run(run_painter(settings, PainterRequest("Red canvas")))
+    assert image_in(captured[0]) == image_in(captured[1])
+    assert result.tool_calls == 2
+    assert result.successful_tools == result.revision == 1
+    assert pixel(result.png, (0, 0)) == (255, 0, 0)
+    assert any(
+        item["kind"] == "tool_result" and item["result"].get("status") == "error"
+        for item in result.trace
+    )
+
+
+@pytest.mark.parametrize(
+    "replies",
+    [
+        [response("I painted it.")],
+        [
+            response(tool="fill_background", arguments={"color": "#FFFFFF"}),
+            response("No change."),
+        ],
+        [
+            response(tool="fill_background", arguments={"color": "#000000"}),
+            response(""),
+        ],
+    ],
+)
+def test_incomplete_turn_not_successful(monkeypatch, settings, replies):
+    fake_provider(monkeypatch, replies)
+    with pytest.raises(PainterError):
+        asyncio.run(run_painter(settings, PainterRequest("A painting")))
+
+
+def test_native_model_call_limit(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [response(tool="fill_background", arguments={"color": "#000000"})],
+    )
+    from google.adk.agents.invocation_context import LlmCallsLimitExceededError
+
+    with pytest.raises(LlmCallsLimitExceededError):
+        asyncio.run(run_painter(settings, PainterRequest("A painting"), max_llm_calls=1))
+    assert len(captured) == 1

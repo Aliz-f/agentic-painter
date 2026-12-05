@@ -1,0 +1,123 @@
+"""Reusable Painter agent factory and provider-facing drawing tool declarations."""
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from threading import Lock
+from typing import Any
+
+from google.adk.agents import LlmAgent
+from google.adk.tools import FunctionTool
+from google.genai import types
+from pydantic import BaseModel, ConfigDict
+
+from app.config import Settings
+from app.infrastructure.agents.model import create_model
+from app.infrastructure.agents.vision import make_canvas_callback
+from app.infrastructure.canvas import Canvas, CanvasTools
+from app.infrastructure.canvas.tools import ToolResult
+
+PROMPT_PATH = Path(__file__).resolve().parents[3] / "prompts" / "painter.txt"
+PAINTER_NAME = "painter"
+
+
+class PainterError(RuntimeError):
+    """Painter execution did not produce a valid completed turn."""
+
+
+class PainterLimitError(PainterError):
+    """Standalone Painter tool-call budget was exhausted."""
+
+
+@dataclass(frozen=True)
+class PainterRequest:
+    """Artwork task data; later Critic feedback can use this same contract."""
+
+    subject: str
+    style: str = ""
+    feedback: str = ""
+
+    def __post_init__(self) -> None:
+        for name, limit in (("subject", 2000), ("style", 1000), ("feedback", 4000)):
+            value = getattr(self, name)
+            if not isinstance(value, str) or len(value) > limit:
+                raise ValueError(f"{name} must be a string of at most {limit} characters.")
+        if not self.subject.strip():
+            raise ValueError("subject must not be blank.")
+
+    def message(self) -> types.Content:
+        return types.Content(
+            role="user",
+            parts=[types.Part(text=json.dumps(asdict(self), ensure_ascii=False))],
+        )
+
+
+class BatchOperation(BaseModel):
+    """One named primitive and its arguments, validated by the canvas engine."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    tool: str
+    arguments: dict[str, Any]
+
+
+def drawing_tools(canvas: Canvas, *, enable_batch: bool = True) -> list[FunctionTool]:
+    """Bind all generic primitives and an explicit nested batch schema to this run."""
+    tools = CanvasTools(canvas)
+    functions = [FunctionTool(fn) for fn in tools.functions() if fn.__name__ != "draw_batch"]
+    if enable_batch:
+
+        def draw_batch(operations: list[BatchOperation]) -> ToolResult:
+            """Apply 1..20 ordered objects with tool and arguments atomically; no nested batches."""
+            if not isinstance(operations, list):
+                return {"status": "error", "message": "Batch requires a list of operations."}
+            # ADK may preprocess nested objects into Pydantic instances. Retain the
+            # same canvas contract for raw dictionaries and reject invalid values there.
+            raw = [
+                op.model_dump() if isinstance(op, BatchOperation) else op for op in operations
+            ]
+            return tools.draw_batch(raw)
+
+        functions.append(FunctionTool(draw_batch))
+    return functions
+
+
+def tool_budget(max_tool_calls: int):
+    """A demo-scoped ADK before-tool guard; not the future per-round loop policy."""
+    count = 0
+    lock = Lock()
+
+    def before_tool_callback(tool, args, tool_context):
+        nonlocal count
+        with lock:
+            if count >= max_tool_calls:
+                raise PainterLimitError("Painter tool-call limit exceeded.")
+            count += 1
+        return None
+
+    return before_tool_callback
+
+
+def build_painter(
+    settings: Settings,
+    canvas: Canvas,
+    *,
+    enable_batch: bool = True,
+    max_tool_calls: int | None = None,
+) -> LlmAgent:
+    """Construct a fresh run-local agent; no drawing or provider requests here."""
+    if max_tool_calls is not None and (
+        type(max_tool_calls) is not int or not 1 <= max_tool_calls <= 300
+    ):
+        raise ValueError("max_tool_calls must be an integer in 1..300.")
+    return LlmAgent(
+        name=PAINTER_NAME,
+        description="Creates and refines actual 200x200 artwork using drawing tools.",
+        model=create_model(settings),
+        instruction=PROMPT_PATH.read_text(encoding="utf-8"),
+        tools=drawing_tools(canvas, enable_batch=enable_batch),
+        before_model_callback=make_canvas_callback(canvas.png_bytes),
+        before_tool_callback=tool_budget(max_tool_calls) if max_tool_calls is not None else None,
+        disallow_transfer_to_parent=True,
+        disallow_transfer_to_peers=True,
+        output_key="painter_summary",
+    )
