@@ -12,7 +12,7 @@ flowchart LR
 ## Phase 03 — canvas engine (pending review/merge)
 - Add a run-local 200x200 RGB Pillow canvas with immutable PNG snapshots, revision tracking, six generic drawing primitives and atomic validation.
 - Add typed, JSON-friendly drawing tool adapter and offline tests for pixel output, invalid inputs, isolation and tool contracts.
-- Declare Pillow as a direct runtime dependency; regenerate lock/export and verify CI before merge.
+- Declare Pillow as a direct runtime dependency; [regenerated lock/export](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) pins Pillow 13.0.0 and preserves both course pins; temporary branch-scoped workflow removed. Verify regular CI before merge.
 - [Canvas documentation](docs/CANVAS.md).
 
 ## Phase 02 — foundation (merged 2026-12-05)

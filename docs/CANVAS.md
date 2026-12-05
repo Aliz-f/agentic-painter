@@ -49,6 +49,9 @@ sequenceDiagram
   end
 ```
 
+## Dependency management
+Pillow is a direct runtime dependency with range >=11,<14 and version 13.0.0 in the generated lock/export. [GitHub Actions](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) regenerated both files using canonical uv 0.10.0 and formatted the new Python files. The temporary write-enabled phase workflow was removed before opening the PR.
+
 ## Verification
 Tests decode actual PNG bytes with Pillow and assert dimensions, RGB mode, exact pixels, boundary behavior, gradient endpoints and midpoint, layering, snapshot immutability, run isolation, invalid arguments and JSON tool responses. Test registry names and signatures. Run from backend/:
 

@@ -6,7 +6,7 @@ Updated: 2026-12-05 | Repository: Aliz-f/agentic-painter | Architecture baseline
 - Phase 00 specification [PR #1](https://github.com/Aliz-f/agentic-painter/pull/1) reviewed by owner, documentation CI [passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427), squash merged to main (067d87f498ae663df46c496fdb938fe68774ca63).
 - Phase 01 [PR #2](https://github.com/Aliz-f/agentic-painter/pull/2) reviewed, [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47513172192), squash merged (daf6ac020e55e2f8c34e6c8c971ea37137eebb71); architecture frozen.
 - Phase 02 [PR #3](https://github.com/Aliz-f/agentic-painter/pull/3) squash merged (6a2836378bb41b3822296125336a2c7db0b3077b); [final CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47545280854) on uv 0.10.0 and 0.13.13 (18 offline tests). Provider settings are environment-driven; .env.example is blank; live Lehmus text probe remains outstanding.
-- Phase 03 branch feat/phase-03-canvas: fixed-size Pillow canvas, six drawing primitives, typed tool adapter, PNG snapshot bytes and offline tests. Pillow added as a direct runtime dependency; lock regeneration and CI pending. No Painter, Critic, frontend or actual AI artwork exists.
+- Phase 03 branch feat/phase-03-canvas: fixed-size Pillow canvas, six drawing primitives, typed tool adapter, PNG snapshot bytes and offline tests. Pillow added as a direct runtime dependency (locked to 13.0.0); [lock/export regeneration and Ruff formatting passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080), commit d0229a1. Regular CI and PR review remain the merge gate. No Painter, Critic, frontend or actual AI artwork exists.
 
 ```mermaid
 flowchart LR
