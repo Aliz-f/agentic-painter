@@ -110,7 +110,9 @@ class PainterTurnPolicy:
                     elif other:
                         reason = "A full-canvas background must precede all other drawing."
                     else:
-                        reason = "At most two initial full-canvas background operations are allowed."
+                        reason = (
+                            "At most two initial full-canvas background operations are allowed."
+                        )
                     return self.reject(
                         f"Full-canvas restart blocked at operation {index} "
                         f"({operation['tool']}). {reason} "
