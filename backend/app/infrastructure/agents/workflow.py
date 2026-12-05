@@ -92,6 +92,7 @@ class AdkPaintingEngine:
         canvas = Canvas()
         started = monotonic()
         loop = asyncio.get_running_loop()
+        owner_task = asyncio.current_task()
         global_deadline = loop.time() + request.timeout_seconds
         watchdog = None
         deadline_reason = "timeout"
@@ -157,10 +158,21 @@ class AdkPaintingEngine:
         def emit(kind, **payload):
             journal.emit(kind, number, **payload)
 
+        def cancelling():
+            return (watchdog is not None and watchdog.expired()) or (
+                owner_task is not None and owner_task.cancelling() > 0
+            )
+
+        def ensure_active():
+            if watchdog is not None and watchdog.expired():
+                raise TimeoutError(deadline_reason)
+            if owner_task is not None and owner_task.cancelling():
+                raise asyncio.CancelledError
+
         def arm_watchdog(author=None):
             """Cancel the single native invocation if an in-flight turn stalls."""
             nonlocal deadline_reason
-            if watchdog is None:
+            if watchdog is None or cancelling():
                 return
             deadline, reason = global_deadline, "timeout"
             if author is not None:
@@ -205,6 +217,7 @@ class AdkPaintingEngine:
         def before_painter(context):
             nonlocal number, stage, snapshot, painter_summary, turn_requests
             nonlocal turn_started, painter_end_reason, painter_metrics, turn_deadline
+            ensure_active()
             if stage != "ready" or number >= MAX_ROUNDS or escalated:
                 raise WorkflowError("Unexpected Painter turn.")
             if number and (review is None or review["decision"] != "CONTINUE"):
@@ -230,6 +243,8 @@ class AdkPaintingEngine:
 
         def after_painter(context):
             nonlocal snapshot, stage, painter_summary, painter_metrics
+            if cancelling():
+                return None
             record_latency()
             arm_watchdog()
             if stage != "painting":
@@ -318,9 +333,11 @@ class AdkPaintingEngine:
             painter_model = painter.before_model_callback
             critic_model = critic.before_model_callback
             critic_before = critic.before_agent_callback
+            critic_after = critic.after_agent_callback
 
             def painter_request(context, llm_request):
                 nonlocal painter_end_reason
+                ensure_active()
                 record_latency()
                 png = canvas.png_bytes()
                 if turn_requests:
@@ -415,6 +432,7 @@ class AdkPaintingEngine:
 
             def before_critic(context):
                 nonlocal stage, turn_requests, turn_started, turn_deadline
+                ensure_active()
                 if stage != "snapshot_saved":
                     raise WorkflowError("Critic must follow a completed Painter turn.")
                 stage = "reviewing"
@@ -424,7 +442,13 @@ class AdkPaintingEngine:
                 emit("turn_start", author=CRITIC_NAME)
                 return critic_before(context)
 
+            def after_critic(context):
+                if cancelling():
+                    return None
+                return critic_after(context)
+
             def critic_request(context, llm_request):
+                ensure_active()
                 record_latency()
                 if turn_requests >= request.max_critic_calls:
                     raise WorkflowLimitError("critic_call_limit")
@@ -438,6 +462,7 @@ class AdkPaintingEngine:
             painter.after_agent_callback = after_painter
             painter.before_model_callback = painter_request
             critic.before_agent_callback = before_critic
+            critic.after_agent_callback = after_critic
             critic.before_model_callback = critic_request
             workflow = LoopAgent(
                 name="painting_workflow", sub_agents=[painter, critic], max_iterations=MAX_ROUNDS
@@ -455,6 +480,7 @@ class AdkPaintingEngine:
                     )
                 ) as events:
                     async for event in events:
+                        ensure_active()
                         if event.error_code == "LlmCallsLimitExceededError":
                             raise WorkflowLimitError("model_call_limit")
                         if event.error_code or event.error_message:
@@ -502,6 +528,7 @@ class AdkPaintingEngine:
                             accept_review(stored, bool(event.actions.escalate))
                         elif event.actions.escalate:
                             raise WorkflowError("Escalation without a validated Critic review.")
+            ensure_active()
             final_session = await sessions.get_session(
                 app_name=APP_NAME, user_id=USER_ID, session_id=session.id
             )
@@ -542,6 +569,11 @@ class AdkPaintingEngine:
             status("interrupted", reason)
             raise
         except Exception as exc:
+            if watchdog is not None and watchdog.expired():
+                journal.png_file("partial.png", canvas.png_bytes())
+                emit("run_end", status="interrupted", reason=deadline_reason)
+                status("interrupted", deadline_reason)
+                raise TimeoutError(deadline_reason) from exc
             journal.png_file("partial.png", canvas.png_bytes())
             emit("run_end", status="failed", reason=type(exc).__name__)
             status("failed", type(exc).__name__)
