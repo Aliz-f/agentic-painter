@@ -1,0 +1,207 @@
+"""Read-only verification of the original local painting evidence bundle."""
+
+import json
+from hashlib import sha256
+from importlib.metadata import version
+from pathlib import Path
+from platform import python_version
+
+from app.domain.painting import MAX_ROUNDS
+from app.infrastructure.agents.vision import png_part, snapshot_sha256
+from app.infrastructure.agents.workflow_journal import CONVERSATION_KINDS
+
+EVIDENCE_VERSION = 1
+
+
+class EvidenceError(ValueError):
+    """The evidence is incomplete or internally inconsistent."""
+
+
+def require(condition, message):
+    if not condition:
+        raise EvidenceError(message)
+
+
+def provenance(painter_instruction: str, critic_instruction: str) -> dict:
+    """Fingerprint source and effective prompts without capturing secrets or host paths."""
+    root = Path(__file__).resolve().parents[3]
+    sources = sorted(
+        [*(root / "app").rglob("*.py"), *(root / "prompts").glob("*.txt")]
+    )
+    digest = sha256()
+    for path in sources:
+        name = path.relative_to(root).as_posix().encode()
+        digest.update(name + b"\0" + sha256(path.read_bytes()).digest())
+    return {
+        "source_sha256": digest.hexdigest(),
+        "painter_instruction_sha256": sha256(painter_instruction.encode()).hexdigest(),
+        "critic_instruction_sha256": sha256(critic_instruction.encode()).hexdigest(),
+        "python": python_version(),
+        "packages": {name: version(name) for name in ("google-adk", "litellm", "pillow")},
+    }
+
+
+def _read_events(path):
+    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    require(all(isinstance(event, dict) for event in events), "Invalid event object.")
+    return events
+
+
+def verify_run(path: Path, *, manifest=None, pending_completion=False) -> dict:
+    """Verify completed evidence, optionally before committing the terminal event.
+
+    Checks internal consistency and exact bytes, not artistic quality or provider authenticity.
+    Accepts the final manifest in memory only for the engine's pre-completion check.
+    """
+    try:
+        return _verify_run(Path(path), manifest, pending_completion)
+    except EvidenceError:
+        raise
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise EvidenceError("Missing or invalid evidence file/field.") from exc
+
+
+def _verify_run(path, manifest, pending_completion):
+    if manifest is None:
+        manifest = json.loads((path / "summary.json").read_text(encoding="utf-8"))
+    require(manifest["status"] == "completed", "Run is not completed.")
+    rounds = manifest["rounds"]
+    count = manifest["rounds_completed"]
+    require(type(count) is int and 1 <= count <= MAX_ROUNDS, "Invalid completed round count.")
+    require(isinstance(rounds, list) and len(rounds) == count, "Round count mismatch.")
+    require(
+        manifest["active_round"] == count and manifest["active_stage"] == "ready",
+        "Final workflow stage is inconsistent.",
+    )
+    reason = manifest["stop_reason"]
+    require(reason in ("critic_approved", "max_rounds"), "Invalid successful stop reason.")
+    require(
+        reason != "max_rounds" or count == MAX_ROUNDS,
+        "Round cap completion requires exactly 30 rounds.",
+    )
+    events = _read_events(path / "events.jsonl")
+    require(
+        [event["sequence"] for event in events] == list(range(1, len(events) + 1)),
+        "Event sequence is incomplete or out of order.",
+    )
+    terminal = [event for event in events if event["kind"] == "run_end"]
+    if pending_completion:
+        require(not terminal, "Unexpected terminal event before completion.")
+    else:
+        require(
+            len(terminal) == 1
+            and terminal[0] == events[-1]
+            and terminal[0]["status"] == "completed"
+            and terminal[0]["reason"] == reason
+            and terminal[0]["round_number"] == count,
+            "Terminal event disagrees with summary.",
+        )
+        require(not (path / "partial.png").exists(), "Completed run retains a partial image.")
+    conversation = _read_events(path / "conversation.log")
+    require(
+        conversation == [event for event in events if event["kind"] in CONVERSATION_KINDS],
+        "Conversation does not match the visible event trace.",
+    )
+    starts = [event for event in events if event["kind"] == "turn_start"]
+    require(
+        [(event["round_number"], event["author"]) for event in starts]
+        == [(n, author) for n in range(1, count + 1) for author in ("painter", "critic")],
+        "Unexpected native turn order.",
+    )
+    requests = [event for event in events if event["kind"] == "model_request"]
+    require(
+        [event["number"] for event in requests] == list(range(1, len(requests) + 1))
+        and len(requests) == manifest["model_requests_prepared"],
+        "Prepared model request count/order mismatch.",
+    )
+    snapshots = [event for event in events if event["kind"] == "snapshot"]
+    reviews = [event for event in events if event["kind"] == "review"]
+    require(len(snapshots) == len(reviews) == count, "Snapshot/review count mismatch.")
+    require(
+        {file.name for file in path.glob("round_*.png")}
+        == {f"round_{n:03d}.png" for n in range(1, count + 1)}
+        and {file.name for file in path.glob("review_*.json")}
+        == {f"review_{n:03d}.json" for n in range(1, count + 1)},
+        "Numbered artifact set does not match completed rounds.",
+    )
+    previous_hash = None
+    last_review_sequence = 0
+    counted_requests = 0
+    for n, item in enumerate(rounds, start=1):
+        png_name = f"round_{n:03d}.png"
+        review_name = f"review_{n:03d}.json"
+        require(
+            item["round_number"] == n
+            and item["image"] == png_name
+            and item["review"] == review_name,
+            f"Round {n}: invalid numbered artifact references.",
+        )
+        png = (path / png_name).read_bytes()
+        png_part(png)
+        digest = snapshot_sha256(png)
+        review = json.loads((path / review_name).read_text(encoding="utf-8"))
+        snapshot_event, review_event = snapshots[n - 1], reviews[n - 1]
+        painter_start, critic_start = starts[(n - 1) * 2 : n * 2]
+        require(
+            snapshot_event["round_number"] == review_event["round_number"] == n
+            and snapshot_event["author"] == "painter"
+            and review_event["author"] == "critic"
+            and last_review_sequence < painter_start["sequence"]
+            < snapshot_event["sequence"] < critic_start["sequence"] < review_event["sequence"],
+            f"Round {n}: snapshot/review order mismatch.",
+        )
+        require(
+            digest == item["image_sha256"] == review["image_sha256"]
+            == snapshot_event["image_sha256"]
+            and review["round_number"] == n
+            and review == review_event["review"]
+            and review["score"] == item["score"]
+            and review["decision"] == item["decision"],
+            f"Round {n}: saved image or review disagrees with recorded evidence.",
+        )
+        expected_decision = (
+            "STOP" if n == count and reason == "critic_approved" else "CONTINUE"
+        )
+        require(item["decision"] == expected_decision, f"Round {n}: inconsistent decision.")
+        painter_requests = [
+            event for event in requests
+            if event["round_number"] == n and event["author"] == "painter"
+        ]
+        critic_requests = [
+            event for event in requests
+            if event["round_number"] == n and event["author"] == "critic"
+        ]
+        counted_requests += len(painter_requests) + len(critic_requests)
+        require(
+            len(painter_requests) == item["painter"]["model_requests"] > 0
+            and len(critic_requests) == item["critic_model_requests"] > 0,
+            f"Round {n}: model request counts do not match.",
+        )
+        require(
+            all(painter_start["sequence"] < event["sequence"] < snapshot_event["sequence"]
+                for event in painter_requests)
+            and all(critic_start["sequence"] < event["sequence"] < review_event["sequence"]
+                and event["image_sha256"] == digest
+                and (
+                    ("previous_image_sha256" not in event and not manifest.get("evidence_version"))
+                    or event.get("previous_image_sha256") == previous_hash
+                )
+                for event in critic_requests),
+            f"Round {n}: request ordering or image identity mismatch.",
+        )
+        require(
+            [event["turn_request"] for event in painter_requests]
+            == list(range(1, len(painter_requests) + 1))
+            and [event["turn_request"] for event in critic_requests]
+            == list(range(1, len(critic_requests) + 1)),
+            f"Round {n}: turn request sequence mismatch.",
+        )
+        previous_hash = digest
+        last_review_sequence = review_event["sequence"]
+    require(counted_requests == len(requests), "Unexpected model request outside a reviewed turn.")
+    return {
+        "rounds": count,
+        "model_requests": len(requests),
+        "stop_reason": reason,
+        "final_image_sha256": previous_hash,
+    }

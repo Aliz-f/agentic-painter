@@ -7,6 +7,10 @@ from uuid import uuid4
 
 from app.infrastructure.agents.trace import safe_trace
 
+CONVERSATION_KINDS = frozenset(
+    {"message", "tool_call", "tool_result", "review", "painter_handoff", "run_end"}
+)
+
 
 class WorkflowJournal:
     def __init__(self, root: Path, secret: str, *, progress: bool = False):
@@ -54,7 +58,7 @@ class WorkflowJournal:
         )
         with (self.path / "events.jsonl").open("a", encoding="utf-8") as file:
             file.write(json.dumps(entry, allow_nan=False) + "\n")
-        if kind in {"message", "tool_call", "tool_result", "review", "painter_handoff", "run_end"}:
+        if kind in CONVERSATION_KINDS:
             with (self.path / "conversation.log").open("a", encoding="utf-8") as file:
                 file.write(json.dumps(entry, allow_nan=False) + "\n")
         if self.progress and kind in {
@@ -73,9 +77,10 @@ class WorkflowJournal:
                 detail = f"#{entry['number']} (turn #{entry['turn_request']})"
             elif kind == "tool_result":
                 result = entry.get("result", {})
-                detail += f" — {result.get('status', 'unknown')}"
-                if result.get("status") != "ok":
-                    detail += f": {str(result.get('message', ''))[:300]}"
+                state = result.get("status", "error" if "error" in result else "unknown")
+                detail += f" — {state}"
+                if state != "ok":
+                    detail += f": {str(result.get('message', result.get('error', '')))[:300]}"
             elif kind in {"run_end", "painter_handoff"}:
                 detail = entry["reason"]
             print(f"[round {round_number:02d}] {label} {kind}: {detail}", flush=True)

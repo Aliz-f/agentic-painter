@@ -29,7 +29,9 @@ from app.infrastructure.agents.demo_context import (
     drop_failed_batch_exchanges,
     history_text_chars,
 )
+from app.infrastructure.agents.evidence import EVIDENCE_VERSION, provenance, verify_run
 from app.infrastructure.agents.painter import PAINTER_NAME, PainterRequest, build_painter
+from app.infrastructure.agents.trace import safe_trace
 from app.infrastructure.agents.turn_policy import PainterTurnPolicy
 from app.infrastructure.agents.vision import snapshot_sha256
 from app.infrastructure.agents.workflow_journal import WorkflowJournal
@@ -137,49 +139,53 @@ class AdkPaintingEngine:
         stage = "ready"
         escalated = False
         rounds = []
+        run_provenance = None
+
+        def summary_data(value, reason):
+            return {
+                "evidence_version": EVIDENCE_VERSION,
+                "provenance": run_provenance,
+                "batch_enabled": request.enable_batch,
+                "run_id": journal.path.name,
+                "subject": request.subject,
+                "style": request.style,
+                "status": value,
+                "stop_reason": reason,
+                "created_at": created_at,
+                "model_id": self.settings.model_id,
+                "elapsed_seconds": round(monotonic() - started, 3),
+                "model_requests_prepared": requests,
+                "rounds_completed": len(rounds),
+                "active_round": number,
+                "active_stage": stage,
+                "painter_progress": painter_policy.metrics(),
+                "critic_progress": {
+                    "model_requests": critic_requests,
+                    "rejected_reviews": critic_errors,
+                    "last_rejection": last_critic_error,
+                },
+                "rounds": rounds,
+                "limits": {
+                    "max_rounds": MAX_ROUNDS,
+                    "max_llm_calls": request.max_llm_calls,
+                    "timeout_seconds": request.timeout_seconds,
+                    "max_painter_calls": request.max_painter_calls,
+                    "max_refinement_calls": request.max_refinement_calls,
+                    "max_critic_calls": request.max_critic_calls,
+                    "painter_turn_seconds": request.painter_turn_seconds,
+                    "refinement_turn_seconds": request.refinement_turn_seconds,
+                    "critic_turn_seconds": request.critic_turn_seconds,
+                    "model_request_seconds": request.model_request_seconds,
+                    "turn_grace_seconds": 60,
+                    "max_painter_tools": request.max_painter_tools,
+                    "max_painter_primitives": request.max_painter_primitives,
+                    "max_refinement_primitives": request.max_refinement_primitives,
+                    "max_refinement_change": request.max_refinement_change,
+                },
+            }
 
         def status(value, reason):
-            journal.json_file(
-                "summary.json",
-                {
-                    "run_id": journal.path.name,
-                    "subject": request.subject,
-                    "style": request.style,
-                    "status": value,
-                    "stop_reason": reason,
-                    "created_at": created_at,
-                    "model_id": self.settings.model_id,
-                    "elapsed_seconds": round(monotonic() - started, 3),
-                    "model_requests_prepared": requests,
-                    "rounds_completed": len(rounds),
-                    "active_round": number,
-                    "active_stage": stage,
-                    "painter_progress": painter_policy.metrics(),
-                    "critic_progress": {
-                        "model_requests": critic_requests,
-                        "rejected_reviews": critic_errors,
-                        "last_rejection": last_critic_error,
-                    },
-                    "rounds": rounds,
-                    "limits": {
-                        "max_rounds": MAX_ROUNDS,
-                        "max_llm_calls": request.max_llm_calls,
-                        "timeout_seconds": request.timeout_seconds,
-                        "max_painter_calls": request.max_painter_calls,
-                        "max_refinement_calls": request.max_refinement_calls,
-                        "max_critic_calls": request.max_critic_calls,
-                        "painter_turn_seconds": request.painter_turn_seconds,
-                        "refinement_turn_seconds": request.refinement_turn_seconds,
-                        "critic_turn_seconds": request.critic_turn_seconds,
-                        "model_request_seconds": request.model_request_seconds,
-                        "turn_grace_seconds": 60,
-                        "max_painter_tools": request.max_painter_tools,
-                        "max_painter_primitives": request.max_painter_primitives,
-                        "max_refinement_primitives": request.max_refinement_primitives,
-                        "max_refinement_change": request.max_refinement_change,
-                    },
-                },
-            )
+            journal.json_file("summary.json", summary_data(value, reason))
 
         def emit(kind, **payload):
             journal.emit(kind, number, **payload)
@@ -251,6 +257,7 @@ class AdkPaintingEngine:
                 prior_history_chars=prior_history_chars,
                 sent_history_chars=history_text_chars(llm_request.contents),
             )
+            status("running", "in_progress")
 
         def before_painter(context):
             nonlocal number, stage, snapshot, painter_summary, turn_requests
@@ -282,6 +289,7 @@ class AdkPaintingEngine:
             context.state["previous_review"] = review
             context.state["latest_feedback"] = bounded_feedback(review)
             emit("turn_start", author=PAINTER_NAME)
+            status("running", "in_progress")
 
         def after_painter(context):
             nonlocal snapshot, stage, painter_summary, painter_metrics
@@ -294,6 +302,8 @@ class AdkPaintingEngine:
             summary = context.state.get("painter_summary")
             if not isinstance(summary, str) or not summary.strip():
                 raise WorkflowError("Painter ended without a visible summary.")
+            if number == 1 and painter_policy.primitives == 0:
+                raise WorkflowLimitError("painter_no_artwork")
             painter_summary = summary
             png = canvas.png_bytes()
             name = f"round_{number:03d}.png"
@@ -379,6 +389,7 @@ class AdkPaintingEngine:
             )
             painter.instruction += PAINTER_WORKFLOW_GUIDANCE
             critic = build_critic(self.settings, critic_input)
+            run_provenance = provenance(painter.instruction, critic.instruction)
             painter_model = painter.before_model_callback
             critic_model = critic.before_model_callback
             critic_before = critic.before_agent_callback
@@ -502,6 +513,7 @@ class AdkPaintingEngine:
                 turn_started = monotonic()
                 turn_deadline = loop.time() + request.critic_turn_seconds + 60
                 emit("turn_start", author=CRITIC_NAME)
+                status("running", "in_progress")
                 return critic_before(context)
 
             def after_critic(context):
@@ -622,9 +634,14 @@ class AdkPaintingEngine:
                 reason = "max_rounds"
             else:
                 raise WorkflowError("Native workflow ended before STOP or the round cap.")
+            verify_run(
+                journal.path,
+                manifest=safe_trace(summary_data("completed", reason), self.settings.api_key),
+                pending_completion=True,
+            )
+            (journal.path / "partial.png").unlink(missing_ok=True)
             emit("run_end", status="completed", reason=reason)
             status("completed", reason)
-            (journal.path / "partial.png").unlink(missing_ok=True)
             return RunResult(journal.path, number, reason)
         except (
             TimeoutError,
@@ -633,7 +650,7 @@ class AdkPaintingEngine:
             LlmCallsLimitExceededError,
         ) as exc:
             if isinstance(exc, TimeoutError):
-                reason = deadline_reason
+                reason = deadline_reason if watchdog and watchdog.expired() else "provider_timeout"
             elif isinstance(exc, asyncio.CancelledError):
                 reason = "cancelled"
             elif isinstance(exc, WorkflowLimitError):

@@ -47,6 +47,7 @@ class PainterTurnPolicy:
         self.number = number
         self.initial_png = self.canvas.png_bytes()
         self.attempts = 0
+        self.invocations = 0
         self.blocked = 0
         self.primitives = 0
         self.repeated = 0
@@ -89,11 +90,16 @@ class PainterTurnPolicy:
         return {"status": "error", "stage": "turn_guard", "message": message, **details}
 
     def begin_attempt(self):
+        self.invocations += 1
         if self.reason:
-            return self.reject(f"Turn guard: {self.reason}. Finish with a truthful summary.")
+            result = self.reject(f"Turn guard: {self.reason}. Finish with a truthful summary.")
+            self.observe(result, [])
+            return result
         if self.attempts >= self.tool_limit:
             self.reason = "painter_tool_limit"
-            return self.reject("Turn tool budget exhausted. Finish this turn.")
+            result = self.reject("Turn tool budget exhausted. Finish this turn.")
+            self.observe(result, [])
+            return result
         self.attempts += 1
         return None
 
@@ -145,6 +151,7 @@ class PainterTurnPolicy:
 
     def observe_dispatch_error(self, message):
         """Account for native dispatch failures that never entered the adapter."""
+        self.invocations += 1
         self.attempts += 1
         self.dispatch_errors += 1
         self.observe({"status": "error", "message": str(message)}, [])
@@ -199,6 +206,7 @@ class PainterTurnPolicy:
             bounds = maximum.point(lambda value: 255 if value > 20 else 0).getbbox()
         return {
             "tool_attempts": self.attempts,
+            "tool_invocations": self.invocations,
             "blocked_tools": self.blocked,
             "successful_primitives": self.primitives,
             "repeated_operations": self.repeated,

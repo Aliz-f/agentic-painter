@@ -118,7 +118,7 @@ class DrawingFunctionTool(FunctionTool):
             started = monotonic()
             before = self.canvas.png_bytes()
             if self.policy is not None and (rejected := self.policy.begin_attempt()):
-                return rejected
+                return {**rejected, "tool_duration_ms": round((monotonic() - started) * 1000, 3)}
             result, operations = await self._execute(args, tool_context)
             if self.policy is not None:
                 self.policy.observe(result, operations)
