@@ -102,3 +102,35 @@ def time_guidance(
         "estimated_seconds_needed_for_draw_and_finish": reserve,
         "finish_now": finish_now,
     }
+
+
+def drop_failed_batch_exchanges(
+    contents: list[types.Content],
+) -> tuple[list[types.Content], int]:
+    """Omit only matched pure failed batch pairs from transient model context."""
+    kept = []
+    removed = 0
+    index = 0
+    while index < len(contents):
+        first = contents[index]
+        if index + 1 < len(contents) and first.role == "model":
+            second = contents[index + 1]
+            calls = _tool_keys(first, "function_call")
+            results = _tool_keys(second, "function_response")
+            if (
+                second.role in ("user", "tool")
+                and calls
+                and calls == results
+                and all(name == "draw_batch" for _, name in calls)
+                and all(
+                    (part.function_response.response or {}).get("status") == "error"
+                    or "error" in (part.function_response.response or {})
+                    for part in second.parts
+                )
+            ):
+                removed += 1
+                index += 2
+                continue
+        kept.append(first)
+        index += 1
+    return kept, removed

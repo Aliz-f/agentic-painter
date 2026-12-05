@@ -13,9 +13,22 @@ Assess the requested subject and style, essential element coverage, recognizable
 composition and focal point, colors and contrast, lighting, depth when appropriate,
 and meaningful details. Judge against the requested style and the small canvas, not
 photorealism or arbitrary perfection. A simple subject may be complete in one round.
-If prior feedback is available, check each earlier issue against the current pixels.
+When two images are supplied, the first is the previous reviewed canvas and the
+last labeled current canvas is the only image you are scoring and approving.
+Compare them visually, region by region. Check whether each requested correction is
+actually visible and whether it damaged previously successful elements. If prior
+feedback is available, check each earlier issue against the current pixels.
+Do not reward a repair merely because an object got larger or darker; verify shape,
+relative scale, unobscured focal point and negative space. If the current image has
+new large occlusions or obvious repair patches, identify these even when earlier
+issues were partly addressed. A previous score is not a target.
 Recognize visibly resolved issues in strengths and do not request the same repair again.
 Repeat an unresolved issue only if it still matters; explain what remains visibly wrong.
+If the same repair failed, give a different concrete construction approach, not the
+same vague instruction. For an upward arch, an open 180..360 arc or Bezier with
+higher middle control points is feasible; for separated stalks, recommend thin
+individual lines and small joint marks. Give relative size and placement constraints.
+Use these examples only when relevant to the actual subject.
 Check for new occlusion, oversized objects, loss of legibility and damaged focal points.
 Prefer one or two highest-impact localized repairs at a time; explicitly constrain their
 scale and placement and state what existing regions must remain untouched.

@@ -62,3 +62,5 @@ flowchart LR
 - [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427).
 
 - Phase 07 follow-up: allow up to two initial full-canvas background layers before local drawing, expose remaining allowance, and temporarily offer direct-only recovery after a malformed batch. Preserve two-failure permanent fallback, strict JSON and atomicity. Previous CI 356 tests; latest verification pending.
+
+- Phase 07 visual follow-up: analyze owner medium and in-progress hard artifacts; add previous reviewed image comparison to Critic, targeted repair/geometry guidance, prior review and tool metrics, native dispatch error accounting and transient failed batch pruning. Preserve exact current snapshot, strict validation, native termination and full logs. Current-head CI and real model retest pending.

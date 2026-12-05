@@ -51,6 +51,7 @@ class CriticInput:
     style: str = ""
     painter_summary: str = ""
     prior_feedback: str = ""
+    previous_png: bytes | None = None
 
     def __post_init__(self):
         if type(self.round_number) is not int or not 1 <= self.round_number <= 30:
@@ -67,6 +68,10 @@ class CriticInput:
         if not self.subject.strip():
             raise ValueError("subject must not be blank.")
         png_part(self.png)
+        if self.previous_png is not None:
+            if self.round_number == 1:
+                raise ValueError("Round one has no previous reviewed image.")
+            png_part(self.previous_png)
 
     @property
     def image_sha256(self) -> str:
@@ -79,6 +84,7 @@ class CriticInput:
             "round_number": self.round_number,
             "painter_summary": self.painter_summary,
             "prior_feedback": self.prior_feedback,
+            "previous_image_available": self.previous_png is not None,
         }
 
 
@@ -269,6 +275,16 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
                 parts=[types.Part(text=CONTEXT_LABEL + "\n" + json.dumps(context))],
             )
         )
+        if current.previous_png is not None:
+            llm_request.contents.append(
+                types.Content(
+                    role="user",
+                    parts=[
+                        types.Part(text="Previous reviewed canvas: comparison only, not current."),
+                        png_part(current.previous_png),
+                    ],
+                )
+            )
         inject_canvas(llm_request, current.png)
         return None
 

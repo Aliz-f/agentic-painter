@@ -22,7 +22,10 @@ onto a different subject.
 Use gradients, curves, soft brushes, outlines and patterns where they improve the image.
 Match each primitive to the intended silhouette: use open arcs or connected curves for
 open structures, not filled ellipses. Arc angles run clockwise from the right: 180..360
-is the upper half, 0..180 the lower half. Keep intentional openings clear. Use smaller
+is the upper half, 0..180 the lower half. For an upward arch use start_angle=180,
+end_angle=360, or a cubic Bezier with endpoints at the same lower y and two control
+points at smaller y. Do not use 0..180 for an upward arch. Draw thin structural
+strokes first and keep intentional openings clear; never fill an arch with a rectangle. Use smaller
 varied clusters and contrasting detail instead of covering an object with large flat discs.
 For water reflections use subdued, vertically mirrored shapes and broken horizontal strokes,
 not a second equally solid object. Adapt these techniques to the requested subject.
@@ -69,6 +72,18 @@ before fine detail, and reserve one model response to finish with a visible summ
 
 If Critic feedback is present, preserve successful existing elements and apply relevant
 specific improvements. Never clear or restart the canvas during a workflow refinement.
+For a replacement, match the surrounding background within the smallest repair area
+before drawing the new object; avoid opaque rectangular patches across a gradient.
+Draw the new object after the local background repair, not before. Check that the
+replacement remains visible and does not obscure adjacent objects. Preserve scale and
+negative space: thicker does not mean taller, and distinct shapes must remain separated.
+If the previous repair did not work, use a different primitive or a simpler construction.
+For example, build a small conifer with a narrow trunk and 2–3 widening triangles,
+or use separate thin stalks with short joint marks rather than one filled block.
+These are generic construction examples, not mandatory objects in every subject.
+Do not place birds in water unless the subject calls for that or a convincing reflection.
+When a previous score declined or feedback repeats, focus on one unresolved feature,
+inspect the result, and change approach instead of repeating ineffective overlays.
 Before your final summary, inspect the latest actual image and check subject coverage,
 focal point, recognizable silhouettes, depth, palette, contrast, visibility of main objects,
 and accidental occlusion or artifacts. Make one focused review pass: if an essential

@@ -4,7 +4,7 @@ from hashlib import sha256
 
 import pytest
 from test_critic import assessment, submit
-from test_painter import fake_provider, image_in, pixel, response
+from test_painter import fake_provider, images_in, pixel, response
 
 from app.domain.painting import MAX_ROUNDS, RunRequest
 from app.infrastructure.agents.workflow import (
@@ -12,6 +12,10 @@ from app.infrastructure.agents.workflow import (
     WorkflowLimitError,
     bounded_feedback,
 )
+
+
+def image_in(call):
+    return images_in(call)[-1]
 
 
 def drawing(color="#0000FF", call_id="background"):
@@ -74,6 +78,9 @@ def test_native_refinement_order_and_saved_identity(monkeypatch, settings, tmp_p
     second = (result.path / "round_002.png").read_bytes()
     assert image_in(captured[2]) == first == image_in(captured[3])
     assert image_in(captured[4]) == second == image_in(captured[5])
+    assert images_in(captured[3]) == [first]
+    assert images_in(captured[5]) == [first, second]
+    assert images_in(captured[4]) == [second]
     assert pixel(first, (100, 100)) == (0, 0, 255)
     assert pixel(second, (100, 100)) == (255, 0, 0)
     assert pixel(second, (0, 0)) == (0, 0, 255)
@@ -686,6 +693,7 @@ def test_round_two_missing_arrays_retry_then_stop(monkeypatch, settings, tmp_pat
     assert result.stop_reason == "critic_approved"
     assert image_in(captured[5]) == image_in(captured[6])
     assert image_in(captured[6]) == (result.path / "round_002.png").read_bytes()
+    assert images_in(captured[5]) == images_in(captured[6])
     retry = json.dumps(captured[6]["messages"])
     assert "Missing required review fields: issues, suggestions." in retry
     assert "submission_contract" in retry
@@ -753,3 +761,49 @@ def test_second_failed_batch_after_direct_recovery_still_disables_batch(
     assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
     assert summary(result.path)["rounds"][0]["painter"]["tool_errors"] == 2
     assert result.stop_reason == "critic_approved"
+
+
+def test_unavailable_batch_attempt_is_counted_and_recovery_keeps_png(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response(tool="draw_batch", arguments={"operations": "[]"}, call_id="unavailable"),
+            circle(),
+            response("Finished"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(
+        AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", enable_batch=False))
+    )
+    metrics = summary(result.path)["rounds"][0]["painter"]
+    assert metrics["dispatch_errors"] == 1
+    assert metrics["tool_errors"] == 1
+    assert metrics["tool_attempts"] == 3
+    assert image_in(captured[1]) == image_in(captured[2])
+    assert "last_tool_error" in json.dumps(captured[2]["messages"])
+    assert metrics["committed_tool_counts"] == {"fill_background": 1, "draw_ellipse": 1}
+
+
+def test_malformed_batch_text_not_replayed_after_failure(monkeypatch, settings, tmp_path):
+    malformed = '[{"tool":"BROKEN_BATCH_SENTINEL","arguments":{"points":[[1,2]}}]'
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response(tool="draw_batch", arguments={"operations": malformed}),
+            circle(),
+            response("Finished"),
+            submit("STOP"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert "BROKEN_BATCH_SENTINEL" not in json.dumps(captured[2]["messages"])
+    assert "Invalid batch JSON" in json.dumps(captured[2]["messages"])
+    assert "BROKEN_BATCH_SENTINEL" in (result.path / "conversation.log").read_text()
+    assert any(
+        e.get("failed_batch_pairs_omitted", 0) > 0 for e in events(result.path)
+    )

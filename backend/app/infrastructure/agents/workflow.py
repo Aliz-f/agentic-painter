@@ -24,7 +24,11 @@ from app.infrastructure.agents.critic import (
     build_critic,
     validate_review,
 )
-from app.infrastructure.agents.demo_context import compact_history, history_text_chars
+from app.infrastructure.agents.demo_context import (
+    compact_history,
+    drop_failed_batch_exchanges,
+    history_text_chars,
+)
 from app.infrastructure.agents.painter import PAINTER_NAME, PainterRequest, build_painter
 from app.infrastructure.agents.turn_policy import PainterTurnPolicy
 from app.infrastructure.agents.vision import snapshot_sha256
@@ -46,7 +50,12 @@ let Critic review it. Never call a drawing tool to announce completion. Do not s
 In later rounds, only repair the highest-priority one or two Critic issues; preserve
 the successful parts and existing scale, palette and placement. Do not expand small
 foreground elements into dominant objects or cover the sky, focal point or reflections.
-Use small edits, not full-canvas fills or new complete compositions. Inspect each
+Use small edits, not full-canvas fills or new complete compositions. Check recent review
+history; if a repair failed, change the construction method rather than repeat it.
+Keep silhouette dimensions proportional to neighboring objects; do not extend a small
+object to the canvas edge just to improve visibility. Reconstruct the local background
+before replacing a shape, and do not cover the replacement with a later opaque fill.
+Inspect each
 result; avoid repeated identical operations and unnecessary polish. Do not exceed
 the remaining primitive budget. If batch_available is false, use direct primitives.
 After a malformed batch, use one direct primitive before considering a short batch again.
@@ -211,6 +220,11 @@ class AdkPaintingEngine:
         def prepare(llm_request, author, png, *, prior_history_chars=None):
             nonlocal requests, turn_requests, last_model_started, critic_requests
             before_chars = history_text_chars(llm_request.contents)
+            failed_pairs = 0
+            if author == PAINTER_NAME:
+                llm_request.contents, failed_pairs = drop_failed_batch_exchanges(
+                    llm_request.contents
+                )
             llm_request.contents, omitted = compact_history(
                 llm_request.contents,
                 char_limit=6000 if author == PAINTER_NAME else 4000,
@@ -228,6 +242,10 @@ class AdkPaintingEngine:
                 number=requests,
                 image_sha256=snapshot_sha256(png),
                 compacted_pairs=omitted,
+                failed_batch_pairs_omitted=failed_pairs,
+                previous_image_sha256=(
+                    review["image_sha256"] if author == CRITIC_NAME and review else None
+                ),
                 turn_request=turn_requests,
                 original_history_chars=before_chars,
                 prior_history_chars=prior_history_chars,
@@ -297,6 +315,11 @@ class AdkPaintingEngine:
         def critic_input():
             if stage != "reviewing" or snapshot is None:
                 raise WorkflowError("Critic requires a saved round snapshot.")
+            previous_png = None
+            if number > 1:
+                previous_png = (journal.path / f"round_{number - 1:03d}.png").read_bytes()
+                if review is None or snapshot_sha256(previous_png) != review["image_sha256"]:
+                    raise WorkflowError("Previous reviewed snapshot changed.")
             return CriticInput(
                 subject=request.subject,
                 style=request.style,
@@ -304,6 +327,7 @@ class AdkPaintingEngine:
                 round_number=number,
                 painter_summary=painter_summary[:4000],
                 prior_feedback=bounded_feedback(review),
+                previous_png=previous_png,
             )
 
         def accept_review(stored, native_stop):
@@ -423,6 +447,14 @@ class AdkPaintingEngine:
                     "style": request.style,
                     "round_number": number,
                     "feedback": bounded_feedback(review),
+                    "recent_review_history": [
+                        {key: item[key] for key in ("round_number", "decision", "score")}
+                        for item in rounds[-3:]
+                    ],
+                    "previous_repair_tools": (
+                        rounds[-1]["painter"].get("committed_tool_counts", {}) if rounds else {}
+                    ),
+                    "current_change_bounds": painter_policy.metrics()["changed_bounds"],
                     "batch_available": "draw_batch" in llm_request.tools_dict,
                     "background_reset_allowed": painter_policy.background_reset_allowed,
                     "background_operations_remaining": painter_policy.background_operations_remaining,
@@ -536,6 +568,9 @@ class AdkPaintingEngine:
                                     result=reply.response or {},
                                 )
                                 if event.author == PAINTER_NAME:
+                                    payload = reply.response or {}
+                                    if "status" not in payload and "error" in payload:
+                                        painter_policy.observe_dispatch_error(payload["error"])
                                     journal.png_file("partial.png", canvas.png_bytes())
                                 elif (
                                     event.author == CRITIC_NAME

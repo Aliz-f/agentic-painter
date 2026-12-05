@@ -68,7 +68,7 @@ def fake_provider(monkeypatch, replies):
     return captured
 
 
-def image_in(call):
+def images_in(call):
     blocks = [
         block
         for message in call["messages"]
@@ -76,10 +76,18 @@ def image_in(call):
         for block in message["content"]
         if block.get("type") == "image_url"
     ]
-    assert len(blocks) == 1
-    uri = blocks[0]["image_url"]["url"]
-    assert uri.startswith("data:image/png;base64,")
-    return base64.b64decode(uri.split(",", 1)[1])
+    images = []
+    for block in blocks:
+        uri = block["image_url"]["url"]
+        assert uri.startswith("data:image/png;base64,")
+        images.append(base64.b64decode(uri.split(",", 1)[1]))
+    return images
+
+
+def image_in(call):
+    images = images_in(call)
+    assert len(images) == 1
+    return images[0]
 
 
 def pixel(png, xy):

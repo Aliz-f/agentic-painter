@@ -1,5 +1,6 @@
 """Run-local Painter safeguards, applied to normalized operations under the tool lock."""
 
+from collections import Counter
 from io import BytesIO
 
 from PIL import Image, ImageChops
@@ -52,6 +53,8 @@ class PainterTurnPolicy:
         self.errors = 0
         self.consecutive_errors = 0
         self.last_error = ""
+        self.dispatch_errors = 0
+        self.committed_tool_counts = Counter()
         self.background_used = 0
         self.non_background_used = False
         self.seen = {snapshot_sha256(self.initial_png)}
@@ -140,6 +143,14 @@ class PainterTurnPolicy:
                 )
         return None
 
+    def observe_dispatch_error(self, message):
+        """Account for native dispatch failures that never entered the adapter."""
+        self.attempts += 1
+        self.dispatch_errors += 1
+        self.observe({"status": "error", "message": str(message)}, [])
+        if self.attempts >= self.tool_limit:
+            self.reason = self.reason or "painter_tool_limit"
+
     def observe(self, result, operations):
         if result.get("status") != "ok":
             self.errors += 1
@@ -151,6 +162,7 @@ class PainterTurnPolicy:
         self.consecutive_errors = 0
         self.last_error = ""
         self.primitives += len(operations)
+        self.committed_tool_counts.update(operation["tool"] for operation in operations)
         self.repeated += result.get("repeated_operations", 0)
         for operation in operations:
             if is_background_reset(operation):
@@ -180,15 +192,23 @@ class PainterTurnPolicy:
             self.reason = self.reason or "painter_repeated_operations"
 
     def metrics(self):
+        png = self.canvas.png_bytes()
+        with Image.open(BytesIO(self.initial_png)) as first, Image.open(BytesIO(png)) as current:
+            red, green, blue = ImageChops.difference(first, current).split()
+            maximum = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+            bounds = maximum.point(lambda value: 255 if value > 20 else 0).getbbox()
         return {
             "tool_attempts": self.attempts,
             "blocked_tools": self.blocked,
             "successful_primitives": self.primitives,
             "repeated_operations": self.repeated,
             "tool_errors": self.errors,
+            "dispatch_errors": self.dispatch_errors,
+            "committed_tool_counts": dict(self.committed_tool_counts),
+            "changed_bounds": list(bounds) if bounds else None,
             "background_reset_allowed": self.background_reset_allowed,
             "background_operations_remaining": self.background_operations_remaining,
             "significant_pixel_change": round(
-                significant_change(self.initial_png, self.canvas.png_bytes()), 4
+                significant_change(self.initial_png, png), 4
             ),
         }
