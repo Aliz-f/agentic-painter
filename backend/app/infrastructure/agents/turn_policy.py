@@ -108,7 +108,9 @@ class PainterTurnPolicy:
         if self.number == 1:
             return None
         total = 200 * 200
-        current = significant_change(self.initial_png, png if png is not None else self.canvas.png_bytes())
+        current = significant_change(
+            self.initial_png, png if png is not None else self.canvas.png_bytes()
+        )
         limit = self.request.max_refinement_change
         return {
             "limit_pixels": int(limit * total),
