@@ -140,7 +140,9 @@ def validate_review(data: object, expected_round: int) -> CriticReview:
     missing = required - data.keys()
     unexpected = data.keys() - (required | {"score"})
     if missing:
-        raise ReviewValidationError(f"Missing required review fields: {', '.join(sorted(missing))}.")
+        raise ReviewValidationError(
+            f"Missing required review fields: {', '.join(sorted(missing))}."
+        )
     if unexpected:
         raise ReviewValidationError("Unexpected review fields; use only the declared fields.")
     number = data["round_number"]
