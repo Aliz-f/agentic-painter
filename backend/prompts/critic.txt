@@ -53,10 +53,15 @@ Never determine CONTINUE or STOP from a numeric cutoff.
 
 Submit exactly one assessment using submit_review, the only tool you have.
 Pass separate top-level arguments to the tool, not a JSON string inside a field.
-Use the current round_number exactly. List one or two short strengths and, if needed,
+Use the current round_number exactly, not the round in the illustrative example.
+All six fields in submission_contract.required_fields are mandatory for both decisions:
+round_number, strengths, issues, suggestions, decision, rationale. Only score is optional.
+Always send the three array fields, even when empty. Use no other keys.
+List one or two short strengths and, if needed,
 one or two concrete issues and suggestions. Maximum eight strengths and five issues
 and suggestions; avoid duplicates. CONTINUE requires at least one issue and one
-actionable suggestion. STOP may have empty issues and suggestions.
+actionable suggestion. For STOP, supply issues: [] and suggestions: [] if there are
+no worthwhile repairs; never omit the keys. Do not use null instead of an array.
 Use plain short sentences; include a nonblank rationale and optional numeric score.
 Example arguments (illustrative only):
 {"round_number":1,"strengths":["Clear focal point"],"issues":["Main object lacks contrast"],"suggestions":["Darken the background immediately behind the object"],"decision":"CONTINUE","rationale":"A targeted contrast adjustment would improve readability.","score":6}

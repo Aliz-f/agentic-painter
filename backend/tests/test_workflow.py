@@ -623,3 +623,56 @@ def test_failed_critic_retry_counts_and_reason_are_preserved(monkeypatch, settin
     assert image_in(captured[2]) == image_in(captured[3])
     assert (path / "round_001.png").exists()
     assert not list(path.glob("review_*.json"))
+
+
+def test_background_permission_is_visible_before_each_painter_turn(monkeypatch, settings, tmp_path):
+    captured = fake_provider(
+        monkeypatch,
+        [drawing(), response("Background"), submit(), circle(), response("Circle"), submit("STOP", 2)],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert result.rounds == 2
+
+    def background_permission(call):
+        for message in call["messages"]:
+            content = message.get("content")
+            texts = [content] if isinstance(content, str) else [
+                block.get("text", "") for block in content or [] if isinstance(block, dict)
+            ]
+            for text in texts:
+                if text.startswith("[Agentic Painter: workflow round context]"):
+                    return json.loads(text.split("\n", 1)[1])["background_reset_allowed"]
+        raise AssertionError("Missing Painter round context")
+
+    assert background_permission(captured[0]) is True
+    assert background_permission(captured[1]) is False
+    assert background_permission(captured[3]) is False
+    assert background_permission(captured[4]) is False
+
+
+def test_round_two_missing_arrays_retry_then_stop(monkeypatch, settings, tmp_path):
+    invalid = assessment("STOP", 2)
+    del invalid["issues"]
+    del invalid["suggestions"]
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            circle(),
+            response("Circle"),
+            response(tool="submit_review", arguments=invalid, call_id="missing_arrays"),
+            submit("STOP", 2, call_id="valid_review"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert result.rounds == 2
+    assert result.stop_reason == "critic_approved"
+    assert image_in(captured[5]) == image_in(captured[6])
+    assert image_in(captured[6]) == (result.path / "round_002.png").read_bytes()
+    retry = json.dumps(captured[6]["messages"])
+    assert "Missing required review fields: issues, suggestions." in retry
+    assert "submission_contract" in retry
+    assert "even for STOP" in retry
+    assert summary(result.path)["rounds"][1]["critic_rejected_reviews"] == 1

@@ -143,3 +143,6 @@ Input bounds: subject 2000, style 1000, Painter summary and prior-feedback text 
 ## Phase 07 isolated review context
 
 The request-only Critic callback now rebuilds context from its immutable current input plus the latest validation error when retrying, instead of replaying past drawing calls or malformed review payloads. The full native session and visible logs are unchanged; each review still uses the exact current PNG and prior bounded feedback. Missing fields are identified precisely; unexpected fields and invalid types remain rejected. See [workflow follow-up](WORKFLOW.md#follow-up-reliability-isolated-visual-review-context).
+
+
+The follow-up review context explicitly lists required fields and current round on every request. STOP still requires all three array fields (empty where appropriate), and missing fields are never inferred. The owner medium run eventually approved after two generic field-contract errors in an earlier revision; the actual malformed arguments were not supplied. See [completed terminal evidence](WORKFLOW.md#completed-medium-and-hard-live-retest-owner-terminal-evidence).

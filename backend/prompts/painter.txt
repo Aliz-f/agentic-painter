@@ -52,14 +52,19 @@ Each batch is atomic; never nest batches. Prefer one ordered batch per model res
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, none of its operations were applied. For JSON syntax errors, prefer a
 single direct primitive or a shorter valid batch; never retry the same invalid JSON.
-For a blocked whole-canvas restart, omit the reset and make only necessary local edits.
+In a workflow, use background_reset_allowed from the current round context. If true,
+choose at most one full-canvas base (fill OR full-size gradient/rectangle), as the very
+first drawing operation. Build the sky, water and foreground with regional layers;
+do not place a second full-canvas base later in the batch. If false, never issue a
+full-canvas reset, even inside draw_batch. If a batch is rejected, no operations in it
+were committed: inspect the indicated operation and retry only a valid ordered set.
 After two consecutive failed batches, use individual primitives for the rest of the run. Never repeat an unchanged invalid call. If batch is
 unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
 in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene
 before fine detail, and reserve one model response to finish with a visible summary.
 
 If Critic feedback is present, preserve successful existing elements and apply relevant
-specific improvements. Do not clear the canvas just to restart unless the task needs it.
+specific improvements. Never clear or restart the canvas during a workflow refinement.
 Before your final summary, inspect the latest actual image and check subject coverage,
 focal point, recognizable silhouettes, depth, palette, contrast, visibility of main objects,
 and accidental occlusion or artifacts. Make one focused review pass: if an essential

@@ -70,9 +70,13 @@ class PainterTurnPolicy:
     def tool_limit(self):
         return self.request.max_painter_tools
 
-    def reject(self, message):
+    @property
+    def background_reset_allowed(self):
+        return self.number == 1 and not self.background_used and not self.non_background_used
+
+    def reject(self, message, **details):
         self.blocked += 1
-        return {"status": "error", "stage": "turn_guard", "message": message}
+        return {"status": "error", "stage": "turn_guard", "message": message, **details}
 
     def begin_attempt(self):
         if self.reason:
@@ -91,12 +95,24 @@ class PainterTurnPolicy:
             return self.reject("Too many primitives for the remaining turn budget.")
         background = self.background_used
         other = self.non_background_used
-        for operation in operations:
+        for index, operation in enumerate(operations, start=1):
             if is_background_reset(operation):
                 if self.number > 1 or background or other:
+                    if self.number > 1:
+                        reason = "Full-canvas resets are not allowed in refinement rounds."
+                    elif background:
+                        reason = "Choose only one full-canvas background operation."
+                    else:
+                        reason = "A full-canvas background must precede all other drawing."
                     return self.reject(
-                        "Full-canvas restart blocked; remove the fill or full-size gradient/rectangle "
-                        "from the batch and submit only local edits. No operations were applied."
+                        f"Full-canvas restart blocked at operation {index} "
+                        f"({operation['tool']}). {reason} "
+                        "Submit local edits only, or an initial background first if permitted. "
+                        "No operations were applied.",
+                        guard_reason="background_restart",
+                        operation_index=index,
+                        operation_tool=operation["tool"],
+                        background_reset_allowed=self.background_reset_allowed,
                     )
                 background = True
             else:
@@ -160,6 +176,7 @@ class PainterTurnPolicy:
             "successful_primitives": self.primitives,
             "repeated_operations": self.repeated,
             "tool_errors": self.errors,
+            "background_reset_allowed": self.background_reset_allowed,
             "significant_pixel_change": round(
                 significant_change(self.initial_png, self.canvas.png_bytes()), 4
             ),

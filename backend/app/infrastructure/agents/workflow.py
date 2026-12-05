@@ -37,7 +37,10 @@ PAINTER_CONTEXT = "[Agentic Painter: workflow round context]"
 PAINTER_WORKFLOW_GUIDANCE = """
 For this workflow, work efficiently within the provided per-turn budget. Round 1:
 establish the complete composition with short ordered batches (prefer 2–5 primitives);
-prioritize all essential recognizable objects before detail. For a simple task use only
+prioritize all essential recognizable objects before detail. Read background_reset_allowed:
+only when true, choose at most one full-canvas base (fill OR full-size gradient/rectangle)
+as the first operation, then use regional layers. When false, do not reset the canvas,
+including inside a batch. For a simple task use only
 necessary primitives; as soon as the requested scene is visible, return final text and
 let Critic review it. Never call a drawing tool to announce completion. Do not start over.
 In later rounds, only repair the highest-priority one or two Critic issues; preserve
@@ -420,6 +423,7 @@ class AdkPaintingEngine:
                     "round_number": number,
                     "feedback": bounded_feedback(review),
                     "batch_available": "draw_batch" in llm_request.tools_dict,
+                    "background_reset_allowed": painter_policy.background_reset_allowed,
                     "last_tool_error": painter_policy.last_error,
                     "committed_primitives_this_turn": painter_policy.primitives,
                     "model_calls_remaining": max(0, request.max_llm_calls - requests - 1),

@@ -23,6 +23,14 @@ CONTEXT_LABEL = "[Agentic Painter: critic round context]"
 PROMPT_PATH = Path(__file__).resolve().parents[3] / "prompts" / "critic.txt"
 MAX_STRENGTHS = 8
 MAX_IMPROVEMENTS = 5
+REQUIRED_REVIEW_FIELDS = (
+    "round_number",
+    "strengths",
+    "issues",
+    "suggestions",
+    "decision",
+    "rationale",
+)
 
 
 class CriticError(RuntimeError):
@@ -134,7 +142,7 @@ def parse_review(review_json: str, expected_round: int) -> CriticReview:
 
 def validate_review(data: object, expected_round: int) -> CriticReview:
     """Validate decoded or persisted fields without applying a transport length twice."""
-    required = {"round_number", "strengths", "issues", "suggestions", "decision", "rationale"}
+    required = set(REQUIRED_REVIEW_FIELDS)
     if not isinstance(data, dict):
         raise ReviewValidationError("Review must be an object with separate top-level fields.")
     missing = required - data.keys()
@@ -236,11 +244,23 @@ def build_critic(settings: Settings, input_supplier: Callable[[], CriticInput]) 
         # Replace only the transient request; ADK's session and journals stay intact.
         llm_request.contents = []
         context = current.context()
+        context["submission_contract"] = {
+            "required_fields": list(REQUIRED_REVIEW_FIELDS),
+            "optional_fields": ["score"],
+            "round_number": current.round_number,
+            "array_fields": ["strengths", "issues", "suggestions"],
+            "rule": (
+                "Supply all required fields even for STOP. "
+                "Use empty arrays where appropriate; CONTINUE needs issues and suggestions. "
+                "Use only these fields, not a nested review object."
+            ),
+        }
         if last_error:
             context["last_review_error"] = last_error
             context["retry_instruction"] = (
                 "Reassess the same image and correct the error using the declared top-level fields. "
-                "Keep it short: one or two strengths, issues and suggestions are enough. "
+                "Include every required field listed in submission_contract, even for STOP. "
+                "Keep the text short; never omit a required array. "
                 "Do not encode the assessment as JSON inside a string."
             )
         llm_request.contents.append(

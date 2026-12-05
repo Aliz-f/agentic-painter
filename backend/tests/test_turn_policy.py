@@ -74,3 +74,50 @@ def test_cumulative_preview_blocks_several_individually_small_edits():
 def test_new_limit_validation(kwargs):
     with pytest.raises(ValueError):
         RunRequest(**kwargs)
+
+
+def test_initial_background_permission_and_restart_diagnostics():
+    canvas = Canvas()
+    guard = PainterTurnPolicy(RunRequest("Test"), canvas)
+    fill = {"tool": "fill_background", "arguments": {"color": "#0000FF"}}
+    gradient = {
+        "tool": "draw_gradient",
+        "arguments": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 199,
+            "y2": 199,
+            "start_color": "#0000FF",
+            "end_color": "#FFFFFF",
+            "direction": "vertical",
+        },
+    }
+    assert guard.background_reset_allowed
+    rejected = guard.authorize([fill, gradient])
+    assert rejected["operation_index"] == 2
+    assert rejected["operation_tool"] == "draw_gradient"
+    assert rejected["background_reset_allowed"] is True
+    assert "only one" in rejected["message"]
+    assert canvas.revision == 0
+    assert guard.authorize([gradient]) is None
+    canvas.draw_batch([gradient])
+    guard.observe({"status": "ok"}, [gradient])
+    assert not guard.background_reset_allowed
+    assert guard.authorize([fill])["background_reset_allowed"] is False
+    guard.start(2)
+    assert not guard.background_reset_allowed
+    assert "refinement rounds" in guard.authorize([fill])["message"]
+
+
+def test_initial_regional_operation_locks_background_reset():
+    canvas = Canvas()
+    guard = PainterTurnPolicy(RunRequest("Test"), canvas)
+    points = {"tool": "draw_points", "arguments": {"points": [[50, 50]], "color": "#FF0000"}}
+    fill = {"tool": "fill_background", "arguments": {"color": "#0000FF"}}
+    assert guard.authorize([points]) is None
+    canvas.draw_batch([points])
+    guard.observe({"status": "ok"}, [points])
+    assert not guard.background_reset_allowed
+    rejected = guard.authorize([fill])
+    assert "must precede" in rejected["message"]
+    assert rejected["operation_index"] == 1

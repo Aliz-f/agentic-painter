@@ -43,4 +43,4 @@ flowchart TD
 P0 is the critical path. Deliver CLI first before Figma or UI. Optional P2 only after required functionality. Avoid introducing extra services or features without ADR. Do not use Codex to regenerate the whole repository between phases.
 
 
-Phase 07 follow-up: typed review transport passed 348 tests; request-only Critic context isolation and rejection metrics added. Await current-head CI and complete real-run evidence; no merge or Phase 08 work yet.
+Phase 07 follow-up: typed review transport passed 348 tests; request-only Critic context isolation and rejection metrics added. 352-test isolated-context CI passed; subsequent medium and hard owner terminal results show two reviewed rounds and STOP for each (12 and 17 model requests). Remaining avoidable review-field and background-reset rejections addressed with explicit per-request contract/guard guidance; current-head CI, original images/logs and local retest pending. No merge or Phase 08 work yet.
