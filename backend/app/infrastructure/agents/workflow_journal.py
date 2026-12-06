@@ -53,9 +53,11 @@ class WorkflowJournal:
 
     def finish(self, summary):
         self._emit(
-            "run_end", summary["active_round"],
+            "run_end",
+            summary["active_round"],
             terminal_summary=safe_trace(summary, self.secret),
-            status=summary["status"], reason=summary["stop_reason"],
+            status=summary["status"],
+            reason=summary["stop_reason"],
         )
 
     def emit(self, kind: str, round_number: int, **payload):

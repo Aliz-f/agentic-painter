@@ -340,7 +340,9 @@ class AdkPaintingEngine:
                 raise WorkflowError("Saved round bytes differ from canvas.")
             stage = "snapshot_saved"
             emit(
-                "snapshot", author=PAINTER_NAME, image_sha256=snapshot_sha256(snapshot),
+                "snapshot",
+                author=PAINTER_NAME,
+                image_sha256=snapshot_sha256(snapshot),
                 painter_summary=painter_summary,
             )
             painter_metrics = {
@@ -402,8 +404,12 @@ class AdkPaintingEngine:
             escalated = native_stop
             stage = "ready"
             emit(
-                "review", author=CRITIC_NAME, review=review,
-                duration_ms=round((painter_metrics["elapsed_seconds"] + monotonic() - turn_started) * 1000),
+                "review",
+                author=CRITIC_NAME,
+                review=review,
+                duration_ms=round(
+                    (painter_metrics["elapsed_seconds"] + monotonic() - turn_started) * 1000
+                ),
             )
             emit("turn_end", author=CRITIC_NAME)
             emit("round_completed")

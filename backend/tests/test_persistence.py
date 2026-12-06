@@ -26,12 +26,21 @@ def make_store(tmp_path, settings):
 
 def completed_run(monkeypatch, settings, store):
     fake_provider(
-        monkeypatch, [drawing(), response("Blue"), submit(), circle(), response("Red circle"),
-                      submit("STOP", 2, call_id="review2")]
+        monkeypatch,
+        [
+            drawing(),
+            response("Blue"),
+            submit(),
+            circle(),
+            response("Red circle"),
+            submit("STOP", 2, call_id="review2"),
+        ],
     )
-    return asyncio.run(RunService(AdkPaintingEngine(settings, store.root), store).run(
-        RunRequest("Circle", "Simple")
-    ))
+    return asyncio.run(
+        RunService(AdkPaintingEngine(settings, store.root), store).run(
+            RunRequest("Circle", "Simple")
+        )
+    )
 
 
 def test_native_run_persists_exact_artifacts_and_replay(monkeypatch, settings, tmp_path):
@@ -73,7 +82,9 @@ def test_queued_reservation_blocks_competing_store_and_recovers_on_abandonment(s
         assert other.get_run(run_id)["status"] == "queued"
         assert not other.raw_events(run_id)
         with pytest.raises(ActiveRunError):
-            with RunService(AdkPaintingEngine(settings, other.root), other).reserve(RunRequest("Other")):
+            with RunService(AdkPaintingEngine(settings, other.root), other).reserve(
+                RunRequest("Other")
+            ):
                 pytest.fail("Second owner entered")
         with pytest.raises(ActiveRunError):
             other.reconcile()
@@ -201,11 +212,18 @@ def test_snapshot_metadata_and_event_are_transactional(settings, tmp_path):
         png = Canvas().png_bytes()
         journal.png_file("round_001.png", png, immutable=True)
         with pytest.raises(OSError, match="hash mismatch"):
-            journal.emit("snapshot", 1, author="painter", image_sha256="0" * 64, painter_summary="Test")
+            journal.emit(
+                "snapshot", 1, author="painter", image_sha256="0" * 64, painter_summary="Test"
+            )
         assert len(store.raw_events(journal.path.name)) == 2
         assert store.list_rounds(journal.path.name)[0]["status"] == "pending"
-        journal.emit("snapshot", 1, author="painter", image_sha256=sha256(png).hexdigest(),
-                     painter_summary="Test")
+        journal.emit(
+            "snapshot",
+            1,
+            author="painter",
+            image_sha256=sha256(png).hexdigest(),
+            painter_summary="Test",
+        )
         assert store.list_rounds(journal.path.name)[0]["status"] == "snapshot_saved"
         with pytest.raises(RuntimeError):
             journal.png_file("round_001.png", b"replacement", immutable=True)
@@ -238,9 +256,11 @@ def test_db_constraints_and_safe_paths(settings, tmp_path):
 def test_db_secret_redaction(monkeypatch, settings, tmp_path):
     store = make_store(tmp_path, settings)
     fake_provider(monkeypatch, [drawing(), response("Done " + settings.api_key), submit("STOP")])
-    result = asyncio.run(RunService(AdkPaintingEngine(settings, store.root), store).run(
-        RunRequest("Circle " + settings.api_key)
-    ))
+    result = asyncio.run(
+        RunService(AdkPaintingEngine(settings, store.root), store).run(
+            RunRequest("Circle " + settings.api_key)
+        )
+    )
     assert settings.api_key not in json.dumps(store.get_run(result.path.name))
     assert settings.api_key not in json.dumps(store.raw_events(result.path.name))
     assert settings.api_key not in json.dumps(store.list_rounds(result.path.name))
