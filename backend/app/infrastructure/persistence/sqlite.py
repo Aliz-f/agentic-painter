@@ -84,6 +84,8 @@ def event_type(entry):
         "snapshot": "canvas.updated",
         "review": "critic.feedback",
         "model_request": "model.requested",
+        "model_attempt": "model.attempt",
+        "model_result": "model.result",
         "message": "agent.message",
         "painter_handoff": "painter.handoff",
         "usage": "model.usage",

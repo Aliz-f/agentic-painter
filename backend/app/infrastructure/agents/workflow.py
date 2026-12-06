@@ -32,6 +32,7 @@ from app.infrastructure.agents.demo_context import (
 )
 from app.infrastructure.agents.evidence import EVIDENCE_VERSION, provenance, verify_run
 from app.infrastructure.agents.painter import PAINTER_NAME, PainterRequest, build_painter
+from app.infrastructure.agents.reliability import ReliableLiteLLMClient
 from app.infrastructure.agents.trace import safe_trace
 from app.infrastructure.agents.turn_policy import PainterTurnPolicy
 from app.infrastructure.agents.vision import snapshot_sha256
@@ -140,6 +141,9 @@ class AdkPaintingEngine:
         created_at = journal.created_at
         number = 0
         requests = 0
+        provider_attempts = 0
+        provider_retries = 0
+        last_provider_error = None
         turn_requests = 0
         critic_requests = 0
         critic_errors = 0
@@ -177,6 +181,9 @@ class AdkPaintingEngine:
                 "model_id": self.settings.model_id,
                 "elapsed_seconds": round(monotonic() - started, 3),
                 "model_requests_prepared": requests,
+                "provider_attempts": provider_attempts,
+                "provider_retries": provider_retries,
+                "last_provider_error": last_provider_error,
                 "rounds_completed": len(rounds),
                 "active_round": number,
                 "active_stage": stage,
@@ -198,6 +205,9 @@ class AdkPaintingEngine:
                     "refinement_turn_seconds": request.refinement_turn_seconds,
                     "critic_turn_seconds": request.critic_turn_seconds,
                     "model_request_seconds": request.model_request_seconds,
+                    "model_attempt_seconds": request.model_attempt_seconds,
+                    "max_model_retries": request.max_model_retries,
+                    "model_retry_backoff_seconds": request.model_retry_backoff_seconds,
                     "turn_grace_seconds": 60,
                     "max_painter_tools": request.max_painter_tools,
                     "max_painter_primitives": request.max_painter_primitives,
@@ -223,16 +233,17 @@ class AdkPaintingEngine:
             if owner_task is not None and owner_task.cancelling():
                 raise asyncio.CancelledError
 
-        def arm_watchdog(author=None):
+        def arm_watchdog(author=None, *, in_flight=True):
             """Cancel the single native invocation if an in-flight turn stalls."""
             nonlocal deadline_reason
             if watchdog is None or cancelling():
                 return
             deadline, reason = global_deadline, "timeout"
             if author is not None:
-                request_deadline = loop.time() + request.model_request_seconds
-                if request_deadline < deadline:
-                    deadline, reason = request_deadline, f"{author}_request_timeout"
+                if in_flight:
+                    request_deadline = loop.time() + request.model_request_seconds
+                    if request_deadline < deadline:
+                        deadline, reason = request_deadline, f"{author}_request_timeout"
                 if turn_deadline < deadline:
                     deadline, reason = turn_deadline, f"{author}_turn_timeout"
             deadline_reason = reason
@@ -245,8 +256,31 @@ class AdkPaintingEngine:
                 del recent_latency[:-3]
                 last_model_started = None
 
+        def remaining_transport():
+            deadline = watchdog.when() if watchdog is not None else global_deadline
+            return max(0.0, deadline - loop.time())
+
+        def transport_report(author, kind, **payload):
+            nonlocal provider_attempts, provider_retries, last_provider_error
+            ensure_active()
+            if kind == "model_attempt":
+                provider_attempts += 1
+                provider_retries += payload["attempt"] > 1
+                last_provider_error = None
+            elif payload["outcome"] == "error":
+                last_provider_error = {**payload, "author": author, "number": requests}
+            else:
+                last_provider_error = None
+                record_latency()
+                # Tool execution is governed by the turn/global deadlines, not
+                # the completed network request's deadline.
+                arm_watchdog(author, in_flight=False)
+            emit(kind, author=author, number=requests, **payload)
+
         def prepare(llm_request, author, png, *, prior_history_chars=None):
             nonlocal requests, turn_requests, last_model_started, critic_requests
+            if provider_attempts >= request.max_llm_calls:
+                raise WorkflowLimitError("model_call_limit")
             before_chars = history_text_chars(llm_request.contents)
             failed_pairs = 0
             coordinate_pairs = 0
@@ -272,6 +306,9 @@ class AdkPaintingEngine:
                 "model_request",
                 author=author,
                 number=requests,
+                request_timeout_seconds=request.model_request_seconds,
+                effective_timeout_seconds=round(remaining_transport(), 3),
+                max_attempts=request.max_model_retries + 1,
                 image_sha256=snapshot_sha256(png),
                 compacted_pairs=omitted,
                 failed_batch_pairs_omitted=failed_pairs,
@@ -426,6 +463,15 @@ class AdkPaintingEngine:
             )
             painter.instruction += PAINTER_WORKFLOW_GUIDANCE
             critic = build_critic(self.settings, critic_input)
+            for agent in (painter, critic):
+                agent.model.llm_client = ReliableLiteLLMClient(
+                    request,
+                    remaining_transport,
+                    lambda: request.max_llm_calls - provider_attempts,
+                    lambda kind, author=agent.name, **payload: transport_report(
+                        author, kind, **payload
+                    ),
+                )
             run_provenance = provenance(
                 painter.instruction, critic.instruction, api_base=self.settings.api_base
             )
@@ -466,7 +512,11 @@ class AdkPaintingEngine:
                     reason = "painter_time_reserve"
                 if reason is None and turn_requests and remaining <= reserve + estimated:
                     reason = "critic_time_reserve"
-                if reason is None and turn_requests and request.max_llm_calls - requests <= 2:
+                if (
+                    reason is None
+                    and turn_requests
+                    and request.max_llm_calls - max(requests, provider_attempts) <= 2
+                ):
                     reason = "critic_call_reserve"
                 if (
                     reason is None
@@ -748,5 +798,12 @@ class AdkPaintingEngine:
                 journal.finish(summary_data("interrupted", deadline_reason))
                 raise TimeoutError(deadline_reason) from exc
             journal.png_file("partial.png", canvas.png_bytes())
-            journal.finish(summary_data("failed", type(exc).__name__))
+            failure = last_provider_error
+            reason = (
+                failure["failure_kind"]
+                if failure is not None and failure["failure_kind"] != "provider_unclassified"
+                else type(exc).__name__
+            )
+            result_status = "interrupted" if reason == "provider_timeout" else "failed"
+            journal.finish(summary_data(result_status, reason))
             raise
