@@ -95,3 +95,10 @@ test("204 is authoritative even without any event; no extra retries",async()=>{
 test("nonretryable unknown run does not enter reconnect loop",async()=>{
  const r=await harness([new Response(null,{status:404})]);assert.equal(r.calls.length,1);assert.equal(r.states.at(-1),"disconnected");assert.deepEqual(r.waits,[]);
 });
+
+test("activity uses recorded tool name and status without exposing raw arguments or error text",()=>{
+ const events=[{id:"1",runId:id,roundNumber:1,type:"tool.called",timestamp:"2026-12-06T16:00:00Z",agent:"painter",payload:{name:"draw_line",arguments:{secret:"private argument"}}},{id:"2",runId:id,roundNumber:1,type:"tool.completed",timestamp:"2026-12-06T16:00:00Z",agent:"painter",payload:{name:"draw_line",result:{status:"ok"}}},{id:"3",runId:id,roundNumber:1,type:"tool.completed",timestamp:"2026-12-06T16:00:00Z",agent:"critic",payload:{name:"submit_review",result:{error:"private error"}}}];
+ const p=events.reduce(applyEvent,emptyProjection());
+ assert.deepEqual(p.records.map(r=>r.message),["Tool called · draw_line","Tool completed · draw_line · ok","Tool completed · submit_review · error reported"]);
+ assert.ok(!JSON.stringify(p).includes("private"));
+});

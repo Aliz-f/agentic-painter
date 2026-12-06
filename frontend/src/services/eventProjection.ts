@@ -7,10 +7,13 @@ const labels:Record<string,string>={"run.started":"Run started","round.started":
 export function applyEvent(previous:EventProjection,e:RunEvent):EventProjection{
   const next={...previous,cursor:e.id};let message=Object.prototype.hasOwnProperty.call(labels,e.type)?labels[e.type]:"Unrecognized recorded event";
   if(e.type==="tool.called"||e.type==="tool.completed"){
-    const name=e.payload.tool_name??e.payload.tool;
+    const name=e.payload.name;
     if(typeof name==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(name))message+=` · ${name}`;
     const result=e.payload.result;
-    if(e.type==="tool.completed"&&typeof result==="object"&&result!==null&&"ok" in result&&typeof result.ok==="boolean")message+=result.ok?" · success":" · error";
+    if(e.type==="tool.completed"&&typeof result==="object"&&result!==null){
+      if("status" in result&&typeof result.status==="string"&&/^[a-z_]{1,40}$/.test(result.status))message+=` · ${result.status}`;
+      else if("error" in result)message+=" · error reported";
+    }
   }
   if(e.type==="round.started"){next.painter="Awaiting Painter";next.critic="Awaiting Critic";}
   if(e.type==="painter.started")next.painter="Painting";
