@@ -21,10 +21,10 @@ class RunRequest:
     max_painter_calls: int = 12
     max_refinement_calls: int = 8
     max_critic_calls: int = 5
-    painter_turn_seconds: int = 600
-    refinement_turn_seconds: int = 480
-    critic_turn_seconds: int = 360
-    model_request_seconds: int = 300
+    painter_turn_seconds: int = 900
+    refinement_turn_seconds: int = 720
+    critic_turn_seconds: int = 600
+    model_request_seconds: int = 600
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50

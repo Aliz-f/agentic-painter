@@ -9,6 +9,7 @@ from email.utils import parsedate_to_datetime
 from time import monotonic
 
 import httpx
+import litellm
 import openai
 from google.adk.models.lite_llm import LiteLLMClient
 
@@ -30,27 +31,42 @@ class ProviderFailure:
         }
 
 
+def provider_status(exc: Exception) -> int | None:
+    """Only inspect typed SDK/HTTP exceptions; never parse private error text."""
+    if isinstance(exc, (openai.APIStatusError, litellm.APIError, litellm.Timeout)):
+        status = exc.status_code
+    elif isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+    else:
+        return None
+    return status if type(status) is int and 400 <= status <= 599 else None
+
+
 def classify_failure(exc: Exception) -> ProviderFailure:
     """Never include provider messages, request bodies, URL, headers or credentials."""
+    status = provider_status(exc)
+    if status in (502, 503, 504):
+        return ProviderFailure(
+            "provider_unavailable",
+            "Provider gateway or service unavailable. Check Lehmus availability.",
+            True,
+            status,
+        )
     if isinstance(exc, (TimeoutError, openai.APITimeoutError, httpx.TimeoutException)):
         return ProviderFailure(
             "provider_timeout",
             "The provider attempt timed out. Check model load, VPN and execution limits.",
             True,
+            status,
         )
-    if isinstance(exc, (ConnectionError, openai.APIConnectionError, httpx.NetworkError)):
+    if status is None and isinstance(
+        exc, (ConnectionError, openai.APIConnectionError, httpx.NetworkError)
+    ):
         return ProviderFailure(
             "provider_connection",
             "Provider connection failed. Check host and container DNS, VPN and TLS.",
             True,
         )
-    status = None
-    if isinstance(exc, openai.APIStatusError):
-        status = exc.status_code
-    elif isinstance(exc, httpx.HTTPStatusError):
-        status = exc.response.status_code
-    if type(status) is not int or not 400 <= status <= 599:
-        status = None
     if status in (401, 403):
         return ProviderFailure(
             "provider_authentication",
@@ -61,13 +77,6 @@ def classify_failure(exc: Exception) -> ProviderFailure:
         return ProviderFailure(
             "provider_rate_limit",
             "Provider rate or capacity limit. Respect Retry-After and avoid concurrent runs.",
-            True,
-            status,
-        )
-    if status in (502, 503, 504):
-        return ProviderFailure(
-            "provider_unavailable",
-            "Provider gateway or service unavailable. Check Lehmus availability.",
             True,
             status,
         )
@@ -90,10 +99,11 @@ def classify_failure(exc: Exception) -> ProviderFailure:
 
 
 def retry_after_seconds(exc: Exception) -> float | None:
-    if not isinstance(exc, (openai.APIStatusError, httpx.HTTPStatusError)):
+    if provider_status(exc) is None:
         return None
-    response = exc.response
-    raw = response.headers.get("retry-after") if response is not None else None
+    response = getattr(exc, "response", None)
+    headers = response.headers if response is not None else getattr(exc, "headers", None)
+    raw = headers.get("retry-after") if headers is not None else None
     if not raw:
         return None
     try:
@@ -137,6 +147,8 @@ class ReliableLiteLLMClient(LiteLLMClient):
             if self.attempts_left() <= 0:
                 raise RuntimeError("Provider attempt budget exhausted.")
             seconds = min(remaining, self.request.model_attempt_seconds)
+            # Bound SDK I/O as well as the cooperative asyncio watchdog.
+            attempt_kwargs = {**kwargs, "timeout": seconds}
             self.report(
                 "model_attempt",
                 attempt=attempt,
@@ -151,11 +163,11 @@ class ReliableLiteLLMClient(LiteLLMClient):
                 if self.request.model_attempt_seconds < remaining:
                     async with asyncio.timeout(self.request.model_attempt_seconds):
                         response = await super().acompletion(
-                            model=model, messages=messages, tools=tools, **kwargs
+                            model=model, messages=messages, tools=tools, **attempt_kwargs
                         )
                 else:
                     response = await super().acompletion(
-                        model=model, messages=messages, tools=tools, **kwargs
+                        model=model, messages=messages, tools=tools, **attempt_kwargs
                     )
             except asyncio.CancelledError:
                 # Do not retry cancellation, including outer watchdog expiry.

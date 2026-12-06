@@ -143,7 +143,10 @@ class AdkPaintingEngine:
         requests = 0
         provider_attempts = 0
         provider_retries = 0
+        provider_errors = 0
         last_provider_error = None
+        last_model_error = None
+        active_attempt = None
         turn_requests = 0
         critic_requests = 0
         critic_errors = 0
@@ -180,6 +183,9 @@ class AdkPaintingEngine:
                 "painter_turn_timeout": "Painter hard turn deadline reached. Review turn budgets.",
                 "critic_turn_timeout": "Critic hard turn deadline reached. Review CRITIC_TURN_SECONDS.",
                 "model_call_limit": "Model request or transport attempt budget exhausted.",
+                "model_malformed_function_call": "Model returned invalid tool-call JSON. Inspect the agent and request; no turn replay.",
+                "model_token_limit": "Model response reached its output token limit. Inspect the request complexity.",
+                "model_response_error": "ADK could not process the model response. Inspect the recorded agent and request.",
                 "cancelled_by_user": "User interrupted the run; existing evidence is retained.",
                 "cancelled": "Execution cancelled; check local server or shutdown.",
                 "painter_no_artwork": "Painter did not commit drawing before the execution guard stopped it.",
@@ -196,6 +202,9 @@ class AdkPaintingEngine:
                 "round_number": number,
                 "stage": stage,
                 "request_number": requests or None,
+                "agent": {"painting": PAINTER_NAME, "reviewing": CRITIC_NAME}.get(stage),
+                "attempt": active_attempt,
+                "model_error": last_model_error,
                 "request_elapsed_seconds": (
                     round(monotonic() - last_model_started, 3)
                     if last_model_started is not None
@@ -220,6 +229,8 @@ class AdkPaintingEngine:
                 "model_requests_prepared": requests,
                 "provider_attempts": provider_attempts,
                 "provider_retries": provider_retries,
+                "provider_errors": provider_errors,
+                "transport_evidence_version": 1,
                 "last_provider_error": last_provider_error,
                 "termination_diagnostic": (
                     termination_diagnostic(reason) if value in ("failed", "interrupted") else None
@@ -301,13 +312,16 @@ class AdkPaintingEngine:
             return max(0.0, deadline - loop.time())
 
         def transport_report(author, kind, **payload):
-            nonlocal provider_attempts, provider_retries, last_provider_error
+            nonlocal provider_attempts, provider_retries, provider_errors, last_provider_error
+            nonlocal active_attempt
             ensure_active()
             if kind == "model_attempt":
                 provider_attempts += 1
                 provider_retries += payload["attempt"] > 1
+                active_attempt = payload["attempt"]
                 last_provider_error = None
             elif payload["outcome"] == "error":
+                provider_errors += 1
                 last_provider_error = {**payload, "author": author, "number": requests}
             else:
                 last_provider_error = None
@@ -632,6 +646,9 @@ class AdkPaintingEngine:
                     ),
                     "committed_primitives_this_turn": painter_policy.primitives,
                     "model_calls_remaining": max(0, request.max_llm_calls - requests - 1),
+                    "provider_attempts_remaining": max(
+                        0, request.max_llm_calls - provider_attempts - 1
+                    ),
                     "seconds_remaining": max(0, int(remaining)),
                     "turn_calls_remaining": call_limit - turn_requests,
                     "turn_seconds_remaining": max(0, int(seconds_limit - elapsed)),
@@ -720,7 +737,12 @@ class AdkPaintingEngine:
                         if event.error_code == "LlmCallsLimitExceededError":
                             raise WorkflowLimitError("model_call_limit")
                         if event.error_code or event.error_message:
-                            raise WorkflowError("ADK returned an error event.")
+                            code = getattr(event.error_code, "value", event.error_code)
+                            last_model_error = {
+                                "MALFORMED_FUNCTION_CALL": "model_malformed_function_call",
+                                "MAX_TOKENS": "model_token_limit",
+                            }.get(str(code), "model_response_error")
+                            raise WorkflowError(last_model_error)
                         if (
                             event.author == PAINTER_NAME
                             and stage == "painting"
@@ -842,7 +864,7 @@ class AdkPaintingEngine:
             reason = (
                 failure["failure_kind"]
                 if failure is not None and failure["failure_kind"] != "provider_unclassified"
-                else type(exc).__name__
+                else last_model_error or type(exc).__name__
             )
             result_status = "interrupted" if reason == "provider_timeout" else "failed"
             journal.finish(summary_data(result_status, reason))

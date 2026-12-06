@@ -1,6 +1,7 @@
 import asyncio
 
 import httpx
+import litellm
 import pytest
 from google.adk.models.lite_llm import LiteLLMClient
 
@@ -158,3 +159,49 @@ def test_transient_failure_retries_transport_once_then_returns_response(monkeypa
     assert events[1][1]["retrying"] is True
     assert events[-1][1]["outcome"] == "response_received"
     assert "PRIVATE_PROVIDER_TEXT" not in str(events)
+
+
+def test_pinned_litellm_wrapped_errors_preserve_status_and_retry_after():
+    error = litellm.APIError(
+        status_code=403, message="PRIVATE", llm_provider="openai", model="test"
+    )
+    assert classify_failure(error).code == "provider_authentication"
+    assert classify_failure(error).status_code == 403
+    reply = http_failure(504, "7").response
+    timeout = litellm.Timeout(
+        message="PRIVATE",
+        model="test",
+        llm_provider="openai",
+        exception_status_code=504,
+        response=reply,
+    )
+    assert classify_failure(timeout).code == "provider_unavailable"
+    assert classify_failure(timeout).status_code == 504
+    assert retry_after_seconds(timeout) == 7
+
+
+def test_slow_first_attempt_is_retried_with_remaining_logical_budget(monkeypatch):
+    from time import monotonic
+
+    calls = []
+    events = []
+    started = monotonic()
+
+    async def complete(self, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            await asyncio.sleep(10)
+        return "response"
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+    client = ReliableLiteLLMClient(
+        RunRequest(model_attempt_seconds=1, model_retry_backoff_seconds=1),
+        lambda: max(0, 5 - (monotonic() - started)),
+        lambda: 10 - len(calls),
+        lambda kind, **payload: events.append((kind, payload)),
+    )
+    assert asyncio.run(client.acompletion("model", [], [])) == "response"
+    assert len(calls) == 2
+    assert calls[0]["timeout"] == 1
+    assert events[1][1]["failure_kind"] == "provider_timeout"
+    assert events[1][1]["retrying"]

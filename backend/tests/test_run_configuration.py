@@ -11,10 +11,10 @@ def clear_execution_environment(monkeypatch):
 
 def test_coordinated_defaults(tmp_path):
     request = load_run_request(tmp_path / "missing.env")
-    assert request.model_request_seconds == 300
-    assert request.painter_turn_seconds == 600
-    assert request.refinement_turn_seconds == 480
-    assert request.critic_turn_seconds == 360
+    assert request.model_request_seconds == 600
+    assert request.painter_turn_seconds == 900
+    assert request.refinement_turn_seconds == 720
+    assert request.critic_turn_seconds == 600
     assert request.timeout_seconds == 7200
     assert request.max_model_retries == 2
 
