@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard and Docker deployment remain planned extensions.
 
-**Status:** Phases 00–08 are merged. [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs. Phase 09 is implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) on `feat/phase-09-api`, pending final CI and review. Final-current-source live evidence and visual inspection remain delivery requirements. See [current project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–08 are merged. [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs. Phase 09 is implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) on `feat/phase-09-api`, with [476-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658036786) passing; four additional regressions and final-head CI/owner review pending. Final-current-source live evidence and visual inspection remain delivery requirements. See [current project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR

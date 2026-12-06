@@ -164,7 +164,9 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
     @app.get(
         "/api/v1/runs/{run_id}/rounds/{number}/image",
         response_class=Response,
-        responses={200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}},
+        responses={
+            200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}
+        },
     )
     def get_image(run_id: RunId, number: RoundNumber):
         png = app.state.store.read_image(run_id, number)
@@ -215,7 +217,9 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
         "/api/v1/runs/{run_id}/export",
         response_class=Response,
         responses={
-            200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}
+            200: {
+                "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}
+            }
         },
     )
     def export(run_id: RunId):
