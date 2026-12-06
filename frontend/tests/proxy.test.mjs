@@ -112,3 +112,16 @@ test("Vite uses a loopback-only same-origin proxy and forwards REST and SSE to i
     if (fixture.listening) await new Promise(resolve=>fixture.close(resolve));
   }
 });
+
+ test("container proxy is fixed to the internal backend and serves built UI on 5173", async () => {
+  const { localServerOptions } = await import("../vite.config.ts");
+  const config = localServerOptions(true);
+  for (const options of [config.server, config.preview]) {
+    assert.equal(options.host, "0.0.0.0");
+    assert.equal(options.port, 5173);
+    assert.equal(options.strictPort, true);
+    assert.equal(options.proxy["/api"].target, "http://backend:8000");
+    assert.equal(options.proxy["/api"].changeOrigin, true);
+  }
+  assert.equal(localServerOptions(false).preview.port, 4173);
+});

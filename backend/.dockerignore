@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!requirements.txt
+!app/
+!app/**
+!prompts/
+!prompts/**
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.log

@@ -1,0 +1,43 @@
+# Local application only. Never publish the backend or put secrets in frontend.
+services:
+  backend:
+    build:
+      context: ./backend
+    user: "${PAINTER_UID:-1000}:${PAINTER_GID:-1000}"
+    environment:
+      MODEL_ID: "${MODEL_ID:-openai/jwwqblcgkizlhxjjbkcp}"
+      API_BASE: "${API_BASE:-https://api.lehmus-ai.oulu.fi/v1}"
+      LEHMUS_API_KEY: "${LEHMUS_API_KEY:-}"
+    volumes:
+      - type: bind
+        source: "${PAINTER_DATA_DIR:-./data}"
+        target: /app/data
+        bind:
+          create_host_path: false
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3))['status']=='ok'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+  frontend:
+    build:
+      context: ./frontend
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:5173"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/health',{signal:AbortSignal.timeout(3000)}).then(async r=>{if(!r.ok||(await r.json()).status!=='ok')process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
