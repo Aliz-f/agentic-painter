@@ -96,3 +96,7 @@ The new [smoke harness](../scripts/compose_smoke.py) builds both images, checks 
 ## Phase 13.1 reliability regression
 
 Offline coverage includes validated environment bounds/precedence, CLI overrides, invalid-config read-only API, transient retry before first tool, after a committed Painter operation and at Critic review, persistent timeout interruption, no retry for nonretryable or insufficient-budget errors, cancellation, Retry-After, application attempt counters, process-restart reconciliation, secret-safe diagnostics, live browser timer removal after termination and historical pagination. The TCP tests execute the real ADK workflow with only the provider transport stubbed. All final-head CI, frontend browser acceptance and Compose verification must pass before merge. No tests call Lehmus; provider-specific live behavior remains an owner-side delivery check.
+
+## Phase 13.1 audit follow-up
+
+Added regressions for a genuinely slow first attempt, pinned LiteLLM wrapped errors, a local HTTP provider through the real ADK/LiteLLM adapter, scoreless Critic feedback, malformed transport evidence, configuration isolation and custom Compose startup settings. The local adapter fixture must never target Lehmus; its outputs are test data, not assignment artwork. Frontend browser CI now also runs on backend changes. The connectivity command is opt-in and checks metadata, not completion. Do not treat passing offline checks as a successful real-provider run.

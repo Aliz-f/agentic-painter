@@ -184,7 +184,9 @@ def test_missing_configuration_allows_history_but_not_start(monkeypatch, tmp_pat
 def test_missing_setting_name_is_safe_and_actionable(tmp_path):
     with local_client(create_app(output_root=tmp_path / "runs")) as client:
         health = client.get("/api/health").json()
-        assert health["configuration_error"] == "Set LEHMUS_API_KEY in the root .env or environment."
+        assert (
+            health["configuration_error"] == "Set LEHMUS_API_KEY in the root .env or environment."
+        )
         reply = client.post("/api/v1/runs", json={"subject": "Circle"})
         assert reply.status_code == 503
         assert reply.json()["detail"] == health["configuration_error"]

@@ -181,3 +181,12 @@ Phase 13 closed: PR #16 merged at `69fc1da6f2404140bfdec31a438e8ab242c2f3f8`; [m
 - Regression checks distinguish persistent timeout from successful transient recovery and verify no replay after committed Painter operations or Critic requests. Browser pagination supports the added journal entries.
 - No changes to course model/versions, native ADK turn orchestration, real-image binding, immutable evidence, 30 rounds, or successful termination semantics. Exact head `f7daf9b` passed all five GitHub checks. Final audit adds direct safe classification/transient-retry coverage, corrects stale current-default/setup text, and moves CI actions to current Node 24 releases after exact-head jobs exposed Node 20 deprecation annotations. The first maintenance run failed during setup because `setup-uv` does not publish a floating `v10` tag; the workflow now uses verified release tag `v10.4.2`.
 - Read-only audit covered 47 ignored workflow runs, four Painter demos, eight Critic demos and 230 project/run PNGs: all 21 completed bundles verify internally, all images satisfy the 200×200 RGB contract, six completed bundles match assignment configuration, and none matches current source. Several complex Critic approvals remain visually optimistic; historical artifacts were not rewritten. Final replacement-key current-source evidence and owner review remain pending; no live inference or existing user-data change.
+
+## Unreleased — Phase 13.1 audit hardening
+
+- Separate logical 600-second request and 300-second attempt budgets, increase coordinated turn targets, pass HTTP timeout to the SDK, and preserve real SDK HTTP status/retry metadata.
+- Report distinct response/transport failures and retry decisions, account for physical attempts, recover diagnostics from durable events, verify new transport evidence and preserve historical bundles.
+- Support scoreless Critic reviews in the frontend; isolate tests from developer configuration, honor Compose startup overrides and run cross-layer CI.
+- Add an explicit metadata connectivity diagnostic and local HTTP adapter regression; real provider response still requires owner verification. No agent redesign, new paid request or live acceptance claim.
+
+Earlier entries are historical development records.

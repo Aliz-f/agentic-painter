@@ -158,7 +158,7 @@ From `backend/`, after `uv sync --locked`:
 uv run --locked uvicorn app.presentation.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-graceful-shutdown 10 --no-access-log
 ```
 
-Open http://127.0.0.1:8000/docs for interactive OpenAPI documentation. Health and history require no model call. New runs require valid root `.env` or exported settings and network access to Lehmus; replace the exposed credential before further live requests. If model configuration is absent, history remains readable but POST returns 503; restart the server after configuring it. Use one worker and localhost only. Browser requests must use a loopback origin and a trusted Host (localhost or 127.0.0.1; internal backend host is reserved for the future Vite proxy). Non-browser local clients without Origin remain supported. No cross-origin CORS access is enabled. No `--reload` while painting. The CLI and API share the default data store and exclusive run lock.
+Open http://127.0.0.1:8000/docs for interactive OpenAPI documentation. Health and history require no model call. New runs require valid root `.env` or exported settings and network access to Lehmus; replace the exposed credential before further live requests. If model configuration is absent, history remains readable but POST returns 503; restart the server after configuring it. Use one worker and localhost only. Browser requests must use a loopback origin and a trusted Host (localhost or 127.0.0.1; internal backend host is reserved for the Compose Vite proxy). Non-browser local clients without Origin remain supported. No cross-origin CORS access is enabled. No `--reload` while painting. The CLI and API share the default data store and exclusive run lock.
 
 ```bash
 curl -sS http://127.0.0.1:8000/api/health
@@ -193,3 +193,7 @@ Use `--port` for a non-default local port. It performs only GET requests to 127.
 ## Model reliability settings (Phase 13.1)
 
 The CLI and Docker/web backend share validated settings from the root `.env`. See [execution settings](docs/DEPLOYMENT.md#execution-settings-phase-131) and `.env.example`. Existing files need not be overwritten: unset options use the new defaults. Stop any active run before applying settings and rebuild/recreate the services using `sh scripts/start.sh`. Longer budgets do not guarantee provider availability. The Activity inspector distinguishes transport waiting, retries and terminal failure; a cancelled or interrupted run never counts as assignment success.
+
+### Diagnose first-call failures
+
+After updating the existing root `.env` values (do not overwrite the credential), recreate the backend and run `docker compose exec backend python -m app.connectivity`. The command checks DNS/TCP/TLS and authenticated model metadata without inference. See [the troubleshooting procedure](docs/DEPLOYMENT.md#first-call-failure-diagnosis). A real model response remains an owner-side acceptance check.
