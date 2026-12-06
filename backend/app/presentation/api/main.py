@@ -62,6 +62,7 @@ class LocalRequests:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+
         async def no_cache(message):
             if message["type"] == "http.response.start":
                 headers = [
