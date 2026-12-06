@@ -52,7 +52,14 @@ def begin(page, origin):
     page.goto(origin)
     expect(page.get_by_text("No saved runs yet.")).to_be_visible()
     expect(page.get_by_role("button", name="Generate painting")).to_be_disabled()
-    page.get_by_label("Painting subject").fill(SUBJECT)
+    subject = page.get_by_label("Painting subject")
+    subject.focus()
+    subject.press("Tab")
+    expect(page.get_by_role("button", name="Use suggested subject")).to_be_focused()
+    assert page.get_by_role("button", name="Use suggested subject").evaluate(
+        "e => getComputedStyle(e).outlineStyle !== 'none'"
+    )
+    subject.fill(SUBJECT)
     page.get_by_role("button", name="Generate painting").click()
     page.wait_for_url("**/runs/*")
     return "/api" + urlparse(page.url).path.replace("/runs/", "/v1/runs/")
@@ -78,7 +85,9 @@ def layout(page, out):
         expect(page.get_by_role("button", name="Export ZIP")).to_be_visible()
         page.get_by_role("button", name="Activity", exact=True).click()
         assert page.locator(".event-list .event-item:visible").count() > 1
-        page.get_by_role("button", name="Feedback", exact=True).click()
+        page.get_by_role("button", name="Feedback", exact=True).focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("button", name="Feedback", exact=True)).to_have_attribute("aria-pressed", "true")
         page.screenshot(path=str(out / f"workspace-{width}.png"), full_page=True)
         no_preview(page)
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -149,6 +158,16 @@ def run_browser(browser, root, out, *, cancel=False):
                     assert archive.read("round_002.png") == client.get(
                         path + "/rounds/2/image"
                     ).content
+                # Verify the named, focusable controls and actual design token contrast.
+                assert page.get_by_role("button", name="Download PNG").evaluate(
+                    "e => e.getBoundingClientRect().height >= 44"
+                )
+                assert page.evaluate("""() => {
+                    const css=getComputedStyle(document.documentElement);
+                    const lum=s=>{const a=s.trim().slice(1).match(/../g).map(x=>parseInt(x,16)/255);return a.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);};
+                    const contrast=(a,b)=>{const x=lum(css.getPropertyValue(a)),y=lum(css.getPropertyValue(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+                    return [["--text","--surface"],["--muted","--surface"],["--primary","--background"],["--warning","--surface"],["--error","--surface"]].every(([a,b])=>contrast(a,b)>=4.5)&&contrast("--focus","--surface")>=3;
+                }""")
                 layout(page, out)
                 page.get_by_role("link", name="Run history", exact=True).click()
                 expect(page.get_by_role("button", name="Open run")).to_be_visible()
@@ -157,6 +176,14 @@ def run_browser(browser, root, out, *, cancel=False):
                 page.get_by_role("button", name="Reconnect events").click()
                 expect(page.get_by_text("History drained", exact=True)).to_be_visible()
                 assert posts == ["/api/v1/runs"]
+                # A backend health failure must not create fabricated records or allow start.
+                page.route("**/api/health", lambda route: route.abort())
+                page.goto(origin)
+                expect(page.get_by_text("Backend: disconnected", exact=True).first).to_be_visible()
+                page.get_by_label("Painting subject").fill(SUBJECT)
+                expect(page.get_by_role("button", name="Generate painting")).to_be_disabled()
+                assert posts == ["/api/v1/runs"]
+                page.unroute("**/api/health")
                 page.goto(origin + "/states")
                 expect(page.get_by_text("Page not found", exact=True)).to_be_visible()
             no_preview(page)

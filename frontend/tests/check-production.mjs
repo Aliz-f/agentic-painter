@@ -5,6 +5,7 @@ async function walk(dir){
  return (await Promise.all(rows.map(r=>r.isDirectory()?walk(dir+"/"+r.name):[dir+"/"+r.name]))).flat();
 }
 const src=await walk("src"), dist=await walk("dist");
+assert.ok(dist.includes("dist/THIRD_PARTY_NOTICES.txt"),"Third-party runtime notices missing");
 assert.ok(!src.some(p=>/mock|fixture|stategallery/i.test(p)),"Preview modules remain");
 assert.ok(!dist.some(p=>/mock-preview|fixture/i.test(p)),"Preview output remains");
 for(const path of [...src,...dist].filter(p=>/\.(tsx?|js|css|html)$/.test(p))){
