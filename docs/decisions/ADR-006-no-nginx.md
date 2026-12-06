@@ -19,3 +19,5 @@ flowchart LR
 ```
 
 See [ADR index](README.md) and [architecture](../ARCHITECTURE.md).
+
+Phase 13 implementation clarification: serve the locked, built React assets using Vite's local preview server instead of dev/HMR in the container. Native development continues to use Vite dev. The same Vite proxy streams REST/SSE; no new web server, service, public hosting or reverse-proxy architecture. Port 5173 binds all interfaces only inside the container, published on host loopback only. See [deployment guide](../DEPLOYMENT.md).

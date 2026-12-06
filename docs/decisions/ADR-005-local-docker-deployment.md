@@ -20,3 +20,5 @@ flowchart TD
 ```
 
 See [ADR index](README.md) and [architecture](../ARCHITECTURE.md).
+
+Phase 13 implementation: bind ./data to /app/data, match Linux host UID/GID, use locked uv/npm builds and non-root runtime, no backend host port, frontend 127.0.0.1:5173. See [deployment guide](../DEPLOYMENT.md).
