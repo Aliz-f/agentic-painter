@@ -1,6 +1,6 @@
 # ADR-003: SQLite metadata and local file storage
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 SQLite stores runs, rounds and ordered events; immutable PNG files and logs in local bind mount. ADK session is active context only. One active run, separate canvas/session per run.

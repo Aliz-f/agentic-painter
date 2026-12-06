@@ -21,7 +21,7 @@ flowchart LR
   D --> V[04 Vision validated]
   V --> P[05 Painter merged]
   P --> F[06 Critic merged]
-  F --> L[07 workflow closure PR]
+  F --> L[07 workflow merged]
   L --> E[08 persistence next]
   classDef done fill:#d1fae5,stroke:#15803d,color:#14532d
   classDef active fill:#fef3c7,stroke:#b45309,color:#78350f
@@ -31,20 +31,20 @@ flowchart LR
 
 ## Phase 07 closure
 
-[PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) implements the native ordered Painter–Critic loop, 200x200 real PNG input, immutable numbered artifacts, CLI, bounded execution, safe drawing/review recovery, comparative review, runtime provenance, and completion/offline evidence verification. [376-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47581637856) passed all three jobs on both uv versions with 376 tests, 54 warnings and 57 formatted Python files. The final closure review adds saved-review schema verification and reconciles stale documentation; check the current PR head and main CI for final results.
+[PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) was squash-merged at 8c95d529a44ee411c509f7fc7cc27e731a689a55. It implements the native ordered Painter–Critic loop, 200x200 real PNG input, immutable numbered artifacts, CLI, bounded execution, safe drawing/review recovery, comparative review, runtime provenance, and completion/offline evidence verification. [Post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed all three jobs: 378 tests and 56 expected LoopAgent deprecation warnings on each uv version, with 57 formatted Python files.
 
-Owner-authorized closure on 2026-12-06: completed real easy/medium/hard runs demonstrate autonomous collaboration. Medium and hard terminal evidence shows two rounds and STOP in 12 and 17 prepared requests respectively; later medium 6e466e85d8ae43eeba2a971134df74e4 completed two rounds in 337.342 s, 22 requests, 69 primitives and zero tool/dispatch/review errors, with previous/current recorded image hashes agreeing. The images remain artistically limited and Critic approval can be overgenerous. Latest medium f507dc21694a4b7590f237f46b762814 reached round 4; final outcome not supplied. Complete history, exact evidence limits and observed failures are in [WORKFLOW.md](WORKFLOW.md). No fresh Lehmus run or original-byte local verifier output for the final revision was supplied. Owner authorizes merging based on existing real evidence, code review and passing CI; do not claim final submission P0 validation or artistic quality is complete. GitHub PR merge status is authoritative.
+Owner-authorized closure on 2026-12-06: completed real runs demonstrate autonomous collaboration. Historical landscape evidence exposed severe refinement occlusion and previous/current-image confusion. The readiness fix sends production Critic exactly one current saved PNG and strengthens preservation checks. Current-source robot run 265395db76a742dcb500fd8d4e5e7ad9 completed two rounds in nine requests: CONTINUE/6 identified a weak smile and dot-only antenna; round 2 visibly repaired both without damaging successful elements and received STOP/10. The exact original bundle passes `--require-current-source` verification and is curated under `examples/robot-portrait`. Complete history and limitations are in [WORKFLOW.md](WORKFLOW.md).
 
 ## Next action
 
-After verifying PR #8 is merged and main CI is green, start Phase 08 from current main: SQLite/file persistence, event contract, one-active-run enforcement, isolation, restart reconciliation and explicit interrupted state. Do not start REST/SSE, UI or deployment early. Preserve the existing CLI/engine port, native agent order, dependency pins, and exact image contracts.
+After this readiness branch is reviewed and merged, replace the API key exposed outside Git and start Phase 08: SQLite/file persistence, event contract, one-active-run enforcement, isolation, restart reconciliation and explicit interrupted state. Preserve the existing native agent order, dependency pins, single-current-image Critic contract, and exact image contracts.
 
 ## Standing decisions
 Local-only Docker Compose (two containers, React/Vite and FastAPI/Uvicorn), no Nginx or production services; modular monolith and lightweight Clean Architecture; ADK Generator–Critic loop; 200x200 real PNG input to both agents; Critic-only early stop or 30 rounds. REST/SSE, SQLite plus local files, Figma after backend. uv and Ruff; short-lived branches, reviewed PRs and CI; graphical diagrams in Markdown; minimize Codex usage; retain required requirements.txt. Full decisions: [ADR index](decisions/README.md).
 
 ## Blockers and pending validation
 
-No known code or dependency blocker to Phase 07 closure, subject to final-head CI. Remaining validation: run the final merged version locally on campus/VPN, preserve original PNGs and logs, run the offline verifier, record real visual observations (including failures) and confirm assignment evidence before final delivery. Latest hard terminal artifacts and latest medium terminal outcome remain unsupplied. Existing two-round live evidence establishes collaboration, not guaranteed visual improvement. No model calls in CI. SQLite transactional storage, crash/restart reconciliation, web concurrency and Docker networking are later phases. Keep expected third-party warnings visible and course pins unchanged. Branch protection was not enabled at Phase 00/01 inspection; manually enforce PR approval and passing checks. Mermaid presence is checked, not rendered syntax.
+No known deterministic code, dependency, or assignment-evidence blocker remains. The current-source curated run is internally verified and visibly improves. The exposed API key still requires replacement by its issuer/owner; no secret is tracked in Git. No model calls run in CI. SQLite transactional storage, crash/restart reconciliation, web concurrency and Docker networking are later phases. Keep expected third-party warnings visible and course pins unchanged. Main branch protection remains disabled; manually enforce review and passing checks. Mermaid presence is checked, not rendered syntax.
 
 ## New chat / agent recovery
 1. Open repository using connected GitHub access. Read root [AGENTS.md](../AGENTS.md) and this file.

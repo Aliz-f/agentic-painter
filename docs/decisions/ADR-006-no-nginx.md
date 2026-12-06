@@ -1,6 +1,6 @@
 # ADR-006: No Nginx for local frontend
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 Use Vite development server and its same-origin API/SSE proxy to backend; no production reverse proxy, TLS termination or public hosting.

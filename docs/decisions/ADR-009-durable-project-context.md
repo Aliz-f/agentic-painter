@@ -1,6 +1,6 @@
 # ADR-009: Repository as durable project context
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 Keep project state, roadmap, changelog, ADRs, spec and root AGENTS.md in version control. New sessions reconcile against GitHub main, open PRs and CI. Load context progressively. All authored project docs include Mermaid diagrams.

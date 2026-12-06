@@ -11,7 +11,16 @@ flowchart LR
   E --> F[Phase 05 Painter merged]
   F --> G[Phase 06 Critic merged]
   G --> H[Phase 07 workflow closure]
+  H --> I[Pre-Phase 08 assignment readiness]
 ```
+
+## Pre-Phase 08 assignment readiness
+
+- Reconcile Phase 07 with merged PR #8 and post-merge main CI (378 tests, 56 expected warnings per uv version); correct stale state, roadmap, testing and ADR status text.
+- Populate `.env.example` with the non-secret required model and API endpoint while retaining a blank key; improve invalid CLI request diagnostics.
+- Add an explicit current-source evidence gate before Phase 08, clarify README design rationale and official run settings, and document the application run-service, filesystem/SQLite consistency and SSE replay/live boundaries required by later phases.
+- Live acceptance found that optional two-image Critic context could make the provider judge the previous image. Production workflow now supplies one exact current PNG plus textual prior feedback; prompt and regression tests reinforce preservation checks.
+- Curate final current-source robot portrait evidence: two rounds, nine requests, localized antenna/smile improvement, genuine CONTINUE then STOP, full PNG/review/conversation/event bundle, and passing current-source verifier. Historical landscape failures remain documented. Credential replacement remains an external owner/issuer action.
 
 ## Phase 07 — Native workflow and CLI (closure PR #8, 2026-12-06)
 
@@ -19,7 +28,7 @@ flowchart LR
 - Per-agent request/time/tool/primitive budgets, runtime-authored bounded Painter handoff, watchdog/cancellation handling, repetition/stagnation detection, initial background layering, atomic preview and 35% refinement pixel-change guard, explicit net pixel diagnostics.
 - Strict batch normalization and direct-only recovery, two-failure fallback, precise coordinate errors, typed Critic review fields with legacy compatibility, isolated retry context, previous-image reference and repair guidance. Full logs retained; no fabricated review or arbitrary score threshold.
 - Runtime provenance, fresh progress checkpoints, accurate tool/dispatch accounting, completion integrity check and offline original-bundle verifier. Closure review independently validates the stored review schema.
-- [376-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47581637856) passed both uv versions (376 tests, 54 warnings each). Initial formatting and regression failures corrected throughout development; final closure CI is linked on [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Owner authorized closure based on existing live evidence and verified CI. Real medium/hard two-round STOP demonstrated; weak composition and overgenerous Critic scores remain limitations. Latest terminal artifacts and original-PNG verification on final revision remain pending final delivery validation. Detailed chronology in [WORKFLOW.md](docs/WORKFLOW.md). No new dependencies, model or architecture changes; no hosted inference or Codex. Phase 08 next after merge.
+- [376-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47581637856) passed both uv versions (376 tests, 54 warnings each), then [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed 378 tests and 56 expected warnings on both versions. Initial formatting and regression failures corrected throughout development. Owner authorized closure based on existing live evidence and verified CI. Real medium/hard multi-round STOP was demonstrated; weak composition and overgenerous Critic scores remain limitations. Detailed chronology in [WORKFLOW.md](docs/WORKFLOW.md). No new dependencies, model or architecture changes; no hosted inference or Codex.
 
 ## Phase 06 — Critic agent (merged in PR #7, 2026-12-05)
 

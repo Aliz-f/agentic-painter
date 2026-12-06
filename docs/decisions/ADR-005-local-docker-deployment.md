@@ -1,6 +1,6 @@
 # ADR-005: Local Docker Compose deployment
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 Two containers: frontend React/Vite and backend FastAPI/Uvicorn. Publish frontend only to 127.0.0.1:5173, internal backend 8000, bind mount data. CI delivers reproducible builds, no cloud deployment.

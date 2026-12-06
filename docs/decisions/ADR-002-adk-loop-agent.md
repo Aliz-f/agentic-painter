@@ -1,6 +1,6 @@
 # ADR-002: ADK Generator–Critic loop
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 Use two LlmAgents with same pinned Lehmus model; LoopAgent orders Painter then Critic, max_iterations=30. Only Critic requests early stop. Both receive actual PNG parts; snapshot before Critic review.

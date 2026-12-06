@@ -68,9 +68,26 @@ A run factory constructs fresh agents, canvas, session and run-specific callback
 Single Uvicorn worker, one active run, in-process task owned by run service (not SSE connection). Persist event before publishing; replay using event ID. Browser disconnect never stops run. Restart marks unfinished runs interrupted; no automatic continuation. Unexpected errors stop with failed status; no fabricated feedback.
 
 ## Local deployment
-Frontend Vite binds 0.0.0.0 inside container, publish 127.0.0.1:5173 only; proxy /api to http://backend:8000. Backend Uvicorn binds internal 0.0.0.0:8000; no host port necessary. Backend receives MODEL_ID, API_BASE and LEHMUS_API_KEY from ignored .env or exported variables; never expose the key to frontend. Populate the blank .env.example placeholders locally using the course values in [SPEC.md](SPEC.md) for assignment runs; provider configuration is not hardcoded. Bind mount ./data to backend data directory. Compose health check and frontend startup dependency; no production reverse proxy. CLI can run locally or through compose run backend with explicit CLI command. Do not execute CLI and web runs against the same data directory simultaneously; use separate directories or enforce a process-level exclusive run lock before sharing a store. Verify VPN/DNS from backend container.
+Frontend Vite binds 0.0.0.0 inside container, publish 127.0.0.1:5173 only; proxy /api to http://backend:8000. Backend Uvicorn binds internal 0.0.0.0:8000; no host port necessary. Backend receives MODEL_ID, API_BASE and LEHMUS_API_KEY from ignored .env or exported variables; never expose the key to frontend. `.env.example` provides the non-secret required model and endpoint and leaves only the key blank. Bind mount ./data to backend data directory. Compose health check and frontend startup dependency; no production reverse proxy. CLI can run locally or through compose run backend with explicit CLI command. Do not execute CLI and web runs against the same data directory simultaneously; use separate directories or enforce a process-level exclusive run lock before sharing a store. Verify VPN/DNS from backend container.
 
 ## Freeze policy
 Review this baseline and requirements in PR. Phase 00 merge establishes the draft; Phase 01 review and explicit freeze PR merge constitute architecture v1.0 approval. Subsequent meaningful changes require a small ADR and PR. Exact third-party versions beyond course pins, uv lock resolution, callbacks, provider timeouts and Figma layout remain implementation validation decisions. The freeze is a design baseline, not proof of working dependencies or provider compatibility. See [ADR index](decisions/README.md).
 
 Phase 07 implementation uses the existing factories, a framework-independent application engine port and CLI composition root, and a local file journal for assignment evidence. See [workflow](WORKFLOW.md). SQLite and the API are still future phases; real multi-round execution has been observed; final original-PNG evidence verification remains pending for delivery. See [project state](PROJECT_STATE.md).
+
+## Phase 08 integration boundary
+
+Before adding SQLite, move run ownership above the ADK adapter. The application service must allocate an explicit run ID and persist `queued` before background execution, so a later API can return HTTP 202 immediately. Inject small run, round, event and artifact ports into the workflow; do not make an API parse an infrastructure-created output path or wait for `PaintingEngine.run()` to finish. Keep the existing single native Runner invocation inside the engine.
+
+Filesystem and SQLite writes cannot share one atomic transaction. Phase 08 therefore writes a temporary artifact, fsyncs and atomically renames it, commits metadata/event references, and reconciles orphan or missing files at startup. DB events become canonical; conversation and JSONL files are projections/exports. Enforce one active run with a process-level lock shared by CLI and web paths. Add FastAPI or SQLite packages as direct dependencies only when application code imports them; do not rely on ADK transitive dependencies.
+
+```mermaid
+flowchart LR
+  C[CLI or future API] --> S[Application run service]
+  S --> R[Run repository port]
+  S --> E[Event and artifact ports]
+  S --> A[ADK painting engine]
+  A --> E
+  R --> D[(SQLite)]
+  E --> F[Local files and durable events]
+```

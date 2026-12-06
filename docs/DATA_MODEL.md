@@ -52,7 +52,7 @@ stateDiagram-v2
   failed --> [*]
   interrupted --> [*]
 ```
-Completed run stop_reason = critic_approved or max_rounds. Failure is distinct from approval. Enforce unique (run_id, round_number), round number 1..30, event sequence uniqueness, foreign keys. A round starts pending, snapshot_saved after Painter, reviewed after Critic; on failure keep available evidence marked incomplete. Use short transactions, serialize writes, enable foreign keys; atomic PNG write via temp file and rename, then metadata and event transaction. Reconcile orphan snapshot or missing file as error on restart. Store time in UTC.
+Completed run stop_reason = critic_approved or max_rounds. Failure is distinct from approval. Enforce unique (run_id, round_number), round number 1..30, event sequence uniqueness, foreign keys. A round starts pending, snapshot_saved after Painter, reviewed after Critic; on failure keep available evidence marked incomplete. Use short transactions, serialize writes and enable foreign keys. Because SQLite and the filesystem cannot commit atomically together, write and fsync a temporary PNG, atomically rename it, then commit its metadata and event in one DB transaction. Startup reconciliation quarantines orphan files and marks missing referenced files as errors; it never silently invents a completed round. Store time in UTC.
 
 ## File layout
     data/

@@ -1,6 +1,6 @@
 # ADR-007: Trunk-based development and CI/CD
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 Short-lived phase branches from latest main; conventional commits; reviewed PRs, CI and squash merge. Hosted CI offline with mocks; continuous delivery is local builds/export. Handoff and changelog updated in every phase PR.

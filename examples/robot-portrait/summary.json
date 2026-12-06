@@ -1,0 +1,163 @@
+{
+  "evidence_version": 1,
+  "provenance": {
+    "source_sha256": "f06b3885fb080d5046a9d76abe21463508380f5631efb6f6ae87f6571bf52889",
+    "painter_instruction_sha256": "b42c388fb3e09abe1dde094f1c4dac7977d6c6f3e7165dfdf47237f0fb78c7af",
+    "critic_instruction_sha256": "5e848eb63fe44fa74a1fab2060c4948d95f72cad4b38743e6b381ef6595cea17",
+    "python": "3.11.5",
+    "packages": {
+      "google-adk": "2.14.1",
+      "litellm": "1.109.1",
+      "pillow": "13.0.0"
+    }
+  },
+  "batch_enabled": true,
+  "critic_previous_image_comparison": false,
+  "run_id": "265395db76a742dcb500fd8d4e5e7ad9",
+  "subject": "A friendly blue robot portrait centered on a pale gray background, with a rounded square head, two glowing yellow eyes, a small top antenna, a smiling mouth, circular ear bolts, darker blue panel lines, metallic highlights, and a soft shadow.",
+  "style": "",
+  "status": "completed",
+  "stop_reason": "critic_approved",
+  "created_at": "2026-12-06T00:12:17.388930+00:00",
+  "model_id": "openai/jwwqblcgkizlhxjjbkcp",
+  "elapsed_seconds": 89.582,
+  "model_requests_prepared": 9,
+  "rounds_completed": 2,
+  "active_round": 2,
+  "active_stage": "ready",
+  "painter_progress": {
+    "tool_attempts": 1,
+    "tool_invocations": 1,
+    "blocked_tools": 0,
+    "successful_primitives": 2,
+    "repeated_operations": 0,
+    "tool_errors": 0,
+    "dispatch_errors": 0,
+    "committed_tool_counts": {
+      "draw_line": 1,
+      "draw_arc": 1
+    },
+    "changed_bounds": [
+      80,
+      46,
+      121,
+      126
+    ],
+    "background_reset_allowed": false,
+    "background_operations_remaining": 0,
+    "significant_pixel_change": 0.0068,
+    "refinement_budget": {
+      "limit_pixels": 14000,
+      "changed_pixels": 272,
+      "remaining_net_pixels": 13728,
+      "limit_fraction": 0.35
+    }
+  },
+  "critic_progress": {
+    "model_requests": 1,
+    "rejected_reviews": 0,
+    "last_rejection": null
+  },
+  "rounds": [
+    {
+      "round_number": 1,
+      "image": "round_001.png",
+      "review": "review_001.json",
+      "image_sha256": "0fea98f06e6205828efc7b6425ad1620a4e6c208cebefa95070ead61c9976331",
+      "decision": "CONTINUE",
+      "score": 6,
+      "painter": {
+        "tool_attempts": 4,
+        "tool_invocations": 4,
+        "blocked_tools": 0,
+        "successful_primitives": 18,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "committed_tool_counts": {
+          "fill_background": 1,
+          "draw_radial_gradient": 3,
+          "draw_rounded_rectangle": 1,
+          "draw_line": 5,
+          "draw_ellipse": 7,
+          "draw_arc": 1
+        },
+        "changed_bounds": [
+          0,
+          0,
+          200,
+          200
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 1.0,
+        "refinement_budget": null,
+        "model_requests": 5,
+        "elapsed_seconds": 58.928,
+        "end_reason": "model_summary"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 8.957
+    },
+    {
+      "round_number": 2,
+      "image": "round_002.png",
+      "review": "review_002.json",
+      "image_sha256": "a26b479c753898f1ad611d716c8a1dd00b5f1b84a5f1f66bdf403e7112ceccbc",
+      "decision": "STOP",
+      "score": 10,
+      "painter": {
+        "tool_attempts": 1,
+        "tool_invocations": 1,
+        "blocked_tools": 0,
+        "successful_primitives": 2,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "committed_tool_counts": {
+          "draw_line": 1,
+          "draw_arc": 1
+        },
+        "changed_bounds": [
+          80,
+          46,
+          121,
+          126
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.0068,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 272,
+          "remaining_net_pixels": 13728,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 2,
+        "elapsed_seconds": 12.999,
+        "end_reason": "model_summary"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 8.346
+    }
+  ],
+  "limits": {
+    "max_rounds": 30,
+    "max_llm_calls": 900,
+    "timeout_seconds": 3600,
+    "max_painter_calls": 12,
+    "max_refinement_calls": 8,
+    "max_critic_calls": 5,
+    "painter_turn_seconds": 300,
+    "refinement_turn_seconds": 180,
+    "critic_turn_seconds": 150,
+    "model_request_seconds": 150,
+    "turn_grace_seconds": 60,
+    "max_painter_tools": 80,
+    "max_painter_primitives": 100,
+    "max_refinement_primitives": 50,
+    "max_refinement_change": 0.35
+  }
+}
