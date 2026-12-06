@@ -203,6 +203,15 @@ def create_app(
         run_id = await app.state.owner.start(run_request)
         return {"run_id": run_id, "status": "queued", "max_rounds": MAX_ROUNDS}
 
+    @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
+    async def cancel_run(run_id: RunId):
+        # Existence/status from storage; only the local API owner may cancel.
+        run = app.state.store.get_run(run_id)
+        if run["status"] in TERMINAL or app.state.owner is None:
+            raise HTTPException(409, "Run is not cancellable.")
+        app.state.owner.cancel(run_id)
+        return {"run_id": run_id, "cancellation_requested": True}
+
     @app.get("/api/v1/runs")
     def list_runs(
         limit: Annotated[int, Query(ge=1, le=100)] = 50,

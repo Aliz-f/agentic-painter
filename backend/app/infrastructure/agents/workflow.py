@@ -732,7 +732,7 @@ class AdkPaintingEngine:
             if isinstance(exc, TimeoutError):
                 reason = deadline_reason if watchdog and watchdog.expired() else "provider_timeout"
             elif isinstance(exc, asyncio.CancelledError):
-                reason = "cancelled"
+                reason = getattr(journal, "cancellation_reason", "cancelled")
             elif isinstance(exc, WorkflowLimitError):
                 reason = exc.reason
             else:

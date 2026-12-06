@@ -38,3 +38,7 @@ P0 complete only after real model execution on campus/VPN, evidence of both mult
 See [requirements](REQUIREMENTS.md), [architecture](ARCHITECTURE.md), [agents](AGENTS.md), [API](API.md), [data](DATA_MODEL.md), [testing](TESTING.md), [roadmap](ROADMAP.md), [development workflow](DEVELOPMENT.md).
 
 Resume work using [project state](PROJECT_STATE.md) and [decision records](decisions/README.md). Update these alongside the roadmap and changelog at phase boundaries.
+
+## Owner-approved interruption extension (Phase 12.4.8)
+
+The local web interface may explicitly interrupt its own active painting task on user confirmation. This is an exceptional, non-successful termination (`interrupted`, `cancelled_by_user`), not manual normal completion or approval. P0 Critic-only successful early exit and immutable 30-round cap remain unchanged. No pause/resume, delete, manual painting or direct provider cancellation guarantees.

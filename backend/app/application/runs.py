@@ -17,6 +17,7 @@ class RunJournal(Protocol):
     path: Path
     created_at: str
     terminal: bool
+    cancellation_reason: str
 
     def json_file(self, name: str, data: dict, *, immutable: bool = False): ...
     def png_file(self, name: str, png: bytes, *, immutable: bool = False): ...
@@ -77,7 +78,9 @@ class RunService:
                 interrupted = isinstance(exc, (asyncio.CancelledError, KeyboardInterrupt))
                 journal.abort_if_active(
                     "interrupted" if interrupted else "failed",
-                    "cancelled" if interrupted else type(exc).__name__,
+                    getattr(journal, "cancellation_reason", "cancelled")
+                    if interrupted
+                    else type(exc).__name__,
                 )
                 raise
             finally:

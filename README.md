@@ -1,8 +1,8 @@
 # Agentic Painter
 
-A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard and Docker deployment remain planned extensions.
+A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose deployment is the next separate phase.
 
-**Status:** Phases 00–09 are merged. [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs. Phase 10 [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13), branch `test/phase-10-backend`: adds actual Uvicorn subprocess TCP/HTTP/SSE tests using isolated temporary stores and an offline completion fixture, cross-process start exclusion, process kill/restart with retained reviewed image, graceful shutdown, provider timeout/failure and strict read-only HTTP evidence acceptance. No agent, prompt, schema or dependency changes. The first CI attempt stopped at an unused import before tests; corrected and added negative ZIP/SSE/CLI tests. Final-head CI pending. Owner real-model validation on the current source and visual inspection are still required; no new model requests were performed by the assistant or CI. See [project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–11 merged; Phase 12 production frontend is in final verification on [PR #15](https://github.com/Aliz-f/agentic-painter/pull/15). See [project state](docs/PROJECT_STATE.md) for verified merge/CI evidence. Phase 13 Compose and Phase 14 final assignment delivery remain separate.
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,24 @@ flowchart LR
 The assignment implementation uses Python, Google ADK 2.14.1, LiteLLM 1.109.1, the required Gemma 4 model through Lehmus AI, and Pillow. Python dependencies are managed by uv; Ruff handles linting and formatting. FastAPI, SQLite, React/TypeScript/Vite, Figma and local Docker Compose belong to the agreed P1 local application roadmap, beyond the course's P0 minimum; P2 alone is optional. No Nginx or production infrastructure is implemented or planned.
 
 Default CLI subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake. The curated assignment evidence uses a friendly blue robot portrait so feedback can be applied through safe local edits rather than destructive scene repainting.
+
+## Local web interface
+
+Start the backend from `backend/`:
+
+```sh
+uv sync --locked
+uv run --locked uvicorn app.presentation.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+```
+
+In a separate terminal, from `frontend/`:
+
+```sh
+npm ci --ignore-scripts
+npm run dev
+```
+
+Open http://127.0.0.1:5173. For historical read-only access no model credential is required. Starting a painting requires the configured course model, valid secret in the ignored environment and university network/VPN. The UI displays only backend-derived results; never falls back to demonstration records. See [frontend guide](frontend/README.md).
 
 ## Documentation
 - [Native Painter–Critic workflow and CLI](docs/WORKFLOW.md)

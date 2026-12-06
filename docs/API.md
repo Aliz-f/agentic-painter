@@ -6,6 +6,7 @@ Implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12). Base
 |---|---|---|
 | GET | /api/health | 200 status and model_configured; storage readiness, no LLM call |
 | POST | /api/v1/runs | 202 queued reservation with run_id, status, max_rounds |
+| POST | /api/v1/runs/{id}/cancel | 202 cancellation request acknowledgment for the matching active API-owned task |
 | GET | /api/v1/runs | 200 {items, limit, offset}, newest first |
 | GET | /api/v1/runs/{id} | 200 run row including summary and stop reason |
 | GET | /api/v1/runs/{id}/rounds | 200 ordered array of persisted rounds |
@@ -21,6 +22,10 @@ Implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12). Base
 POST JSON body is exactly `{"subject":"A red circle on a blue background"}`. Subject is nonblank text, max 2000 characters, valid UTF-8. Additional fields (including style, max_rounds and budget controls) are rejected. Default CLI domain budgets and the immutable 30-round cap apply; no manual agent-turn or normal-stop endpoint. Example 202 response: `{"run_id":"0123456789abcdef0123456789abcdef","status":"queued","max_rounds":30}`. This is the allocation acknowledgment, not a guarantee that a subsequent GET is still queued. Background task owns the reservation until completion/interruption/failure; browser disconnect does not cancel it. Shutdown cancels the owned task and persists interruption; startup reconciles abandoned queued/running runs under the shared lock. If CLI already owns the store, startup permits reads and POST conflicts instead of interrupting it. No provider connectivity probe on health. Missing configuration leaves reads available and POST returns 503 until server restart with settings.
 
 History uses limit 1..100 (default 50) and offset >=0 (default 0); run row includes id, subject, style, status, timestamps, stop_reason, error. Detail adds summary. Round row includes run_id, round_number, status, relative image_path/review_path and SHA-256, painter_summary, painter_metrics, critic_feedback, critic_score, duration_ms, image_url (null if not yet saved or flagged error). A previously published image URL may fail integrity validation later. Unknown well-formed run/round/image returns 404; malformed ID, round or query/body returns 422; non-JSON start body is rejected (422 or 415 depending on parsing); active start or export not ready returns 409; missing model configuration 503; internal failure/corrupt referenced image/export returns sanitized 500. No raw provider error or validation input is returned. API errors use {detail: string}; rejected Host uses the middleware's generic HTTP 400 response.
+
+### Explicit user interruption (owner-approved Phase 12.4.8)
+
+A bodyless `POST /api/v1/runs/{id}/cancel` requests cancellation of only the matching active task owned by this API process. The 202 response is `{"run_id":"0123456789abcdef0123456789abcdef","cancellation_requested":true}`; it is not confirmation of a terminal state. Unknown valid IDs return 404, malformed IDs 422, terminal/non-owned/already-cancelling runs 409. Same local-origin and Host guards apply. Do not retry automatically. Read run detail and drain SSE to confirm `interrupted` with `stop_reason=cancelled_by_user`. Existing journal cancellation cleanup preserves committed artifacts and marks unfinished rounds incomplete. CLI-owned runs cannot be interrupted through this endpoint. Browser disconnect remains independent; no successful manual stop, resume or promise that provider-side billing ceases instantly.
 
 ## Event contract
 

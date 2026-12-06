@@ -602,3 +602,68 @@ def test_same_origin_browser_can_start_run(monkeypatch, settings, tmp_path):
         assert reply.status_code == 202
         assert reply.headers["cache-control"] == "no-store"
         assert wait_terminal(client, reply.json()["run_id"])["status"] == "completed"
+
+
+def test_user_cancel_preserves_saved_snapshot_and_releases_owner(monkeypatch, settings, tmp_path):
+    entered = Event()
+    replies = iter([drawing(), response("Blue")])
+
+    async def blocked_critic(*args, **kwargs):
+        try:
+            return next(replies)
+        except StopIteration:
+            entered.set()
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", blocked_critic)
+    root = tmp_path / "runs"
+    with local_client(create_app(settings=settings, output_root=root)) as client:
+        run_id = start(client)
+        assert entered.wait(5)
+        base = f"/api/v1/runs/{run_id}"
+        before = client.get(base + "/rounds/1/image")
+        assert before.status_code == 200
+        assert client.post(f"/api/v1/runs/{uuid4().hex}/cancel").status_code == 404
+        assert (
+            client.post(base + "/cancel", headers={"Origin": "https://evil.example"}).status_code
+            == 403
+        )
+        assert client.get(base).json()["status"] == "running"
+        assert client.post(base + "/cancel").json() == {
+            "run_id": run_id,
+            "cancellation_requested": True,
+        }
+        run = wait_terminal(client, run_id)
+        assert run["status"] == "interrupted"
+        assert run["stop_reason"] == "cancelled_by_user"
+        assert client.get(base + "/rounds/1").json()["status"] == "incomplete"
+        assert client.get(base + "/rounds/1/image").content == before.content
+        events = parse_sse(client.get(base + "/events").text)
+        assert events[-1]["type"] == "run.interrupted"
+        assert events[-1]["payload"]["reason"] == "cancelled_by_user"
+        assert client.get(base + f"/events?after={events[-1]['id']}").status_code == 204
+        assert client.post(base + "/cancel").status_code == 409
+        with ZipFile(BytesIO(client.get(base + "/export").content)) as archive:
+            assert archive.read("round_001.png") == before.content
+            assert json.loads(archive.read("summary.json"))["stop_reason"] == "cancelled_by_user"
+            assert "partial.png" not in archive.namelist()
+        # A new owner can reserve only after the previous task releases the lock.
+        deadline = monotonic() + 5
+        while monotonic() < deadline:
+            reply = client.post("/api/v1/runs", json={"subject": "Another"})
+            if reply.status_code == 202:
+                break
+            assert reply.status_code == 409
+            sleep(0.01)
+        assert reply.status_code == 202
+        assert reply.json()["run_id"] != run_id
+
+
+def test_api_cancel_does_not_interrupt_cli_owner(settings, tmp_path):
+    store = SQLiteRunStore(tmp_path / "runs", settings.api_key)
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("CLI queued"))
+        with local_client(create_app(settings=settings, output_root=store.root)) as client:
+            assert client.post(f"/api/v1/runs/{journal.path.name}/cancel").status_code == 409
+        assert store.get_run(journal.path.name)["status"] == "queued"
+    store.reconcile()
