@@ -547,7 +547,7 @@ def test_empty_batch_on_blank_does_not_skip_drawing(monkeypatch, settings, tmp_p
     assert pixel((result.path / "round_001.png").read_bytes(), (0, 0)) == (0, 0, 255)
 
 
-def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings, tmp_path):
+def test_invalid_batch_keeps_corrected_batch_available(monkeypatch, settings, tmp_path):
     captured = fake_provider(
         monkeypatch,
         [
@@ -563,12 +563,20 @@ def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings,
     assert image_in(captured[1]) == image_in(captured[2])
     assert "line 1, column" in json.dumps(captured[2]["messages"])
     assert "last_tool_error" in json.dumps(captured[2]["messages"])
-    assert "draw_batch" not in {t["function"]["name"] for t in captured[2]["tools"]}
+    assert "draw_batch" in {t["function"]["name"] for t in captured[2]["tools"]}
     assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
+    failure = next(
+        event
+        for event in events(result.path)
+        if event["kind"] == "tool_result" and event["result"].get("status") == "error"
+    )
+    assert "Batch remains available for a corrected retry" in failure["result"]["message"]
     assert pixel((result.path / "round_001.png").read_bytes(), (100, 100)) == (255, 0, 0)
 
 
-def test_thousand_scale_batch_gets_precise_direct_recovery(monkeypatch, settings, tmp_path):
+def test_thousand_scale_batch_gets_precise_recovery_without_hiding_batch(
+    monkeypatch, settings, tmp_path
+):
     invalid = json.dumps(
         [
             {
@@ -597,7 +605,7 @@ def test_thousand_scale_batch_gets_precise_direct_recovery(monkeypatch, settings
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
     recovery = captured[4]
-    assert "draw_batch" not in {tool["function"]["name"] for tool in recovery["tools"]}
+    assert "draw_batch" in {tool["function"]["name"] for tool in recovery["tools"]}
     context = json.dumps(recovery["messages"])
     assert "operations[0].arguments.x1 must be in 0..199; received 280" in context
     assert '\\"canvas\\": {\\"width\\": 200, \\"height\\": 200' in context
@@ -803,9 +811,9 @@ def test_second_failed_batch_after_direct_recovery_still_disables_batch(
         ],
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    for index in (2, 4):
-        assert "draw_batch" not in {t["function"]["name"] for t in captured[index]["tools"]}
-    assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
+    for index in (2, 3):
+        assert "draw_batch" in {t["function"]["name"] for t in captured[index]["tools"]}
+    assert "draw_batch" not in {t["function"]["name"] for t in captured[4]["tools"]}
     assert summary(result.path)["rounds"][0]["painter"]["tool_errors"] == 2
     assert result.stop_reason == "critic_approved"
 
@@ -970,9 +978,8 @@ def test_refinement_budget_recovery_and_polyline_validation(monkeypatch, setting
     assert result.rounds == 2
     assert image_in(captured[3]) == image_in(captured[4])
     assert image_in(captured[5]) == image_in(captured[6])
-    assert "draw_batch" not in {t["function"]["name"] for t in captured[4]["tools"]}
-    assert "draw_batch" in {t["function"]["name"] for t in captured[5]["tools"]}
-    assert "draw_batch" not in {t["function"]["name"] for t in captured[6]["tools"]}
+    for index in (4, 5, 6):
+        assert "draw_batch" in {t["function"]["name"] for t in captured[index]["tools"]}
     assert "refinement_budget" in json.dumps(captured[3]["messages"])
     assert "14000 net pixels remaining" in json.dumps(captured[4]["messages"])
     assert "Outside interior vertex indices" in json.dumps(captured[6]["messages"])

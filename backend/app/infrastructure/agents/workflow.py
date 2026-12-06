@@ -66,8 +66,10 @@ before replacing a shape, and do not cover the replacement with a later opaque f
 Inspect each
 result; avoid repeated identical operations and unnecessary polish. Do not exceed
 the remaining primitive budget. If batch_available is false, use direct primitives.
-After a malformed batch, use one direct primitive before considering a short batch again.
-The failed batch applied no operations; never repeat its malformed JSON. Never
+After a malformed batch, use one direct primitive or a shorter corrected batch. Batch
+remains available after one failure because hiding it can cause a wasted unavailable-tool
+request; two consecutive failures still disable it. The failed batch applied no operations;
+never repeat its malformed JSON. Never
 submit an empty batch, use prose, Markdown or backticks inside JSON, or mix a batch with
 other drawing calls in the same response. If a restart is rejected, omit the reset and
 submit only necessary local edits; no part of the rejected batch was applied.

@@ -37,6 +37,8 @@ _MISSING_FIELD_OPEN_QUOTE = re.compile(
     + "|".join(re.escape(field) for field in _known_json_fields())
     + r')(?P<suffix>"\s*:)'
 )
+_MISSING_OPERATION_CLOSE_BEFORE_NEXT = re.compile(r'(?<!})}(?P<separator>\s*,\s*)(?={"tool"\s*:)')
+_MISSING_OPERATION_CLOSE_AT_END = re.compile(r"(?<!})}(?P<suffix>\s*]\s*)$")
 
 
 def normalize_value(
@@ -173,7 +175,7 @@ class EmptyBatchError(ValueError):
 def decode_json(
     value: str, *, corrections: list[str] | None = None, label: str = "operations"
 ) -> Any:
-    """Parse bounded JSON with one allowlisted, unambiguous key-quote repair."""
+    """Parse bounded JSON with narrow, allowlisted provider-transport repairs."""
     try:
         size = len(value.encode("utf-8"))
     except UnicodeError as exc:
@@ -183,23 +185,36 @@ def decode_json(
     try:
         return json.loads(value, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     except json.JSONDecodeError as exc:
+        repaired = value
+        repair_notes = []
         if exc.msg == "Expecting property name enclosed in double quotes":
-            repaired, count = _MISSING_FIELD_OPEN_QUOTE.subn(r'\g<prefix>"\g<key>\g<suffix>', value)
+            repaired, count = _MISSING_FIELD_OPEN_QUOTE.subn(
+                r'\g<prefix>"\g<key>\g<suffix>', repaired
+            )
             if count:
-                try:
-                    result = json.loads(
-                        repaired,
-                        object_pairs_hook=_unique_object,
-                        parse_constant=_reject_constant,
-                    )
-                except (json.JSONDecodeError, ValueError, RecursionError, UnicodeError):
-                    pass
-                else:
-                    if corrections is not None:
-                        corrections.append(
-                            f"{label}: restored {count} missing opening field quote(s)"
-                        )
-                    return result
+                repair_notes.append(f"{label}: restored {count} missing opening field quote(s)")
+        if repaired.lstrip().startswith("["):
+            repaired, between = _MISSING_OPERATION_CLOSE_BEFORE_NEXT.subn(
+                r"}}\g<separator>", repaired
+            )
+            repaired, final = _MISSING_OPERATION_CLOSE_AT_END.subn(r"}}\g<suffix>", repaired)
+            if between + final:
+                repair_notes.append(
+                    f"{label}: restored {between + final} missing operation closing brace(s)"
+                )
+        if repair_notes:
+            try:
+                result = json.loads(
+                    repaired,
+                    object_pairs_hook=_unique_object,
+                    parse_constant=_reject_constant,
+                )
+            except (json.JSONDecodeError, ValueError, RecursionError, UnicodeError):
+                pass
+            else:
+                if corrections is not None:
+                    corrections.extend(repair_notes)
+                return result
         raise ValueError(
             f"Invalid batch JSON at line {exc.lineno}, column {exc.colno}; "
             "use a short JSON array of operation objects or an individual drawing tool."
@@ -209,7 +224,7 @@ def decode_json(
 
 
 def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
-    """Accept supported envelopes and delegate the sole syntax repair to decode_json."""
+    """Accept supported envelopes and delegate narrow syntax repairs to decode_json."""
     if isinstance(value, str):
         # A complete Markdown fence can be removed without guessing any JSON content.
         # Apply the original input size limit before removing the envelope.
@@ -330,11 +345,9 @@ def annotate_corrections(result: dict[str, Any], corrections: list[str]) -> dict
 class BatchGuard:
     """Run-local circuit breaker: two consecutive failed batches disable batch."""
 
-    def __init__(self, *, recovery_request: bool = False) -> None:
+    def __init__(self) -> None:
         self._failures = 0
         self._disabled = False
-        self._recovery_request = recovery_request
-        self._pause_next_request = False
         self._lock = Lock()
 
     @property
@@ -360,14 +373,14 @@ class BatchGuard:
                 return None
             self._failures += 1
             if self._failures < MAX_BATCH_FAILURES:
-                if self._recovery_request and result.get("stage") == "adapter_validation":
-                    self._pause_next_request = True
+                if result.get("stage") == "adapter_validation":
                     return {
                         **result,
                         "message": (
                             f"{result.get('message') or 'Batch failed.'} "
-                            "Batch temporarily unavailable for the next request. "
-                            "Use a direct drawing primitive, then reassess the image."
+                            "Batch remains available for a corrected retry. Use a direct "
+                            "primitive or a shorter corrected batch; never repeat the "
+                            "unchanged invalid payload."
                         ),
                     }
                 return None
@@ -382,18 +395,9 @@ class BatchGuard:
                 ),
             }
 
-    def pause_for_recovery(self) -> None:
-        """A policy rejection is not a batch transport failure."""
-        with self._lock:
-            if self._recovery_request and not self._disabled:
-                self._pause_next_request = True
-
     def filter_request(self, request: Any) -> None:
-        """Offer a direct-only recovery request, retaining the permanent breaker."""
-        with self._lock:
-            hide_batch = self._disabled or self._pause_next_request
-            self._pause_next_request = False
-        if not hide_batch:
+        """Remove batch only after the permanent two-failure breaker opens."""
+        if not self.disabled:
             return
         request.tools_dict.pop("draw_batch", None)
         for group in request.config.tools or []:

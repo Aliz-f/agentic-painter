@@ -71,11 +71,10 @@ drawing begins or the allowance reaches zero, never issue a full-canvas reset, e
 inside draw_batch. Build sky, water and foreground with regional layers. If a batch
 is rejected, no operations were committed; inspect the indicated operation and retry
 only a valid ordered set.
-In the workflow, after a malformed batch the next request temporarily offers only
-direct primitives. Use one direct primitive to make progress; if batching is offered
-again, use a short valid batch. After two consecutive failed batches, batching stays
-disabled for the run. Never repeat an unchanged invalid call. If batch is unavailable
-or disabled, use individual primitives. Do not send overlapping drawing calls
+In the workflow, batch remains available after the first malformed payload so a corrected
+short batch or one direct primitive can make progress. Never repeat an unchanged invalid
+call. After two consecutive failed batches, batching stays disabled for the run. If batch
+is unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
 in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene
 before fine detail, and reserve one model response to finish with a visible summary.
 

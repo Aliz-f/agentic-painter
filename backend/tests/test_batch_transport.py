@@ -15,6 +15,19 @@ MISSING_QUOTE_PAYLOAD = (
     '{"tool":"draw_line","arguments":{"color":"#0D141A","width":2,'
     'x1":175,"y1":150,"x2":175,"y2":120}}]'
 )
+MISSING_OPERATION_CLOSE_PAYLOAD = (
+    '[{"tool":"draw_polygon","arguments":{"points":'
+    "[[0,140],[40,130],[80,145],[120,125],[160,140],[200,130],[200,145],[0,145]],"
+    '"color":"#FFD700","opacity":0.3,"anti_alias":true},'
+    '{"tool":"draw_polygon","arguments":{"points":[[20,160],[25,140],[30,160]],'
+    '"color":"#0A1F0A","anti_alias":true},'
+    '{"tool":"draw_polygon","arguments":{"points":[[35,170],[40,145],[45,170]],'
+    '"color":"#0A1F0A","anti_alias":true},'
+    '{"tool":"draw_polygon","arguments":{"points":[[160,160],[165,140],[170,160]],'
+    '"color":"#0A1F0A","anti_alias":true},'
+    '{"tool":"draw_polygon","arguments":{"points":[[175,170],[180,145],[185,170]],'
+    '"color":"#0A1F0A","anti_alias":true}]'
+)
 
 
 @pytest.mark.parametrize(
@@ -103,12 +116,45 @@ def test_missing_field_quote_repair_saves_retry_request(monkeypatch, settings):
     assert "restored 2 missing opening field quote(s)" in returned["correction_details"]
 
 
+def test_missing_operation_closing_braces_are_repaired_atomically():
+    canvas = Canvas()
+    tools = CanvasTools(canvas)
+    corrections = []
+    operations = normalize_batch(MISSING_OPERATION_CLOSE_PAYLOAD, tools, corrections=corrections)
+    assert len(operations) == 5
+    assert corrections[0] == "operations: restored 5 missing operation closing brace(s)"
+    assert len(corrections) == 3
+    assert tools.draw_batch(operations)["status"] == "ok"
+    assert canvas.revision == 1
+
+
+def test_missing_operation_brace_repair_saves_error_and_retry_request(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(
+                tool="draw_batch",
+                arguments={"operations": MISSING_OPERATION_CLOSE_PAYLOAD},
+            ),
+            response("Added the silhouettes."),
+        ],
+    )
+    result = asyncio.run(run_painter(settings, PainterRequest("Mountain silhouettes")))
+    assert len(captured) == 2
+    assert result.successful_tools == 1
+    returned = next(item["result"] for item in result.trace if item["kind"] == "tool_result")
+    assert returned["status"] == "ok"
+    assert returned["batch_operations"] == 5
+    assert "restored 5 missing operation closing brace(s)" in returned["correction_details"]
+
+
 @pytest.mark.parametrize(
     "payload",
     [
         '[{"tool":"draw_line","arguments":{"width":2,unknown":15}}]',
         '[{"tool":"draw_line","arguments":{"width":2,x1":15}}',
         '[{"tool":"draw_line","arguments":{"width":2,x1":15,"x1":16}}]',
+        '[{"tool":"draw_line","arguments":{"x1":1,"y1":2}}',
     ],
 )
 def test_key_quote_repair_does_not_accept_unknown_incomplete_or_duplicate_json(payload):
