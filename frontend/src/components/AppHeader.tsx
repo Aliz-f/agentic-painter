@@ -25,7 +25,7 @@ export function AppHeader({ health, mock = true }: AppHeaderProps) {
       <div className="health-indicators" aria-label="Environment status">
         <span className={health.server === "connected" ? "status-success" : "status-neutral"}>
           <span className="desktop-health-label">{serverLabel}</span>
-          <span className="mobile-health-label">{serverLabel}</span>
+          <span className="mobile-health-label">{serverLabel}{!mock && ` · ${modelLabel}`}</span>
         </span>
         <span className="model-health-label">{modelLabel}</span>
         {mock ? <a className="preview-link" href="/states">Mock preview — no live inference</a> :

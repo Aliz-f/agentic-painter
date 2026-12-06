@@ -3,14 +3,15 @@ export type ApiFailure = "input" | "conflict" | "configuration" | "not-found" |
   "rejected" | "server" | "network" | "protocol" | "aborted";
 
 export class ApiError extends Error {
-  constructor(
-    public readonly kind: ApiFailure,
-    message: string,
-    public readonly status: number | null = null,
-    public readonly uncertainStart = false,
-  ) {
+  readonly kind: ApiFailure;
+  readonly status: number | null;
+  readonly uncertainStart: boolean;
+  constructor(kind: ApiFailure, message: string, status: number | null = null, uncertainStart = false) {
     super(message);
     this.name = "ApiError";
+    this.kind = kind;
+    this.status = status;
+    this.uncertainStart = uncertainStart;
   }
 }
 
@@ -26,7 +27,7 @@ async function httpError(response: Response, start: boolean): Promise<ApiError> 
   const s = response.status;
   if (s === 409) return new ApiError("conflict", "A run is already active. Refresh history before starting again.", s);
   if (s === 422 || s === 415) return new ApiError("input", "The backend rejected the request. Check the painting subject or request parameters.", s);
-  if (s === 404) return new ApiError("not-found", "The requested run was not found.", s);
+  if (s === 404 && !start) return new ApiError("not-found", "The requested run was not found.", s);
   if (s === 400 || s === 403) return new ApiError("rejected", "Local request rejected. Check the local server and proxy configuration.", s);
   if (s === 503 && response.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     try {

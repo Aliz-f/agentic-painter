@@ -15,7 +15,7 @@ interface HistoryState {
 }
 const initial: HistoryState = { items: [], nextOffset: 0, hasMore: false, loading: true, loaded: false, error: null };
 
-export function useRunHistory() {
+export function useRunHistory(refreshKey: string) {
   const [state, setState] = useState<HistoryState>(initial);
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
@@ -40,7 +40,7 @@ export function useRunHistory() {
   useEffect(() => {
     void refresh();
     return () => { request.current?.abort(); generation.current++; };
-  }, [refresh]);
+  }, [refresh, refreshKey]);
   const loadMore = () => {
     if (!state.loading && state.hasMore) void load(state.nextOffset, false);
   };

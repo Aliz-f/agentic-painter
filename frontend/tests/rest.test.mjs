@@ -115,3 +115,25 @@ test("read cancellation and timeout are bounded, no repeat request", async () =>
   await assert.rejects(timed.startRun({subject:"tree"}),e=>e.uncertainStart);
   assert.equal(count,1);
 });
+
+test("start eligibility requires configured backend, fresh history, no active/uncertain run", async () => {
+  const {canStartRun}=await import("../src/services/startGuard.ts");
+  const ready={server:"connected",modelConfigured:true};
+  assert.equal(canStartRun(ready,true,false,false,false),true);
+  for (const health of [{server:"disconnected",modelConfigured:true},{server:"checking",modelConfigured:false},{server:"connected",modelConfigured:false}]) assert.equal(canStartRun(health,true,false,false,false),false);
+  for (const flags of [[false,false,false,false],[true,true,false,false],[true,false,true,false],[true,false,false,true]]) assert.equal(canStartRun(ready,...flags),false);
+});
+test("unconfirmed POST marker survives a reload until explicit clearance; inaccessible storage is safe", async () => {
+  const {readStartMarker,writeStartMarker}=await import("../src/services/startGuard.ts");
+  const data=new Map();
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  assert.equal(readStartMarker(storage),false);
+  writeStartMarker(storage,true);
+  assert.equal(readStartMarker(storage),true);
+  assert.deepEqual([...data.values()],["1"]);
+  writeStartMarker(storage,false);
+  assert.equal(readStartMarker(storage),false);
+  const blocked={getItem:()=>{throw Error("disabled")},setItem:()=>{throw Error("disabled")},removeItem:()=>{throw Error("disabled")}};
+  assert.equal(readStartMarker(blocked),false);
+  assert.doesNotThrow(()=>writeStartMarker(blocked,true));
+});

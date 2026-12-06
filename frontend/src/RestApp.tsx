@@ -11,9 +11,13 @@ import { useRunHistory } from "./hooks/useRunHistory";
 import { ApiError } from "./services/apiClient";
 import { isActive } from "./services/apiMappers";
 import { runService } from "./services/runService";
+import { canStartRun, readStartMarker, writeStartMarker } from "./services/startGuard";
 import type { HealthState } from "./types/studio";
 
 const readHealth = (signal: AbortSignal) => runService.getHealth(signal);
+function markerStorage(): Storage | undefined {
+  try { return window.sessionStorage; } catch { return undefined; }
+}
 
 function RunRoute({ id, onStatus }: { id: string; onStatus: (id: string, active: boolean) => void }) {
   const read = useCallback((signal: AbortSignal) => runService.getRun(id, signal), [id]);
@@ -43,21 +47,18 @@ export default function RestApp() {
   };
 
   const health = useRead("health", readHealth);
-  const history = useRunHistory();
+  const history = useRunHistory(path);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
   const [knownActiveId, setKnownActiveId] = useState<string | null>(null);
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState(() => readStartMarker(markerStorage()));
+  const [draft, setDraft] = useState("");
   const [recoveryRead, setRecoveryRead] = useState(false);
   const [notice, setNotice] = useState("");
   const routeId = path.match(/^\/runs\/([a-f0-9]{32})$/)?.[1];
   const isNew = path === "/", isHistory = path === "/runs";
 
-  // Refresh read projections on navigation; no timer, SSE, polling or automatic POST.
-  const historyRefresh = history.refresh;
-  useEffect(() => {
-    if (isNew || isHistory) void historyRefresh();
-  }, [path, isNew, isHistory, historyRefresh]);
+  // History is refreshed by its hook on navigation; no timer or automatic POST.
   useEffect(() => {
     if (!history.loaded || history.loading || history.error) return;
     setKnownActiveId(previous => {
@@ -75,19 +76,21 @@ export default function RestApp() {
   const status: HealthState = health.state.kind === "available" ? health.state.data :
     { server: health.state.kind === "loading" ? "checking" : "disconnected", modelConfigured: false };
   const hasActive = knownActiveId !== null || history.items.some(isActive);
-  const canStart = status.server === "connected" && status.modelConfigured &&
-    history.loaded && !history.loading && !history.error && !hasActive && !starting && !uncertain;
+  const canStart = canStartRun(status, history.loaded && !history.loading && !history.error, hasActive, starting, uncertain);
 
   const start = async (subject: string) => {
     if (!canStart || startingRef.current) throw new ApiError("conflict", "A new run cannot be started right now.");
     startingRef.current = true;
     setStarting(true);
     setNotice("");
+    // Mark before sending: reload/navigation during POST must not hide an unknown outcome.
+    writeStartMarker(markerStorage(), true);
     try {
       const result = await runService.startRun({ subject });
       setKnownActiveId(result.run_id);
+      writeStartMarker(markerStorage(), false);
+      setDraft("");
       navigate(`/runs/${result.run_id}`);
-      void history.refresh();
     } catch (error) {
       const failure = error instanceof ApiError ? error : new ApiError("network", "Unable to confirm run creation.", null, true);
       if (failure.uncertainStart) {
@@ -95,6 +98,7 @@ export default function RestApp() {
         setRecoveryRead(false);
         setNotice("The start outcome is unknown. A run may have been allocated. Do not retry until you refresh and inspect history.");
       } else {
+        writeStartMarker(markerStorage(), false);
         setNotice(failure.message);
       }
       void health.refresh();
@@ -137,11 +141,11 @@ export default function RestApp() {
           {uncertain && <div className="connection-notice">
             <p><a href="/runs">Inspect history</a> for a newly allocated run. No automatic retry will occur.</p>
             <button type="button" className="secondary-button" disabled={!recoveryRead || history.loading || !!history.error || hasActive || starting}
-              onClick={() => { setUncertain(false); setRecoveryRead(false); setNotice("Start outcome reviewed by user. Submit explicitly if appropriate."); }}>
+              onClick={() => { writeStartMarker(markerStorage(), false); setUncertain(false); setRecoveryRead(false); setNotice("Start outcome reviewed by user. Submit explicitly if appropriate."); }}>
               I checked history; allow a new submission
             </button>
           </div>}
-          <NewPaintingStudio activeRun={hasActive} blocked={!canStart} mock={false} onStartRun={start}/>
+          <NewPaintingStudio activeRun={hasActive} blocked={!canStart} mock={false} draft={draft} onDraftChange={setDraft} onStartRun={start}/>
         </div>
         <StudioInspector activeRun={hasActive} availability={availability}/>
       </> : isHistory ? <RestHistory history={history} onOpenRun={id => navigate(`/runs/${id}`)}/>

@@ -12,11 +12,15 @@ interface NewPaintingStudioProps {
   activeRun: boolean;
   blocked?: boolean;
   mock?: boolean;
+  draft?: string;
+  onDraftChange?: (subject: string) => void;
   onStartRun: (subject: string) => Promise<void>;
 }
 
-export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock = true }: NewPaintingStudioProps) {
-  const [subject, setSubject] = useState("");
+export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock = true, draft, onDraftChange }: NewPaintingStudioProps) {
+  const [localSubject, setLocalSubject] = useState("");
+  const subject = draft ?? localSubject;
+  const setSubject = onDraftChange ?? setLocalSubject;
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
