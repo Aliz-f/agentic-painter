@@ -102,3 +102,9 @@ test("activity uses recorded tool name and status without exposing raw arguments
  assert.deepEqual(p.records.map(r=>r.message),["Tool called · draw_line","Tool completed · draw_line · ok","Tool completed · submit_review · error reported"]);
  assert.ok(!JSON.stringify(p).includes("private"));
 });
+
+test("accepted prefix survives malformed later SSE frame in the same network chunk",async()=>{
+ const r=await harness([stream(frame(1)+"id: 2\nid: 2\nevent: run.started\ndata: {}\n\n"),stream(frame(2)),drained()]);
+ assert.deepEqual(r.events.map(e=>e.id),["1","2"]);
+ assert.deepEqual(r.calls.map(c=>c.init.headers["Last-Event-ID"]),["0","1","2"]);
+});

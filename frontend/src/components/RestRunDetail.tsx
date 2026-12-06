@@ -75,12 +75,12 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
         {(run.integrityFailed||affected.length>0||observedMetrics?.integrityFailed) && <p role="alert">Artifact integrity failure. Affected rounds are unavailable.</p>}
       </>}
       <div className="canvas-heading"><h2>Saved snapshot{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : ""}</h2><code>200 × 200 RGB</code></div>
-      {showSelected ? (selectedLoading || selectedError ? <div className="canvas-viewport"><div className="canvas-placeholder"><p role={selectedError ? "alert" : "status"}>{selectedError ?? "Loading selected round…"}</p></div></div> : <SavedRoundImage round={selectedRound} onVerified={onVerified}/>) :
+      {showSelected ? (selectedLoading || selectedError ? <div className="canvas-viewport"><div className="canvas-placeholder"><p role={selectedError ? "alert" : "status"}>{selectedError ?? "Loading selected round…"}</p></div></div> : <SavedRoundImage round={selectedRound} onVerified={onVerified} blocked={localFailure}/>) :
         <div className="canvas-viewport"><div className="canvas-placeholder"><h3>{manual !== null && state.kind === "available" && !listed ? "Selected round unavailable" : "No verified snapshot selected"}</h3><p>Refresh saved metadata or select an available round.</p></div></div>}
       <div className="timeline-heading"><h2>Painting rounds</h2><button className="secondary-button" type="button" onClick={() => setManual(null)} disabled={manual === null}>{manual === null ? "Following latest saved" : "Follow latest"}</button></div>
       <div className="round-timeline" aria-label="Persisted painting rounds">
         {rounds.map(r => <button type="button" key={r.number} className={`round-item ${selectedNumber === r.number ? "selected" : ""}`} aria-pressed={selectedNumber === r.number} onClick={() => setManual(r.number)}>
-          <span>Round {String(r.number).padStart(2,"0")}</span><small>{roundLabel(r)}</small></button>)}
+          <span>Round {String(r.number).padStart(2,"0")}</span><small>{locallyBlocked.includes(r.number)?"Image verification unavailable":roundLabel(r)}</small></button>)}
       </div>
       {state.kind === "available" && !rounds.length && <p>No persisted rounds yet.</p>}
       {locallyBlocked.length>0&&<p role="alert">Image verification unavailable for round(s) {locallyBlocked.join(", ")}. Scores and downloads are withheld until a successful image retry.</p>}
@@ -91,7 +91,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
       <RealScoreChart id={id} rounds={rounds} affected={scoreAffected} selected={selectedNumber} onSelect={setManual}/>
       <p><a href="/runs">Back to history</a></p>
     </section>
-    <RestRoundFeedback round={showSelected?feedbackRound:null} loading={showSelected?selectedLoading:state.kind==="loading"} error={showSelected?(localFailure?"Saved image could not be verified. Retry the image before using its review.":selectedError):state.kind==="error"?state.error.message:null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={scoreAffected}/>
+    <RestRoundFeedback round={showSelected?feedbackRound:null} loading={showSelected?selectedLoading:state.kind==="loading"} error={showSelected?(localFailure?"Saved image could not be verified. Retry the image before using its review.":selectedError):state.kind==="error"?state.error.message:null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected} unverified={locallyBlocked}/>
   </>;
 }
 

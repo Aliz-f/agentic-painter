@@ -14,7 +14,7 @@ function JsonDetails({label,value}:{label:string;value:Record<string,unknown>}){
   // React text nodes only; no HTML/Markdown execution or external resources.
   return <details className="tool-details"><summary>{label}</summary><div className="tool-detail-content"><pre>{JSON.stringify(value,null,2)}</pre></div></details>;
 }
-export function RealConversation({state,refreshing,onRefresh,affected}:{state:ReadState<JournalEntry[]>;refreshing:boolean;onRefresh:()=>void;affected:readonly number[]}){
+export function RealConversation({state,refreshing,onRefresh,affected,unverified}:{state:ReadState<JournalEntry[]>;refreshing:boolean;onRefresh:()=>void;affected:readonly number[];unverified:readonly number[]}){
   const [limit,setLimit]=useState(200);
   const rows=state.data??[],visible=rows.slice(-limit);
   return <div className="conversation-panel">
@@ -25,6 +25,7 @@ export function RealConversation({state,refreshing,onRefresh,affected}:{state:Re
     <div className="conversation-list" aria-label="Visible messages and tool history">
       {visible.map(e=>{
         const invalid=e.kind==="review"&&e.roundNumber!==null&&affected.includes(e.roundNumber);
+        const local=e.kind==="review"&&e.roundNumber!==null&&unverified.includes(e.roundNumber);
         return <article className={`conversation-entry ${e.author}`} key={e.sequence}>
           <p className="conversation-author">{e.author.toUpperCase()} · {e.kind.replace(/_/g," ")}{e.roundNumber!==null?` · Round ${e.roundNumber}`:""}</p>
           <small>#{e.sequence} · <time dateTime={e.timestamp}>{new Date(e.timestamp).toLocaleString()}</time></small>
@@ -32,14 +33,14 @@ export function RealConversation({state,refreshing,onRefresh,affected}:{state:Re
           {e.source!==null&&<p className="journal-note">Recorded source / reason: {e.source}</p>}
           {e.callId!==null&&<code>Call ID: {e.callId}</code>}
           {invalid?<p role="status">Historical review flagged by artifact integrity failure; not valid evidence.</p>:
-            e.details&&<JsonDetails label={e.kind==="tool_call"?"Arguments":e.kind==="tool_result"?"Result":"Recorded review"} value={e.details}/>}
+            local?<p role="status">Review withheld until image verification succeeds.</p>:e.details&&<JsonDetails label={e.kind==="tool_call"?"Arguments":e.kind==="tool_result"?"Result":"Recorded review"} value={e.details}/>}
         </article>;
       })}
     </div>
     <p className="journal-note">Canonical visible journal only. Calls and results remain separate recorded entries; match their call IDs. No hidden reasoning.</p>
   </div>;
 }
-export function RealMetrics({state,refreshing,onRefresh,affected}:{state:ReadState<ObservedMetrics>;refreshing:boolean;onRefresh:()=>void;affected:readonly number[]}){
+export function RealMetrics({state,refreshing,onRefresh,affected,unverified}:{state:ReadState<ObservedMetrics>;refreshing:boolean;onRefresh:()=>void;affected:readonly number[];unverified:readonly number[]}){
   const m=state.data;
   return <div className="metrics-panel">
     <p className="eyebrow">OBSERVED EXECUTION COUNTERS</p>
@@ -50,9 +51,10 @@ export function RealMetrics({state,refreshing,onRefresh,affected}:{state:ReadSta
         {([["Elapsed",m.elapsedSeconds," s"],["Requests",m.preparedRequests,""],["Reviewed",m.reviewedRounds,""],["Tool errors",m.toolErrors,""]] as const).map(([label,value,suffix])=><div className="metric-card" key={label}><span>{label}</span><strong>{formatObserved(value,suffix)}</strong></div>)}
       </div>
       {(m.integrityFailed||affected.length>0)&&<p role="alert">Artifact integrity failure: affected scores are unavailable. Historical counters remain observed counts, not valid-artifact counts.</p>}
+      {unverified.length>0&&<p role="status">Local image verification unavailable; affected scores withheld pending retry.</p>}
       <h3 className="metrics-heading">Per-round summary</h3>
-      <div className="round-metrics">{maskMetricRounds(m,affected).map(r=><div className="round-metric" key={r.roundNumber}>
-        <span>Round {r.roundNumber} · {r.status.replace(/_/g," ")}</span>
+      <div className="round-metrics">{maskMetricRounds(m,[...affected,...unverified]).map(r=><div className="round-metric" key={r.roundNumber}>
+        <span>Round {r.roundNumber} · {unverified.includes(r.roundNumber)&&!affected.includes(r.roundNumber)?"image verification unavailable":r.status.replace(/_/g," ")}</span>
         <small>{formatObserved(r.score,"/10")} · {formatObserved(r.durationMs," ms")} · {formatObserved(r.successfulPrimitives," primitives")}</small>
       </div>)}</div>
       {!m.rounds.length&&<p>No persisted round metrics yet.</p>}

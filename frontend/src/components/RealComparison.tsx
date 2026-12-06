@@ -13,7 +13,7 @@ function CompareSnapshot({id,listed,revision,checks,onVerified}:{id:string;liste
   const score=round&&checks[imageIdentity(round)]!==false?scoreFor(id,round):null;
   return <>
     {state.kind==="error"?<div className="comparison-preview"><p role="alert">{state.error.message}</p><button type="button" className="secondary-button" onClick={()=>void refresh()}>Retry metadata</button></div>:
-      !round?<div className="comparison-preview"><p role="status">Loading round metadata…</p></div>:<SavedRoundImage round={round} onVerified={onVerified}/>}
+      !round?<div className="comparison-preview"><p role="status">Loading round metadata…</p></div>:<SavedRoundImage round={round} onVerified={onVerified} blocked={checks[imageIdentity(round)]===false}/>}
     <p className="comparison-summary">Score: {score===null?"Unavailable":`${score}/10`} · {score===null?(round?.status==="incomplete"?"Incomplete review":"Review unavailable or pending"):round?.feedback?.decision}</p>
   </>;
 }
