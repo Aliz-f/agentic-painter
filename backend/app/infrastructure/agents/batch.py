@@ -15,6 +15,14 @@ from app.infrastructure.canvas.validation import CANVAS_HEIGHT, CANVAS_WIDTH, MA
 
 MAX_BATCH_FAILURES = 2
 MAX_BATCH_JSON_BYTES = 100_000
+NORMALIZED_COORDINATE_MAX = 999
+NORMALIZED_COORDINATE_SPACE = "normalized_1000"
+
+
+class CoordinateRangeError(ValueError):
+    """A position was outside its explicitly selected coordinate space."""
+
+
 COORDINATE_FIELDS = frozenset({"x", "y", "x1", "y1", "x2", "y2", "points"})
 X_COORDINATE_FIELDS = ("x", "x1", "x2")
 Y_COORDINATE_FIELDS = ("y", "y1", "y2")
@@ -35,7 +43,7 @@ QUOTED_HEX_COLOR = re.compile(r'"#[0-9a-fA-F]{6}"')
 
 
 def _known_json_fields() -> tuple[str, ...]:
-    fields = {"tool", "arguments", "operations"}
+    fields = {"tool", "arguments", "operations", "coordinate_space"}
     for name in DRAWING_NAMES:
         fields.update(inspect.signature(getattr(CanvasTools, name)).parameters)
     fields.discard("self")
@@ -56,6 +64,7 @@ def normalize_value(
     name: str,
     *,
     coordinate: bool = False,
+    normalized_positions: bool = False,
     corrections: list[str] | None = None,
 ) -> Any:
     """Normalize typed values; repair only the exact one-past-edge coordinate."""
@@ -71,6 +80,17 @@ def normalize_value(
             raise ValueError(f"{name} must be an integer; use JSON numbers without quotes.")
         if corrections is not None and type(original) is not int:
             corrections.append(f"{name}: converted to integer")
+        if coordinate and normalized_positions:
+            if not 0 <= value <= NORMALIZED_COORDINATE_MAX:
+                raise CoordinateRangeError(
+                    f"{name} must be in 0..999 in normalized_1000 space; received {value}."
+                )
+            mapped = (value * (CANVAS_WIDTH - 1) + NORMALIZED_COORDINATE_MAX // 2) // (
+                NORMALIZED_COORDINATE_MAX
+            )
+            if corrections is not None:
+                corrections.append(f"{name}: normalized position {value} -> {mapped}")
+            return mapped
         if coordinate and value == CANVAS_WIDTH:
             value = CANVAS_WIDTH - 1
             if corrections is not None:
@@ -111,6 +131,7 @@ def normalize_value(
                 item_type,
                 f"{name}[{index}]",
                 coordinate=coordinate,
+                normalized_positions=normalized_positions,
                 corrections=corrections,
             )
             for index, item in enumerate(value)
@@ -123,6 +144,7 @@ def normalize_arguments(
     arguments: dict[str, Any],
     *,
     prefix: str = "",
+    normalized_positions: bool = False,
     corrections: list[str] | None = None,
 ) -> dict[str, Any]:
     """Bind the allowlisted function signature before any ADK argument coercion."""
@@ -139,6 +161,7 @@ def normalize_arguments(
             signature.parameters[key].annotation,
             f"{prefix}{key}",
             coordinate=key in COORDINATE_FIELDS,
+            normalized_positions=normalized_positions,
             corrections=corrections,
         )
         for key, value in arguments.items()
@@ -152,10 +175,11 @@ def normalize_arguments(
                 continue
             value = normalized[key]
             if not 0 <= value <= maximum:
-                raise ValueError(
+                raise CoordinateRangeError(
                     f"{prefix}{key} must be in 0..{maximum}; received {value}. "
                     "The canvas is 200x200; scale intended positions into 0..199 "
-                    "before calling the tool."
+                    "before calling the tool. If you intended a 0..999 grid, explicitly "
+                    "declare coordinate_space=normalized_1000 in the batch JSON envelope."
                 )
     if function.__name__ in BOX_TOOLS:
         for first, second in (("x1", "x2"), ("y1", "y2")):
@@ -178,7 +202,7 @@ def normalize_arguments(
             raise ValueError(f"{prefix}points[{index}] must be an [x,y] pair.")
         for axis, maximum in enumerate((CANVAS_WIDTH - 1, CANVAS_HEIGHT - 1)):
             if not 0 <= point[axis] <= maximum:
-                raise ValueError(
+                raise CoordinateRangeError(
                     f"{prefix}points[{index}][{axis}] must be in 0..{maximum}; "
                     f"received {point[axis]}. Keep all curve control points and point marks "
                     "inside the 200x200 canvas; do not clamp or rescale the entire path."
@@ -339,8 +363,9 @@ def decode_json(
         raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from exc
 
 
-def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
-    """Accept supported envelopes and delegate narrow syntax repairs to decode_json."""
+def decode_batch(value: Any, *, corrections: list[str] | None = None) -> tuple[list, bool]:
+    """Decode operations and an explicitly declared normalized position space."""
+    normalized_positions = False
     if isinstance(value, str):
         # A complete Markdown fence can be removed without guessing any JSON content.
         # Apply the original input size limit before removing the envelope.
@@ -353,7 +378,16 @@ def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
                 corrections.append("operations: removed complete JSON code fence")
         value = decode_json(value, corrections=corrections)
     if isinstance(value, dict):
-        if set(value) == {"operations"} and isinstance(value["operations"], list):
+        if set(value) == {"coordinate_space", "operations"}:
+            if value["coordinate_space"] != NORMALIZED_COORDINATE_SPACE:
+                raise ValueError("Unknown coordinate_space; use normalized_1000 or a pixel array.")
+            normalized_positions = True
+            value = value["operations"]
+            if not isinstance(value, list):
+                raise ValueError("Normalized batch operations must be an array.")
+            if corrections is not None:
+                corrections.append("operations: explicit normalized_1000 position space")
+        elif set(value) == {"operations"} and isinstance(value["operations"], list):
             value = value["operations"]
             if corrections is not None:
                 corrections.append("operations: removed redundant array wrapper")
@@ -376,7 +410,7 @@ def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
             f"Batch has {len(value)} operations; maximum is {MAX_BATCH_OPERATIONS}. "
             "Submit a smaller ordered batch; nothing was drawn."
         )
-    return value
+    return value, normalized_positions
 
 
 def normalize_batch(
@@ -386,7 +420,7 @@ def normalize_batch(
     corrections: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Accept nested or flat operations; reject mixed/ambiguous objects."""
-    operations = decode_batch(operations, corrections=corrections)
+    operations, normalized_positions = decode_batch(operations, corrections=corrections)
     normalized = []
     for index, operation in enumerate(operations, start=1):
         try:
@@ -438,10 +472,13 @@ def normalize_batch(
                         getattr(tools, name),
                         arguments,
                         prefix=f"operations[{index - 1}].arguments.",
+                        normalized_positions=normalized_positions,
                         corrections=corrections,
                     ),
                 }
             )
+        except CoordinateRangeError as exc:
+            raise CoordinateRangeError(f"Operation {index}: {exc}") from exc
         except ValueError as exc:
             raise ValueError(f"Operation {index}: {exc}") from exc
     return normalized
@@ -459,7 +496,7 @@ def annotate_corrections(result: dict[str, Any], corrections: list[str]) -> dict
 
 
 class BatchGuard:
-    """Run-local circuit breaker: two consecutive failed batches disable batch."""
+    """Run-local circuit breaker: two counted batch failures without success disable batch."""
 
     def __init__(self) -> None:
         self._failures = 0
@@ -480,13 +517,22 @@ class BatchGuard:
         return None
 
     def observe(self, result: dict[str, Any]) -> ToolResult | None:
-        """Count returned errors, including errors raised by ADK argument validation."""
+        """Count failures except typed coordinate-range errors; success resets the count."""
         with self._lock:
             if self._disabled:
                 return None
             if result.get("status") == "ok":
                 self._failures = 0
                 return None
+            if result.get("error_code") == "coordinate_range":
+                return {
+                    **result,
+                    "message": (
+                        f"{result.get('message') or 'Invalid position.'} "
+                        "Batch remains available for a corrected retry. "
+                        "Coordinate errors do not advance the batch transport breaker."
+                    ),
+                }
             self._failures += 1
             if self._failures < MAX_BATCH_FAILURES:
                 if result.get("stage") == "adapter_validation":

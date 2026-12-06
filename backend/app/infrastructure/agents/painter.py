@@ -16,6 +16,7 @@ from google.genai import types
 from app.config import Settings
 from app.infrastructure.agents.batch import (
     BatchGuard,
+    CoordinateRangeError,
     EmptyBatchError,
     annotate_corrections,
     normalize_arguments,
@@ -151,7 +152,16 @@ class DrawingFunctionTool(FunctionTool):
         except ValueError as exc:
             return (
                 annotate_corrections(
-                    {"status": "error", "message": str(exc), "stage": "adapter_validation"},
+                    {
+                        "status": "error",
+                        "message": str(exc),
+                        "stage": "adapter_validation",
+                        **(
+                            {"error_code": "coordinate_range"}
+                            if isinstance(exc, CoordinateRangeError)
+                            else {}
+                        ),
+                    },
                     corrections,
                 ),
                 [],
@@ -192,7 +202,7 @@ def drawing_tools(
     if enable_batch:
 
         def draw_batch(operations: str) -> ToolResult:
-            """Apply 1..20 ordered primitives atomically. Prefer 2..5. Never send an empty batch; return text when done."""
+            """Apply 1..20 ordered primitives atomically. JSON pixel array (0..199), or object with coordinate_space=normalized_1000 and operations array (all positions 0..999, sizes in pixels). Prefer 2..5. Never send an empty batch."""
             if batch_guard is not None and (rejected := batch_guard.reject_if_disabled()):
                 return rejected
             try:

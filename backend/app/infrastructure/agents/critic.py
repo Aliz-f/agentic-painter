@@ -82,6 +82,7 @@ class CriticInput:
             "subject": self.subject,
             "style": self.style,
             "round_number": self.round_number,
+            "canvas": {"width": 200, "height": 200, "coordinate_min": 0, "coordinate_max": 199},
             "painter_summary": self.painter_summary,
             "prior_feedback": self.prior_feedback,
             "previous_image_available": self.previous_png is not None,

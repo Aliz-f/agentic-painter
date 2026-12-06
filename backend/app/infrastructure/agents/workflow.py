@@ -27,6 +27,7 @@ from app.infrastructure.agents.critic import (
 from app.infrastructure.agents.demo_context import (
     compact_history,
     drop_failed_batch_exchanges,
+    drop_failed_coordinate_exchanges,
     history_text_chars,
 )
 from app.infrastructure.agents.evidence import EVIDENCE_VERSION, provenance, verify_run
@@ -70,11 +71,17 @@ Inspect each result; avoid repeated identical operations and unnecessary polish.
 the remaining primitive budget. If batch_available is false, use direct primitives.
 After a malformed batch, use one direct primitive or a shorter corrected batch. Batch
 remains available after one failure because hiding it can cause a wasted unavailable-tool
-request; two consecutive failures still disable it. The failed batch applied no operations;
+request; two consecutive counted failures still disable it. Coordinate-range rejections
+and turn-policy deferrals do not count toward the batch breaker. The failed batch applied no operations;
 never repeat its malformed JSON. Never
 submit an empty batch, use prose, Markdown or backticks inside JSON, or mix a batch with
 other drawing calls in the same response. If a restart is rejected, omit the reset and
 submit only necessary local edits; no part of the rejected batch was applied.
+If unresolved_tool_error is nonempty, use it to avoid repeating the last failed operation,
+even across rounds. Submit only one corrected direct primitive or one short batch per response.
+Use actual pixel coordinates 0..199 for direct tools and ordinary arrays. If planning on a
+0..999 grid, explicitly declare normalized_1000 in the batch JSON envelope. Do not mix spaces.
+Check all vertices, endpoints and box coordinates before sending.
 If finish_now is true, return a concise truthful visible summary immediately.
 The runtime may close a bounded Painter turn and forward the existing canvas for
 independent review; this is not Critic approval or a claim that the art is complete.
@@ -239,8 +246,12 @@ class AdkPaintingEngine:
             nonlocal requests, turn_requests, last_model_started, critic_requests
             before_chars = history_text_chars(llm_request.contents)
             failed_pairs = 0
+            coordinate_pairs = 0
             if author == PAINTER_NAME:
                 llm_request.contents, failed_pairs = drop_failed_batch_exchanges(
+                    llm_request.contents
+                )
+                llm_request.contents, coordinate_pairs = drop_failed_coordinate_exchanges(
                     llm_request.contents
                 )
             llm_request.contents, omitted = compact_history(
@@ -261,6 +272,7 @@ class AdkPaintingEngine:
                 image_sha256=snapshot_sha256(png),
                 compacted_pairs=omitted,
                 failed_batch_pairs_omitted=failed_pairs,
+                failed_coordinate_pairs_omitted=coordinate_pairs,
                 previous_image_sha256=None,
                 turn_request=turn_requests,
                 original_history_chars=before_chars,
@@ -501,6 +513,16 @@ class AdkPaintingEngine:
                     "background_reset_allowed": painter_policy.background_reset_allowed,
                     "background_operations_remaining": painter_policy.background_operations_remaining,
                     "last_tool_error": painter_policy.last_error,
+                    "unresolved_tool_error": painter_policy.recovery_error,
+                    "coordinate_recovery": (
+                        "For a 0..999 plan, use one draw_batch with operations JSON object "
+                        '{"coordinate_space":"normalized_1000","operations":[...]}. '
+                        "Every position in that batch uses 0..999; sizes remain in pixels. "
+                        "Otherwise use 0..199 pixel positions. Example: normalized 560 maps "
+                        "to pixel 112, 260 to 52, 540 to 108. Choose the space explicitly."
+                        if painter_policy.recovery_code == "coordinate_range"
+                        else None
+                    ),
                     "committed_primitives_this_turn": painter_policy.primitives,
                     "model_calls_remaining": max(0, request.max_llm_calls - requests - 1),
                     "seconds_remaining": max(0, int(remaining)),
@@ -531,6 +553,7 @@ class AdkPaintingEngine:
                         parts=[types.Part(text=PAINTER_CONTEXT + "\n" + json.dumps(context_data))],
                     )
                 )
+                painter_policy.start_request()
                 prepare(llm_request, PAINTER_NAME, png, prior_history_chars=prior_chars)
                 return result
 

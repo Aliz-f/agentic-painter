@@ -134,3 +134,34 @@ def drop_failed_batch_exchanges(
         kept.append(first)
         index += 1
     return kept, removed
+
+
+def drop_failed_coordinate_exchanges(
+    contents: list[types.Content],
+) -> tuple[list[types.Content], int]:
+    """Omit pure matched rejected coordinate calls; retain success and mixed text."""
+    kept = []
+    removed = 0
+    index = 0
+    while index < len(contents):
+        first = contents[index]
+        if index + 1 < len(contents) and first.role == "model":
+            second = contents[index + 1]
+            calls = _tool_keys(first, "function_call")
+            results = _tool_keys(second, "function_response")
+            if second.role in ("user", "tool") and calls and calls == results:
+                payloads = [part.function_response.response or {} for part in second.parts]
+                if all(
+                    payload.get("status") == "error"
+                    and (
+                        payload.get("error_code") == "coordinate_range"
+                        or payload.get("guard_reason") == "response_recovery"
+                    )
+                    for payload in payloads
+                ) and any(payload.get("error_code") == "coordinate_range" for payload in payloads):
+                    removed += 1
+                    index += 2
+                    continue
+        kept.append(first)
+        index += 1
+    return kept, removed
