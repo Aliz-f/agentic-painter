@@ -128,7 +128,7 @@ export default function RestApp() {
     "Ready to start · no active run known";
 
   return <div className="app-shell" onClick={handleLink}>
-    <AppHeader health={status} mock={false}/>
+    <AppHeader health={status}/>
     <main className={`workspace-layout ${isHistory ? "history-layout" : ""}`}>
       <HistorySidebar runs={history.items} loading={history.loading} hasMore={history.hasMore} error={history.error?.message} onLoadMore={history.loadMore} onRefresh={()=>void history.refresh()} activeRunId={routeId} activeView={isNew ? "new" : isHistory ? "history" : "run"}/>
       {isNew ? <>
@@ -147,7 +147,7 @@ export default function RestApp() {
               I checked history; allow a new submission
             </button>
           </div>}
-          <NewPaintingStudio activeRun={hasActive} blocked={!canStart} mock={false} draft={draft} onDraftChange={setDraft} onStartRun={start}/>
+          <NewPaintingStudio activeRun={hasActive} blocked={!canStart} draft={draft} onDraftChange={setDraft} onStartRun={start}/>
         </div>
         <StudioInspector activeRun={hasActive} availability={availability}/>
       </> : isHistory ? <RestHistory history={history} onOpenRun={id => navigate(`/runs/${id}`)}/>

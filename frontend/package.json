@@ -11,7 +11,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:mock": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/mock.test.mjs",
     "test:rest": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/rest.test.mjs",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.mjs"
   },

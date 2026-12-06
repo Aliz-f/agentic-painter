@@ -2,12 +2,11 @@ import type { HealthState } from "../types/studio";
 
 interface AppHeaderProps {
   health: HealthState;
-  mock?: boolean;
 }
 
-export function AppHeader({ health, mock = true }: AppHeaderProps) {
-  const serverLabel = (mock ? "Backend example: " : "Backend: ") + (health.server === "connected" ? "reachable" : health.server === "checking" ? "checking" : "disconnected");
-  const modelLabel = (mock ? "Model example: " : "Model: ") + (health.server !== "connected" ? "unknown" : health.modelConfigured ? "configured" : "missing");
+export function AppHeader({ health }: AppHeaderProps) {
+  const serverLabel = "Backend: " + (health.server === "connected" ? "reachable" : health.server === "checking" ? "checking" : "disconnected");
+  const modelLabel = "Model: " + (health.server !== "connected" ? "unknown" : health.modelConfigured ? "configured" : "missing");
   return (
     <header className="app-header">
       <div className="brand">
@@ -25,11 +24,10 @@ export function AppHeader({ health, mock = true }: AppHeaderProps) {
       <div className="health-indicators" aria-label="Environment status">
         <span className={health.server === "connected" ? "status-success" : "status-neutral"}>
           <span className="desktop-health-label">{serverLabel}</span>
-          <span className="mobile-health-label">{serverLabel}{!mock && ` · ${modelLabel}`}</span>
+          <span className="mobile-health-label">{serverLabel}{` · ${modelLabel}`}</span>
         </span>
         <span className="model-health-label">{modelLabel}</span>
-        {mock ? <a className="preview-link" href="/states">Mock preview — no live inference</a> :
-          <span className="rest-mode-label">Local REST + SSE</span>}
+        <span className="rest-mode-label">Local REST + SSE</span>
       </div>
     </header>
   );

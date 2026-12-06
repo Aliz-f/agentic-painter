@@ -11,13 +11,12 @@ const SUGGESTED_SUBJECT =
 interface NewPaintingStudioProps {
   activeRun: boolean;
   blocked?: boolean;
-  mock?: boolean;
   draft?: string;
   onDraftChange?: (subject: string) => void;
   onStartRun: (subject: string) => Promise<void>;
 }
 
-export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock = true, draft, onDraftChange }: NewPaintingStudioProps) {
+export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, draft, onDraftChange }: NewPaintingStudioProps) {
   const [localSubject, setLocalSubject] = useState("");
   const subject = draft ?? localSubject;
   const setSubject = onDraftChange ?? setLocalSubject;
@@ -78,7 +77,7 @@ export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock
         )}
         <div className="form-actions">
           <button className="primary-button" type="submit" disabled={!canSubmit}>
-            {pending ? (mock ? "Preparing mock run…" : "Starting run…") : "Generate painting"}
+            {pending ? "Starting run…" : "Generate painting"}
           </button>
           <button
             className="secondary-button"
@@ -91,13 +90,13 @@ export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock
         </div>
       </form>
       {error && <p role="alert" className="validation-message">{error}</p>}
-      {activeRun && <p role="status">{mock ? "A mock run is active. Reload to reset this preview." : "A run is active. Refresh saved status before starting another."}</p>}
+      {activeRun && <p role="status">A run is active. Refresh saved status before starting another.</p>}
       <p className="run-limit-note">One active run · fixed 30-round limit</p>
       <div className="empty-canvas" role="img" aria-label="Empty painting canvas">
         <h3>Your canvas starts here</h3>
         <p>Saved snapshots appear after the Painter completes a turn.</p>
       </div>
-      <p className="request-note">{mock ? "Mock preview: submitting creates local demo state only; no model requests." : "Generate sends one real start request to the local backend. The backend owns the run."}</p>
+      <p className="request-note">Generation continues on the backend, even if you leave this page.</p>
     </section>
   );
 }

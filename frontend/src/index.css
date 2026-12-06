@@ -176,64 +176,25 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
   white-space: nowrap;
 }
 
-.health-indicators .preview-link {
-  color: var(--primary);
-  font-weight: 500;
-  text-decoration: none;
-}
+
 
 .status-success {
   color: var(--success);
 }
 
-.state-gallery {
-  min-height: 100dvh;
-  padding: 24px;
-  background: var(--background);
-}
 
-.state-gallery-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 16px;
-}
 
-.state-gallery-heading > div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 16px;
-}
 
-.state-gallery h1 {
-  margin: 0;
-  font-family: Inter, system-ui, sans-serif;
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1;
-}
 
-.state-gallery-heading p {
-  margin: 0;
-  color: var(--muted);
-}
 
-.state-preview-label {
-  flex: 0 0 auto;
-  color: var(--primary);
-  font-family: Inter, system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-}
 
-.state-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 12px;
-}
+
+
+
+
+
+
+
 
 .state-card {
   display: flex;
@@ -1510,9 +1471,7 @@ code {
 }
 
 @media (max-width: 1199px) {
-  .state-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  
 
   .workspace-layout {
     grid-template-columns: minmax(0, 1fr) 340px;
@@ -1576,17 +1535,11 @@ code {
 }
 
 @media (max-width: 767px) {
-  .state-gallery {
-    padding: 16px;
-  }
+  
 
-  .state-gallery-heading {
-    flex-direction: column;
-  }
+  
 
-  .state-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  
 
   .app-shell {
     gap: 16px;
@@ -1876,9 +1829,7 @@ code {
 
 @media (max-width: 359px) {
   .app-shell,
-  .state-gallery {
-    padding: 12px;
-  }
+  
 
   .brand {
     gap: 8px;

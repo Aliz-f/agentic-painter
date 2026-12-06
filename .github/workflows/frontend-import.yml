@@ -26,11 +26,11 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - name: Build default REST application
+      - name: Build production application
         run: npm run build
-      - name: Build explicit mock preview
-        env:
-          VITE_STUDIO_MODE: mock
-        run: npm run build -- --outDir dist/mock-preview
-      - name: Verify built mode isolation
-        run: node tests/check-built-modes.mjs
+      - name: Audit production source and bundle
+        run: node tests/check-production.mjs
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit all dependencies
+        run: npm audit --audit-level=high

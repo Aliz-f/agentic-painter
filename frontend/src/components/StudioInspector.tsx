@@ -30,11 +30,11 @@ export function StudioInspector({ activeRun, availability }: { activeRun: boolea
         <p>Reviews the actual saved PNG</p>
       </div>
       <p className="inspector-explanation">
-        The agents repeat until the Critic approves or the 30-round limit is reached.
+        The agents repeat until the Critic approves or the 30-round limit is reached. You can also interrupt an active run.
       </p>
       <div className="connection-notice">
         <strong>Info</strong>
-        <span>{availability ?? (activeRun ? "Mock run active" : "Ready to start · no active run")}</span>
+        <span>{availability ?? (activeRun ? "A run is active" : "No active run known")}</span>
       </div>
     </aside>
   );
