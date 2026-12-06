@@ -1,4 +1,4 @@
-# Agentic Painter frontend — local REST, SSE, inspector, artifact and P2 checkpoint
+# Agentic Painter frontend — local frontend integration-review checkpoint
 
 Adapted from the owner-provided Figma Make export `Agentic Painter Studio.zip` (SHA-256 e24d4d0960c5f7faf1a6b30caa457b7a24dc7f0cdfa556c232fb308787afcf4f). Source of truth: [approved Figma design](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f) and [frontend specification](../docs/FRONTEND.md). Owner approved the local mock UI on 2026-12-06. No external fonts, Figma tooling, direct provider requests or credentials in browser. Node 22.12+ and npm; committed lockfile.
 
@@ -21,7 +21,7 @@ npm test
 npm run build
 ```
 
-Tests inject fetch responses and use a temporary loopback HTTP fixture with an isolated Vite proxy target. They do not contact your backend or model. The [73-test frontend CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47687624743) passed locked install, typecheck and both build modes, including score/compare identity and exact historical PNG byte tests; final-head CI is tracked on PR #15. Browser rendering and real backend read-only checks remain for owner review. Dependency license/vulnerability review and browser/a11y checks remain outstanding.
+Tests inject fetch responses and use a temporary loopback HTTP fixture with an isolated Vite proxy target. They do not contact your backend or model. The [81-test frontend CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47688759748) passed locked install, typecheck, both build modes and compiled mode marker isolation; final-head CI is tracked on PR #15. Vite resolves exactly one app entry for real/default or explicitly selected mock mode. Local image verification failure withholds associated score/review/download until successful image retry; authoritative backend integrity remains separate. Browser rendering and real backend read-only checks remain for owner review. Dependency license/vulnerability review and browser/a11y checks remain outstanding.
 
 ## Default real mode
 
