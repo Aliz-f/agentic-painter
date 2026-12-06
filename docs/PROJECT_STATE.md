@@ -23,12 +23,13 @@ flowchart LR
   P --> F[06 Critic merged]
   F --> L[07 workflow merged]
   L --> E[08 persistence merged]
-  E --> J[09 REST/SSE closure]
-  J --> K[10 backend validation next]
+  E --> J[09 REST/SSE merged]
+  J --> K[10 backend validation active]
+  K --> M[11 Figma next]
   classDef done fill:#d1fae5,stroke:#15803d,color:#14532d
   classDef active fill:#fef3c7,stroke:#b45309,color:#78350f
-  class A,B,C,D,V,P,F,L,E done
-  class J active
+  class A,B,C,D,V,P,F,L,E,J done
+  class K active
 ```
 
 ## Phase 07 closure
@@ -39,7 +40,7 @@ Owner-authorized closure on 2026-12-06: completed real runs demonstrate autonomo
 
 ## Next action
 
-Phase 08 was squash-merged at 111f833ac20e9a4571a6d17f95853bc2535de52f and its post-merge CI passed. Phase 09 [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) is owner-authorized for closure after final review and passing CI. Verify the exact review head and main merge status on GitHub, then start Phase 10 backend validation from the merged main. Cover local TCP/HTTP and SSE integration, failure paths and real-model evidence as scoped in the roadmap; preserve course pins, native loop, image contracts and independent CLI. Replace the exposed credential before further live requests. No frontend or Docker work until their planned phases.
+[PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs. Phase 10 [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13), branch `test/phase-10-backend`: adds actual Uvicorn subprocess TCP/HTTP/SSE tests using isolated temporary stores and an offline completion fixture, cross-process start exclusion, process kill/restart with retained reviewed image, graceful shutdown, provider timeout/failure and strict read-only HTTP evidence acceptance. No agent, prompt, schema or dependency changes. The first CI attempt stopped at an unused import before tests; corrected and added negative ZIP/SSE/CLI tests. Final-head CI pending. Owner real-model validation on the current source and visual inspection are still required; no new model requests were performed by the assistant or CI. Complete local live API validation using [BACKEND_VALIDATION.md](BACKEND_VALIDATION.md), review its actual evidence and final CI, then obtain owner merge authorization before Phase 11 Figma. Preserve native ADK and course pins. Replace the exposed credential before further live requests. No frontend or Docker work until their planned phases.
 
 ## Standing decisions
 Local-only Docker Compose (two containers, React/Vite and FastAPI/Uvicorn), no Nginx or production services; modular monolith and lightweight Clean Architecture; ADK Generator–Critic loop; 200x200 real PNG input to both agents; Critic-only early stop or 30 rounds. REST/SSE, SQLite plus local files, Figma after backend. uv and Ruff; short-lived branches, reviewed PRs and CI; graphical diagrams in Markdown; minimize Codex usage; retain required requirements.txt. Full decisions: [ADR index](decisions/README.md).
@@ -85,7 +86,7 @@ Final Phase 08 review: [451-test CI](https://github.com/Aliz-f/agentic-painter/a
 
 Final Phase 08 closure: [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250) passed all three jobs, with 458 tests and 81 warnings on each uv version, 63 formatted Python files, locked dependencies/export and historical evidence verification. The one formatting difference in the review fix was corrected. All 27 new Phase 08 regression cases pass. Owner reported satisfactory local validation and authorized merge after final review. No unresolved review threads or additional blocking implementation defects were identified. This last commit is documentation-only; verify its CI and merge status on GitHub before Phase 09. The new original live evidence bundle/database has not been independently inspected; final-current-source live acceptance and visual review remain delivery requirements. No new dependencies, schema migrations, model requests or Phase 09 implementation.
 
-## Phase 09 — REST/SSE and export (closure)
+## Phase 09 — REST/SSE and export (merged)
 
 [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs.
 
@@ -94,3 +95,9 @@ Final Phase 08 closure: [458-test implementation CI](https://github.com/Aliz-f/a
 Final Phase 09 review: [480-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658732226) passed both uv versions (480 tests, 88 warnings each, 71 formatted Python files, locked dependencies/export and historical evidence verification). Owner reported satisfactory local validation and authorized merge after findings are fixed and checks pass. Review adds consistent SQLite read snapshots for metrics and export, terminal export change rejection coverage, local browser origin/fetch-metadata and Host guards, no-store responses, and corresponding regression tests. No agent, prompt, schema or dependency changes. Final review-head CI is the merge gate; GitHub records authoritative merge state. Local outputs were not independently inspected; final-source live assignment evidence and visual inspection remain delivery requirements.
 
 The review's first CI attempt stopped at import ordering; corrected using FastAPI's public middleware import and pure ASGI response headers, without a new direct dependency. Thirteen additional review test cases cover local-request safety and snapshot/export consistency, including an allowed same-origin POST. Review-head CI remains authoritative.
+
+## Phase 10 — Backend validation (active)
+
+[PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs.
+
+Phase 10 [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13), branch `test/phase-10-backend`: adds actual Uvicorn subprocess TCP/HTTP/SSE tests using isolated temporary stores and an offline completion fixture, cross-process start exclusion, process kill/restart with retained reviewed image, graceful shutdown, provider timeout/failure and strict read-only HTTP evidence acceptance. No agent, prompt, schema or dependency changes. The first CI attempt stopped at an unused import before tests; corrected and added negative ZIP/SSE/CLI tests. Final-head CI pending. Owner real-model validation on the current source and visual inspection are still required; no new model requests were performed by the assistant or CI.
