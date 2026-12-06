@@ -173,3 +173,10 @@ Owner authorized all of Phase 13 on 2026-12-06. Branch `build/phase-13-compose`,
 Phase 13 closed: PR #16 merged at `69fc1da6f2404140bfdec31a438e8ab242c2f3f8`; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47701108839) and [main Compose smoke](https://github.com/Aliz-f/agentic-painter/actions/runs/47701108796) passed. Owner requested a startup console message. `sh scripts/start.sh` launches the same two-service deployment and prints the browser URL, proxied API/health URL and internal backend address only after Compose `--wait` succeeds. Failure exit code is propagated without a success banner. No direct backend port exposure, provider calls, runtime/dependency changes or Phase 14 work. The original Docker Compose command remains available without the custom console banner.
 
 - Phase 13.1 in progress: centralized validated execution settings shared by CLI, API and Compose; reliability and timing work is reviewed separately before merge.
+
+## Phase 13.1 — Reliability candidate
+
+- PR #17 squash-merged at `e3a2201`, post-merge CI and Compose passed.
+- Draft PR #18: longer coordinated deadlines, 17 validated environment execution settings shared by CLI/API/Compose, bounded transport retries within the existing deadline, safe diagnostics, durable attempt metrics, restart counter recovery, and live request timer.
+- Regression checks distinguish persistent timeout from successful transient recovery and verify no replay after committed Painter operations or Critic requests. Browser pagination supports the added journal entries.
+- No changes to course model/versions, native ADK turn orchestration, real-image binding, immutable evidence, 30 rounds, or successful termination semantics. Final-head checks/owner review pending; no live inference.

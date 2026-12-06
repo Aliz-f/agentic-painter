@@ -80,22 +80,26 @@ The root `.env` and exported environment configure the CLI and web API. Explicit
 
 | Variable | Default | Purpose |
 |---|---:|---|
-| `MAX_LLM_CALLS` | 900 | max llm calls |
-| `RUN_TIMEOUT_SECONDS` | 7200 | timeout seconds |
-| `ENABLE_BATCH` | true | enable batch |
-| `MAX_PAINTER_CALLS` | 12 | max painter calls |
-| `MAX_REFINEMENT_CALLS` | 8 | max refinement calls |
-| `MAX_CRITIC_CALLS` | 5 | max critic calls |
-| `PAINTER_TURN_SECONDS` | 600 | painter turn seconds |
-| `REFINEMENT_TURN_SECONDS` | 480 | refinement turn seconds |
-| `CRITIC_TURN_SECONDS` | 360 | critic turn seconds |
-| `MODEL_REQUEST_SECONDS` | 300 | model request seconds |
-| `MAX_PAINTER_TOOLS` | 80 | max painter tools |
-| `MAX_PAINTER_PRIMITIVES` | 100 | max painter primitives |
-| `MAX_REFINEMENT_PRIMITIVES` | 50 | max refinement primitives |
-| `MAX_REFINEMENT_CHANGE` | 0.35 | max refinement change |
-| `MAX_MODEL_RETRIES` | 2 | max model retries |
-| `MODEL_RETRY_BACKOFF_SECONDS` | 2 | model retry backoff seconds |
-| `MODEL_ATTEMPT_SECONDS` | 300 | model attempt seconds |
+| `MAX_LLM_CALLS` | 900 | 1–3000; logical requests and separately total transport attempts |
+| `RUN_TIMEOUT_SECONDS` | 7200 | 1–86400; total run |
+| `ENABLE_BATCH` | true | true/false or 1/0 |
+| `MAX_PAINTER_CALLS` | 12 | 1–40; initial Painter turn |
+| `MAX_REFINEMENT_CALLS` | 8 | 1–40; refinement turn |
+| `MAX_CRITIC_CALLS` | 5 | 1–10; Critic turn |
+| `PAINTER_TURN_SECONDS` | 600 | 1–1800; initial Painter soft budget |
+| `REFINEMENT_TURN_SECONDS` | 480 | 1–1800; refinement soft budget |
+| `CRITIC_TURN_SECONDS` | 360 | 1–600; Critic budget |
+| `MODEL_REQUEST_SECONDS` | 300 | 1–600; total logical request including retries/backoff |
+| `MAX_PAINTER_TOOLS` | 80 | 1–300; outer tool calls per turn |
+| `MAX_PAINTER_PRIMITIVES` | 100 | 1–300; initial turn primitives |
+| `MAX_REFINEMENT_PRIMITIVES` | 50 | 1–300; refinement turn primitives |
+| `MAX_REFINEMENT_CHANGE` | 0.35 | greater than 0, at most 1; changed pixel fraction |
+| `MAX_MODEL_RETRIES` | 2 | 0–2 additional attempts |
+| `MODEL_RETRY_BACKOFF_SECONDS` | 2 | 1–30; exponential backoff base |
+| `MODEL_ATTEMPT_SECONDS` | 300 | 1–600; individual attempt, clipped to effective remaining deadline |
 
 Timeouts are seconds. Retry settings bound the transport work, not the native agent loop. See the Phase 13.1 specification for retry semantics and validation.
+
+All time values are seconds. Defaults favor allowing a slow model the full five-minute logical request. With both request and attempt set to 300, only earlier transient failures are retryable; an exhausted 300-second deadline is not reset. To reserve room for a retry, choose a shorter individual attempt (for example 120) while keeping the logical request at 300, recognizing that this can interrupt otherwise successful slow inference. Backoff and Retry-After consume the same deadline; the earliest run/turn/request limit wins. The hard 30-round cap and 60-second turn grace remain fixed.
+
+Check `/api/health` for invalid execution setting names and the Activity/Metrics inspector for provider attempts, retry decisions and errors. Configuration changes require backend recreation, not just a container restart. Provider authentication/authorization errors require credential/access correction; connectivity errors require host/container VPN, DNS and TLS checks; rate limits and transient service errors may recover if budget remains. Use one active run at a time; no automatic restart of a failed painting. Never paste the credential or raw environment output into logs or issue reports.

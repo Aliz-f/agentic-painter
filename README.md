@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose provides a local two-container deployment.
 
-**Status:** Phases 00–13 merged and closed. Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–13 merged and closed. Phase 13.1 reliability is under review in PR #18; Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -177,3 +177,7 @@ uv run --locked python -m app.validate_backend --run-id RUN_ID
 ```
 
 Use `--port` for a non-default local port. It performs only GET requests to 127.0.0.1, checks the current source and recorded assignment configuration, verifies the ZIP with the independent evidence verifier, and compares HTTP round/review/image bytes, ordered SSE and reconnect history, conversation, metrics and terminal state. It uses temporary files and does not change run data or trigger a new painting. A completed run from older source (including an earlier phase) fails the strict source check by design. Inspect the original saved images and Critic feedback manually; a successful mechanical check is not proof of artistic quality or external provider authenticity. See [backend validation](docs/BACKEND_VALIDATION.md).
+
+## Model reliability settings (Phase 13.1)
+
+The CLI and Docker/web backend share validated settings from the root `.env`. See [execution settings](docs/DEPLOYMENT.md#execution-settings-phase-131) and `.env.example`. Existing files need not be overwritten: unset options use the new defaults. Stop any active run before applying settings and rebuild/recreate the services using `sh scripts/start.sh`. Longer budgets do not guarantee provider availability. The Activity inspector distinguishes transport waiting, retries and terminal failure; a cancelled or interrupted run never counts as assignment success.

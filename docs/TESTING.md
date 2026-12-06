@@ -92,3 +92,7 @@ Initial full integration CI ([503 passed, one failed](https://github.com/Aliz-f/
 ## Phase 13 Compose acceptance
 
 The new [smoke harness](../scripts/compose_smoke.py) builds both images, checks actual local-only exposure and runs read-only REST/SSE/PNG/ZIP checks against a temporary seeded store, including down/up persistence and source fingerprint. No provider traffic or user store. See [deployment](DEPLOYMENT.md).
+
+## Phase 13.1 reliability regression
+
+Offline coverage includes validated environment bounds/precedence, CLI overrides, invalid-config read-only API, transient retry before first tool, after a committed Painter operation and at Critic review, persistent timeout interruption, no retry for nonretryable or insufficient-budget errors, cancellation, Retry-After, application attempt counters, process-restart reconciliation, secret-safe diagnostics, live browser timer removal after termination and historical pagination. The TCP tests execute the real ADK workflow with only the provider transport stubbed. All final-head CI, frontend browser acceptance and Compose verification must pass before merge. No tests call Lehmus; provider-specific live behavior remains an owner-side delivery check.
