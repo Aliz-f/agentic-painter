@@ -534,7 +534,8 @@ class SQLiteRunStore:
             if any(self._completion_count(db, run_id, row["round_number"]) != 1 for row in rows):
                 raise RuntimeError("Successful run requires one completion event per round.")
             if any(
-                json.loads(row["critic_feedback_json"])["decision"] != "CONTINUE" for row in rows[:-1]
+                json.loads(row["critic_feedback_json"])["decision"] != "CONTINUE"
+                for row in rows[:-1]
             ):
                 raise RuntimeError("Only the final round may approve completion.")
             decision = json.loads(rows[-1]["critic_feedback_json"])["decision"]
