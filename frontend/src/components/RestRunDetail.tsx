@@ -6,6 +6,9 @@ import { roundService } from "../services/roundService";
 import { SavedRoundImage } from "./SavedRoundImage";
 import { RestRoundFeedback } from "./RestRoundFeedback";
 import { ArtifactActions } from "./ArtifactActions";
+import {RealScoreChart} from "./RealScoreChart";
+import {RealComparison} from "./RealComparison";
+import {comparisonOptions,initialPair} from "../services/comparison";
 
 function Timestamp({ value }: { value: string | null }) {
   return value ? <time dateTime={value}>{new Date(value).toLocaleString()}</time> : <>Unavailable</>;
@@ -16,10 +19,12 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
   const run=state.data?.run;
   const [manual, setManual] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
+  const [pair,setPair]=useState<[number,number]|null>(null);
   const observedMetrics=live.inspector.metrics.state.data;
   const affected=[...(run?.affectedRounds??[]),...projection.affectedRounds,...(observedMetrics?.affectedRounds??[])];
   const rounds = excludeAffected(state.data?.rounds ?? [], affected);
   const selectedNumber = chooseRound(rounds,manual);
+  const compareOptions=comparisonOptions(id,rounds,affected);
   const listed = rounds.find(r => r.number === selectedNumber);
   // Detail component is keyed by round and refresh generation. No stale feedback or pixels on selection/refresh.
   const showSelected = listed !== undefined && state.data !== undefined;
@@ -38,7 +43,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
   const failureRecorded=projection.terminal==="failed"||observedMetrics?.integrityFailed===true||observedMetrics?.status==="failed";
   const visibleStatus=failureRecorded&&run?.status!=="failed"?"Failure recorded — reconciling":run?.status;
   return <>
-    <section className="painting-workspace" aria-labelledby="run-subject">
+    <section className="painting-workspace real-run-workspace" aria-labelledby="run-subject">
       <div className="run-heading">
         <div className="subject-status">
           <h2 id="run-subject">{run?.subject ?? (state.kind === "error" && state.error.kind === "not-found" ? "Run not found" : "Run details")}</h2>
@@ -73,7 +78,9 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
       {state.kind === "available" && !rounds.length && <p>No persisted rounds yet.</p>}
       <ArtifactActions id={id} run={run??null} round={selectedRound} rounds={rounds} affected={affected}
         integrityFailed={!!run?.integrityFailed||affected.length>0||!!observedMetrics?.integrityFailed}
-        fresh={state.kind==="available"} onReconcile={request}/>
+        fresh={state.kind==="available"} onReconcile={request} compareAvailable={state.kind==="available"&&compareOptions.length>=2} onCompare={()=>setPair(initialPair(compareOptions,selectedNumber))}/>
+      {pair&&<RealComparison id={id} rounds={rounds} affected={affected} pair={pair} onPair={setPair} onClose={()=>setPair(null)} revision={revision}/>}
+      <RealScoreChart id={id} rounds={rounds} affected={affected} selected={selectedNumber} onSelect={setManual}/>
       <p><a href="/runs">Back to history</a></p>
     </section>
     {showSelected ? <RestRoundFeedback round={selectedRound} loading={selectedLoading} error={selectedError} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected}/> :

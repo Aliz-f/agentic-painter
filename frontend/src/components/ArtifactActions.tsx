@@ -5,9 +5,9 @@ import {artifactService,pngUnavailable,zipUnavailable} from "../services/artifac
 import {initiateDownload} from "../services/browserDownload";
 import {ApiError} from "../services/apiClient";
 
-export function ArtifactActions({id,run,round,rounds,affected,integrityFailed,fresh,onReconcile}:{
+export function ArtifactActions({id,run,round,rounds,affected,integrityFailed,fresh,onReconcile,compareAvailable,onCompare}:{
   id:string;run:RunDetail|null;round:SavedRound|null;rounds:SavedRound[];affected:readonly number[];
-  integrityFailed:boolean;fresh:boolean;onReconcile:()=>void;
+  integrityFailed:boolean;fresh:boolean;onReconcile:()=>void;compareAvailable:boolean;onCompare:()=>void;
 }){
   const pngReason=(!fresh?"Refresh current run metadata first.":null)??pngUnavailable(id,round,affected);
   const zipReason=(!fresh?"Refresh current run metadata first.":null)??zipUnavailable(id,run,rounds,integrityFailed);
@@ -38,13 +38,13 @@ export function ArtifactActions({id,run,round,rounds,affected,integrityFailed,fr
   return <>
     <div className="artifact-actions">
       <button type="button" className="secondary-button" disabled={busy!==null||pngReason!==null} onClick={()=>void download("png")}>{busy==="png"?"Retrieving PNG…":"Download PNG"}</button>
-      <button type="button" className="secondary-button" disabled>Compare rounds</button>
+      <button type="button" className="secondary-button" disabled={!compareAvailable} onClick={onCompare}>Compare rounds</button>
       <button type="button" className="secondary-button" disabled={busy!==null||zipReason!==null} onClick={()=>void download("zip")}>{busy==="zip"?"Retrieving ZIP…":"Export ZIP"}</button>
     </div>
     {pngReason&&<p className="artifact-note">PNG: {pngReason}</p>}
     {zipReason&&<p className="artifact-note">ZIP: {zipReason}</p>}
     {run&&(run.status==="failed"||run.status==="interrupted")&&!zipReason&&<p className="artifact-note">ZIP contains available execution evidence, not proof of a successful painting.</p>}
     {notice&&<p role={notice.error?"alert":"status"} className="artifact-note">{notice.text}</p>}
-    <p className="artifact-note">Original backend bytes. Comparison is deferred.</p>
+    <p className="artifact-note">Original backend bytes. Compare two intact snapshots from this run.</p>
   </>;
 }

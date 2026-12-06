@@ -1945,3 +1945,33 @@ code {
 .conversation-entry code, .conversation-entry small { overflow-wrap: anywhere; }
 .tool-detail-content pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .metrics-panel, .conversation-panel { min-width: 0; overflow-wrap: anywhere; }
+
+/* Phase 12.4.7: actual score observations and same-run saved snapshot comparison. */
+.real-score-panel,.real-comparison { min-width:0; display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid var(--border); border-radius:8px; overflow-wrap:anywhere; }
+.real-score-scroll,.real-score-table-wrap { max-width:100%; overflow-x:auto; }
+.real-score-plot { display:grid; grid-template-columns:30px minmax(0,1fr); gap:4px; padding:8px 4px; }
+.real-score-axis { display:flex; height:160px; flex-direction:column; justify-content:space-between; color:var(--muted); font-size:12px; }
+.real-score-columns { display:grid; gap:4px; align-items:start; background:linear-gradient(to bottom,var(--border) 0 1px,transparent 1px 79px,var(--border) 79px 80px,transparent 80px 159px,var(--border) 159px 160px,transparent 160px); }
+.real-score-column { display:flex; min-width:44px; flex-direction:column; align-items:center; gap:4px; padding:0 2px 6px; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--text); cursor:pointer; font:inherit; }
+.real-score-column:disabled { cursor:default; color:var(--muted); }
+.real-score-column[aria-pressed=true],.real-score-table button[aria-pressed=true] { border:1px solid var(--focus); }
+.real-score-track { position:relative; height:158px; width:100%; display:block; }
+.real-score-bar { position:absolute; bottom:0; left:25%; right:25%; background:var(--primary); }
+.real-score-dot { position:absolute; width:8px; height:8px; border-radius:50%; top:-4px; left:calc(50% - 4px); background:var(--primary); }
+.real-score-number,.real-score-value { font-size:12px; }
+.real-score-table { width:100%; border-collapse:collapse; text-align:left; font-size:13px; }
+.real-score-table caption { text-align:left; color:var(--muted); padding:4px 0 8px; }
+.real-score-table th,.real-score-table td { padding:4px; border-bottom:1px solid var(--border); }
+.real-score-table button { font-size:12px; white-space:normal; }
+.real-compare-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.real-compare-select { min-width:0; width:100%; min-height:44px; padding:8px; background:var(--raised); color:var(--text); border:1px solid var(--border); border-radius:8px; font:inherit; }
+.real-comparison .comparison-card h3 { margin:0; font-size:16px; }
+.real-comparison .canvas-viewport,.real-comparison .comparison-preview { width:100%; min-height:0; aspect-ratio:1; overflow:hidden; }
+.real-comparison .saved-round-image { width:100%; height:100%; object-fit:contain; }
+.real-comparison .canvas-placeholder,.real-comparison .comparison-preview { padding:8px; overflow-wrap:anywhere; }
+@media (max-width:767px) {
+  .real-run-workspace > .artifact-actions { display:flex; flex-wrap:wrap; }
+  .real-run-workspace > .artifact-note { display:block; }
+  .real-comparison .comparison-pair { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .real-score-panel,.real-comparison { padding:8px; }
+}
