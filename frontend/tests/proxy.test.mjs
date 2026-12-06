@@ -5,6 +5,8 @@ import { createServer as createHttpServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer as createViteServer, resolveConfig } from "vite";
 import { consumeRunEvents } from "../src/services/eventStream.ts";
+import { createInspectorService } from "../src/services/inspectorService.ts";
+import { createApiClient } from "../src/services/apiClient.ts";
 
 const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 test("Vite uses a loopback-only same-origin proxy and forwards REST and SSE to isolated offline fixture", {timeout: 20000}, async () => {
@@ -19,6 +21,10 @@ test("Vite uses a loopback-only same-origin proxy and forwards REST and SSE to i
   const cursors = [];
   const runId = "c".repeat(32);
   const eventPath = `/api/v1/runs/${runId}/events`;
+  const conversationPath = `/api/v1/runs/${runId}/conversation`;
+  const metricsPath = `/api/v1/runs/${runId}/metrics`;
+  const journal = [{sequence:1,timestamp:"2026-12-06T16:00:00Z",kind:"message",author:"user",round_number:0,subject:"Offline test"}];
+  const observed = {run_id:runId,status:"completed",elapsed_seconds:null,rounds_reviewed:0,rounds_completed_events:0,model_requests_prepared:0,painter_model_requests:0,critic_model_requests:0,tool_calls:0,tool_results:0,tool_errors:0,reported_successful_primitives:null,input_tokens:null,output_tokens:null,total_tokens:null,usage_reports:[],rounds:[],artifact_integrity:null};
   const fixture = createHttpServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -36,6 +42,8 @@ test("Vite uses a loopback-only same-origin proxy and forwards REST and SSE to i
       return;
     }
     res.setHeader("Content-Type","application/json");
+    if(req.method==="GET"&&req.url===conversationPath){res.end(JSON.stringify(journal));return;}
+    if(req.method==="GET"&&req.url===metricsPath){res.end(JSON.stringify(observed));return;}
     if (req.method === "GET" && req.url === "/api/health") {
       res.end(JSON.stringify({status:"ok",model_configured:false}));
     } else if (req.method === "POST" && req.url === "/api/v1/runs") {
@@ -67,11 +75,16 @@ test("Vite uses a loopback-only same-origin proxy and forwards REST and SSE to i
     const streamAbort = new AbortController();
     await consumeRunEvents({runId,cursor:"0",signal:streamAbort.signal,fetcher:(path,init)=>fetch(origin+path,init),onEvent:e=>received.push(e.id),onState:s=>states.push(s.status),onReset:()=>assert.fail("unexpected reset"),onReconcile:()=>{},sleep:async()=>{},retryDelays:[0,0],idleMs:5000});
     assert.deepEqual(received,["1","2"]);assert.deepEqual(cursors,["0","2"]);assert.equal(states.at(-1),"drained");
+    const inspector=createInspectorService(createApiClient((path,init)=>fetch(origin+path,init)));
+    assert.equal((await inspector.getConversation(runId))[0].text,"Offline test");
+    const metrics=await inspector.getMetrics(runId);assert.equal(metrics.toolCalls,0);assert.equal(metrics.elapsedSeconds,null);
     assert.deepEqual(seen,[
       {method:"GET",url:"/api/health",host:upstream,body:""},
       {method:"POST",url:"/api/v1/runs",host:upstream,body:'{"subject":"Offline test"}'},
       {method:"GET",url:eventPath,host:upstream,body:""},
       {method:"GET",url:eventPath,host:upstream,body:""},
+      {method:"GET",url:conversationPath,host:upstream,body:""},
+      {method:"GET",url:metricsPath,host:upstream,body:""},
     ]);
   } finally {
     await vite?.close();

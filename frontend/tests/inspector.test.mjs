@@ -59,3 +59,16 @@ test("invalid identity, missing run, and aborted read never fall back or retry",
  const controller=new AbortController();const h=harness((path,init)=>new Promise((resolve,reject)=>init.signal.addEventListener("abort",()=>reject(Error("abort")),{once:true})));
  const pending=h.service.getConversation(id,controller.signal);controller.abort();await assert.rejects(pending,e=>e.kind==="aborted");assert.equal(h.calls.length,1);
 });
+
+test("independent inspector reads survive the other endpoint failure; reset discards pre-reset data",async()=>{
+ const {createReconciler}=await import("../src/services/reconcile.ts");
+ const pending=[],published=[],errors=[],conversationReads=[];
+ const metricsRead=createReconciler(signal=>new Promise(resolve=>pending.push({resolve,signal})),v=>published.push(v),e=>errors.push(e),()=>{});
+ const conversationRead=createReconciler(async()=>{conversationReads.push(1);throw Error("offline fixture");},()=>assert.fail("unexpected data"),e=>errors.push(e),()=>{});
+ const done=metricsRead.request();metricsRead.request();await Promise.resolve();
+ await conversationRead.request();assert.equal(errors.length,1);assert.equal(conversationReads.length,1);
+ metricsRead.reset();metricsRead.request();assert.equal(pending[0].signal.aborted,true);
+ pending[0].resolve("obsolete");await Promise.resolve();assert.equal(pending.length,2);
+ pending[1].resolve("fresh");await done;assert.deepEqual(published,["fresh"]);
+ metricsRead.stop();conversationRead.stop();
+});
