@@ -146,7 +146,9 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
         require(events[-1]["type"] == "run.completed", "SSE did not end in completion.")
         cursor = len(events) // 2
         resumed = read_sse(
-            fetch(port, base + "/events", "text/event-stream", headers={"Last-Event-ID": str(cursor)})
+            fetch(
+                port, base + "/events", "text/event-stream", headers={"Last-Event-ID": str(cursor)}
+            )
         )
         require(resumed == events[cursor:], "SSE replay differs after reconnect.")
         require(
@@ -179,7 +181,9 @@ def main(argv=None):
         return 1
     except Exception:
         # Never echo HTTP response text, provider data, paths or arbitrary exceptions.
-        print("Backend acceptance failed: invalid input, transport or evidence data.", file=sys.stderr)
+        print(
+            "Backend acceptance failed: invalid input, transport or evidence data.", file=sys.stderr
+        )
         return 1
     print(json.dumps(report, indent=2))
     return 0
