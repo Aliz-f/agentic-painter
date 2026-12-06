@@ -21,6 +21,7 @@ class WorkflowJournal:
         self.created_at = created_at
         self.store = store
         self.terminal = False
+        self.cancellation_reason = "cancelled"
         self.sequence = 0
         for name in ("events.jsonl", "conversation.log"):
             (self.path / name).touch(exist_ok=False)
