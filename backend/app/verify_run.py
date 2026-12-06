@@ -16,9 +16,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="fail unless the recorded source fingerprint matches this checkout",
     )
+    parser.add_argument(
+        "--require-assignment",
+        action="store_true",
+        help="require recorded course model, endpoint, lock and runtime versions",
+    )
     args = parser.parse_args(argv)
     try:
-        result = verify_run(args.run_directory, require_current_source=args.require_current_source)
+        result = verify_run(
+            args.run_directory,
+            require_current_source=args.require_current_source,
+            require_assignment=args.require_assignment,
+        )
     except EvidenceError as exc:
         print(f"Evidence verification failed: {exc}", file=sys.stderr)
         return 1

@@ -253,3 +253,62 @@ def test_batch_failure_diagnostics_preserve_atomicity(payload, message):
     assert message in result["message"]
     assert canvas.revision == 0
     assert canvas.png_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_repairs"),
+    [
+        (
+            '[{"tool":"draw_line","arguments":{x1":10,"y1":20,"x2":50,'
+            '"y2":60,"color":"#000000"} }]',
+            1,
+        ),
+        (
+            '[{"tool":"fill_background","arguments":{color":"#000000"} },'
+            '{"tool":"draw_line","arguments":{"x1":10,"y1":20,"x2":50,'
+            '"y2":60,"color":"#FFFFFF"}]',
+            2,
+        ),
+        (
+            '[{"tool":"fill_background","arguments":{"color":"#000000"} },'
+            '{"tool":"draw_line","arguments":{"x1":10,"y1":20,"x2":50,'
+            '"y2":60,"color":"#FFFFFF"}]',
+            1,
+        ),
+    ],
+)
+def test_staged_repairs_handle_mixed_and_whitespace_boundaries(payload, expected_repairs):
+    canvas = Canvas()
+    tools = CanvasTools(canvas)
+    corrections = []
+    operations = normalize_batch(payload, tools, corrections=corrections)
+    assert len(corrections) == expected_repairs
+    assert tools.draw_batch(operations)["status"] == "ok"
+    assert canvas.revision == 1
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '[{"tool":"fill_background","arguments":{"color":"#000000"},'
+        '"unknown":1]',
+        '[{"tool":"fill_background","arguments":{"color":"#000000"},'
+        '{"tool":"draw_points","arguments":{"points":[[1,2],"color":"#FFFFFF"}]',
+        '[{"tool":"fill_background","arguments":{"color":"#000000"},]',
+        '[{"tool":"fill_background","arguments":{color":"#000000","color":"#FFFFFF"}]',
+    ],
+)
+def test_structural_repair_refuses_incomplete_or_ambiguous_payload(payload):
+    canvas = Canvas()
+    before = canvas.png_bytes()
+    result = drawing_tools(canvas)[-1].func(payload)
+    assert result["status"] == "error"
+    assert canvas.png_bytes() == before
+
+
+def test_quote_repair_preserves_escaped_string_data():
+    from app.infrastructure.agents.batch import decode_json
+
+    value = r'{"tool":"draw_line","arguments":{"color":"literal ,x1\": text",x1":10}}'
+    result = decode_json(value)
+    assert result["arguments"] == {"color": 'literal ,x1": text', "x1": 10}

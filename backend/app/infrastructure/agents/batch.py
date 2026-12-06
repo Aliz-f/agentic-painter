@@ -43,12 +43,11 @@ def _known_json_fields() -> tuple[str, ...]:
 
 
 _MISSING_FIELD_OPEN_QUOTE = re.compile(
-    r"(?P<prefix>[{,]\s*)(?P<key>"
-    + "|".join(re.escape(field) for field in _known_json_fields())
-    + r')(?P<suffix>"\s*:)'
+    r"(?P<key>" + "|".join(re.escape(field) for field in _known_json_fields()) + r')"\s*:'
 )
-_MISSING_OPERATION_CLOSE_BEFORE_NEXT = re.compile(r'(?<!})}(?P<separator>\s*,\s*)(?={"tool"\s*:)')
-_MISSING_OPERATION_CLOSE_AT_END = re.compile(r"(?<!})}(?P<suffix>\s*]\s*)$")
+_TOOL_FIELD = re.compile(r'\{\s*"tool"\s*:\s*')
+_ARGUMENTS_FIELD = re.compile(r'\s*,\s*"arguments"\s*:\s*')
+_JSON_WHITESPACE = re.compile(r"[ \t\r\n]*")
 
 
 def normalize_value(
@@ -193,6 +192,98 @@ class EmptyBatchError(ValueError):
     """An explicitly empty array cannot draw anything."""
 
 
+def _restore_field_quotes(value: str) -> tuple[str, int]:
+    """Recognize known keys only outside strings and at object-field boundaries."""
+    pieces = []
+    stack = []
+    previous = ""
+    index = 0
+    count = 0
+    while index < len(value):
+        char = value[index]
+        if char in " \t\r\n":
+            pieces.append(char)
+            index += 1
+            continue
+        if stack and stack[-1] == "{" and previous in ("{", ","):
+            match = _MISSING_FIELD_OPEN_QUOTE.match(value, index)
+            if match:
+                pieces.append('"' + match.group())
+                index = match.end()
+                previous = ":"
+                count += 1
+                continue
+        if char == '"':
+            start = index
+            index += 1
+            while index < len(value):
+                if value[index] == "\\":
+                    index += 2
+                elif value[index] == '"':
+                    index += 1
+                    break
+                else:
+                    index += 1
+            pieces.append(value[start:index])
+            previous = '"'
+            continue
+        if char in "{[":
+            stack.append(char)
+        elif char in "}]" and stack and stack[-1] == ("{" if char == "}" else "["):
+            stack.pop()
+        pieces.append(char)
+        previous = char
+        index += 1
+    return "".join(pieces), count
+
+
+def _restore_operation_braces(value: str, decoder: json.JSONDecoder) -> tuple[str, int]:
+    """Walk outer array items; repair only complete canonical tool/arguments pairs."""
+    index = _JSON_WHITESPACE.match(value).end()
+    if value[index:index + 1] != "[":
+        return value, 0
+    index += 1
+    insertions = []
+    items = 0
+    while True:
+        index = _JSON_WHITESPACE.match(value, index).end()
+        items += 1
+        if items > MAX_BATCH_OPERATIONS:
+            return value, 0
+        try:
+            item, end = decoder.raw_decode(value, index)
+        except json.JSONDecodeError:
+            tool_field = _TOOL_FIELD.match(value, index)
+            if not tool_field:
+                return value, 0
+            name, after_name = decoder.raw_decode(value, tool_field.end())
+            args_field = _ARGUMENTS_FIELD.match(value, after_name)
+            if not isinstance(name, str) or name not in DRAWING_NAMES or not args_field:
+                return value, 0
+            args, end = decoder.raw_decode(value, args_field.end())
+            if not isinstance(args, dict):
+                return value, 0
+            boundary = _JSON_WHITESPACE.match(value, end).end()
+            if value[boundary:boundary + 1] not in (",", "]"):
+                return value, 0
+            insertions.append(end)
+        else:
+            if not isinstance(item, dict):
+                return value, 0
+        index = _JSON_WHITESPACE.match(value, end).end()
+        separator = value[index:index + 1]
+        if separator == "]":
+            if value[index + 1:].strip():
+                return value, 0
+            break
+        if separator != ",":
+            return value, 0
+        index += 1
+    for position in reversed(insertions):
+        value = value[:position] + "}" + value[position:]
+    return value, len(insertions)
+
+
 def decode_json(
     value: str, *, corrections: list[str] | None = None, label: str = "operations"
 ) -> Any:
@@ -203,43 +294,34 @@ def decode_json(
         raise ValueError("Invalid batch JSON encoding.") from exc
     if size > MAX_BATCH_JSON_BYTES:
         raise ValueError("Batch JSON exceeds the 100000-byte limit.")
+    decoder = json.JSONDecoder(object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     try:
-        return json.loads(value, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+        return decoder.decode(value)
     except json.JSONDecodeError as exc:
-        repaired = value
-        repair_notes = []
-        if exc.msg == "Expecting property name enclosed in double quotes":
-            repaired, count = _MISSING_FIELD_OPEN_QUOTE.subn(
-                r'\g<prefix>"\g<key>\g<suffix>', repaired
-            )
-            if count:
-                repair_notes.append(f"{label}: restored {count} missing opening field quote(s)")
-        if repaired.lstrip().startswith("["):
-            repaired, between = _MISSING_OPERATION_CLOSE_BEFORE_NEXT.subn(
-                r"}}\g<separator>", repaired
-            )
-            repaired, final = _MISSING_OPERATION_CLOSE_AT_END.subn(r"}}\g<suffix>", repaired)
-            if between + final:
-                repair_notes.append(
-                    f"{label}: restored {between + final} missing operation closing brace(s)"
-                )
-        if repair_notes:
+        repaired, quotes = _restore_field_quotes(value)
+        notes = []
+        if quotes:
+            notes.append(f"{label}: restored {quotes} missing opening field quote(s)")
+        # A successful earlier stage must never be altered by a later repair.
+        try:
+            result = decoder.decode(repaired)
+        except json.JSONDecodeError:
             try:
-                result = json.loads(
-                    repaired,
-                    object_pairs_hook=_unique_object,
-                    parse_constant=_reject_constant,
-                )
-            except (json.JSONDecodeError, ValueError, RecursionError, UnicodeError):
-                pass
-            else:
-                if corrections is not None:
-                    corrections.extend(repair_notes)
-                return result
-        raise ValueError(
-            f"Invalid batch JSON at line {exc.lineno}, column {exc.colno}; "
-            "use a short JSON array of operation objects or an individual drawing tool."
-        ) from exc
+                repaired, braces = _restore_operation_braces(repaired, decoder)
+                if not braces:
+                    raise ValueError("No complete operation boundary to repair.")
+                notes.append(f"{label}: restored {braces} missing operation closing brace(s)")
+                result = decoder.decode(repaired)
+            except (ValueError, RecursionError, UnicodeError):
+                raise ValueError(
+                    f"Invalid batch JSON at line {exc.lineno}, column {exc.colno}; "
+                    "use a short JSON array of operation objects or an individual drawing tool."
+                ) from exc
+        except (ValueError, RecursionError, UnicodeError) as repair_exc:
+            raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from repair_exc
+        if corrections is not None:
+            corrections.extend(notes)
+        return result
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from exc
 

@@ -1,5 +1,7 @@
 import asyncio
 import json
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from test_critic import submit
@@ -7,7 +9,13 @@ from test_painter import fake_provider, response
 from test_workflow import circle, drawing
 
 from app.domain.painting import RunRequest
-from app.infrastructure.agents.evidence import EvidenceError, provenance, verify_run
+from app.infrastructure.agents.evidence import (
+    COURSE_API_BASE,
+    COURSE_MODEL,
+    EvidenceError,
+    provenance,
+    verify_run,
+)
 from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.verify_run import main
 
@@ -135,3 +143,53 @@ def test_consistently_recorded_invalid_review_is_rejected(completed, invalid):
         path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
     with pytest.raises(EvidenceError, match="saved review violates the review schema"):
         verify_run(completed)
+
+
+@pytest.fixture
+def assignment_bundle(monkeypatch, settings, tmp_path):
+    course_settings = replace(settings, model_id=COURSE_MODEL, api_base=COURSE_API_BASE)
+    fake_provider(monkeypatch, [drawing(), response("Background"), submit("STOP")])
+    return asyncio.run(AdkPaintingEngine(course_settings, tmp_path).run(RunRequest("Circle"))).path
+
+
+def test_assignment_configuration_gate(assignment_bundle, capsys):
+    assert main([str(assignment_bundle), "--require-current-source", "--require-assignment"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["assignment_configuration_matches"] is True
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("model_id", "openai/other-model"),
+        ("api_base", None),
+        ("lock_sha256", "0" * 64),
+        ("python", "3.10.0"),
+        ("packages", {"google-adk": "2.0.0", "litellm": "1.109.1", "pillow": "13.0.0"}),
+    ],
+)
+def test_assignment_gate_rejects_mismatched_metadata(assignment_bundle, field, value):
+    path = assignment_bundle / "summary.json"
+    manifest = json.loads(path.read_text())
+    target = manifest if field == "model_id" else manifest["provenance"]
+    target[field] = value
+    path.write_text(json.dumps(manifest))
+    assert verify_run(assignment_bundle)["assignment_configuration_matches"] is False
+    with pytest.raises(EvidenceError, match="assignment configuration"):
+        verify_run(assignment_bundle, require_assignment=True)
+
+
+def test_historical_bundle_is_accepted_without_assignment_gate():
+    path = Path(__file__).resolve().parents[2] / "examples" / "robot-portrait"
+    result = verify_run(path)
+    assert result["rounds"] == 2
+    assert result["assignment_configuration_matches"] is False
+    with pytest.raises(EvidenceError, match="assignment configuration"):
+        verify_run(path, require_assignment=True)
+
+
+def test_provenance_does_not_record_arbitrary_endpoint_secrets():
+    recorded = provenance("Painter", "Critic", api_base="https://secret@example.org/v1?key=private")
+    assert recorded["api_base"] is None
+    assert "private" not in json.dumps(recorded)
+    assert "secret" not in json.dumps(recorded)

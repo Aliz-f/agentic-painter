@@ -393,7 +393,9 @@ class AdkPaintingEngine:
             )
             painter.instruction += PAINTER_WORKFLOW_GUIDANCE
             critic = build_critic(self.settings, critic_input)
-            run_provenance = provenance(painter.instruction, critic.instruction)
+            run_provenance = provenance(
+                painter.instruction, critic.instruction, api_base=self.settings.api_base
+            )
             painter_model = painter.before_model_callback
             critic_model = critic.before_model_callback
             critic_before = critic.before_agent_callback
