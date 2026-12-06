@@ -1935,3 +1935,8 @@ code {
 .saved-round-image { display: block; width: min(356px, calc(100% - 32px)); height: auto; aspect-ratio: 1; object-fit: contain; }
 .canvas-placeholder { overflow-wrap: anywhere; text-align: center; padding: 12px; }
 @media (max-width: 767px) { .saved-round-image { width: 100%; } }
+
+/* SSE activity remains distinct from saved review and connection state. */
+.event-item small { color: var(--muted); overflow-wrap: anywhere; }
+.connection-notice { overflow-wrap: anywhere; }
+.inspector-tabs button[aria-pressed="true"] { border-color: var(--primary); color: var(--text); }

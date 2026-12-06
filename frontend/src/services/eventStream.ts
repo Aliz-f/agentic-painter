@@ -108,7 +108,7 @@ export async function consumeRunEvents(o:Options):Promise<void>{
           if(o.signal.aborted||c.signal.aborted)break;
           const e=decodeEvent(frame,o.runId),relation=classifyCursor(cursor,e.id);
           if(relation==="duplicate")continue;if(relation==="gap")throw Error("Event gap.");
-          o.onEvent(e);cursor=e.id;failures=0;if(invalidatesSnapshot(e.type))o.onReconcile();
+          o.onEvent(e);cursor=e.id;failures=0;if(!o.signal.aborted&&invalidatesSnapshot(e.type))o.onReconcile();
         }
       }
       if(c.signal.aborted&&!o.signal.aborted)reason="Event stream timed out.";

@@ -7,6 +7,7 @@ import { StudioInspector } from "./components/StudioInspector";
 import { RestHistory } from "./components/RestHistory";
 import { RestRunDetail } from "./components/RestRunDetail";
 import { useRead } from "./hooks/useRead";
+import {useLiveRun} from "./hooks/useLiveRun";
 import { useRunHistory } from "./hooks/useRunHistory";
 import { ApiError } from "./services/apiClient";
 import { isActive } from "./services/apiMappers";
@@ -20,12 +21,12 @@ function markerStorage(): Storage | undefined {
 }
 
 function RunRoute({ id, onStatus }: { id: string; onStatus: (id: string, active: boolean) => void }) {
-  const read = useCallback((signal: AbortSignal) => runService.getRun(id, signal), [id]);
-  const { state, refresh } = useRead(id, read);
-  useEffect(() => {
-    if (state.kind === "available") onStatus(state.data.id, isActive(state.data));
-  }, [state, onStatus]);
-  return <RestRunDetail id={id} state={state} onRefresh={refresh}/>;
+  const live=useLiveRun(id);
+  const state=live.snapshot;
+  useEffect(()=>{
+    if(state.kind==="available")onStatus(state.data.run.id,isActive(state.data.run));
+  },[state,onStatus]);
+  return <RestRunDetail id={id} live={live}/>;
 }
 
 export default function RestApp() {

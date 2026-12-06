@@ -1,17 +1,23 @@
+import {useState} from "react";
+import {LiveActivity,StreamNotice} from "./LiveActivity";
+import type {EventProjection} from "../services/eventProjection";
+import type {StreamState} from "../services/eventStream";
 import type { SavedRound } from "../services/roundMappers";
 
-export function RestRoundFeedback({ round, loading, error }: { round: SavedRound | null; loading: boolean; error: string | null }) {
+export function RestRoundFeedback({ round, loading, error, projection, connection, onReconnect }: { round: SavedRound | null; loading: boolean; error: string | null; projection:EventProjection;connection:StreamState;onReconnect:()=>void }) {
   const feedback = round?.feedback;
+  const [tab,setTab]=useState<"activity"|"feedback">("activity");
   return <aside className="execution-inspector" aria-label="Execution inspector">
     <h2>Execution inspector</h2>
     <div className="inspector-tabs" aria-label="Inspector views">
-      <button type="button" disabled>Activity</button>
-      <button type="button" aria-pressed="true" className="selected" disabled>Feedback</button>
+      <button type="button" aria-pressed={tab==="activity"} className={tab==="activity"?"selected":""} onClick={()=>setTab("activity")}>Activity</button>
+      <button type="button" aria-pressed={tab==="feedback"} className={tab==="feedback"?"selected":""} onClick={()=>setTab("feedback")}>Feedback</button>
       <button type="button" disabled>Logs</button>
       <button type="button" disabled>Metrics</button>
     </div>
     <div className="divider"/>
-    <div className="feedback-panel">
+    <StreamNotice connection={connection} onReconnect={onReconnect}/>
+    {tab==="activity"?<LiveActivity projection={projection}/>:<div className="feedback-panel">
       <p className="eyebrow">{round ? `SELECTED ROUND · ${String(round.number).padStart(2,"0")}` : "SELECTED ROUND"}</p>
       {loading ? <p role="status">Loading selected round…</p> : error ? <p role="alert">{error}</p> :
       feedback ? <>
@@ -28,7 +34,6 @@ export function RestRoundFeedback({ round, loading, error }: { round: SavedRound
         </div>
       </> : <div className="pending-review"><h3>{round?.status === "error" ? "Review unavailable" : round?.status === "incomplete" ? "Review incomplete" : round ? "Review pending" : "No round selected"}</h3>
         <p>{round?.status === "error" ? "Artifact integrity failure; historical review is not presented as valid." : round?.status === "incomplete" ? "No completed Critic review was committed." : "No saved score or decision is available."}</p></div>}
-      <div className="connection-notice"><strong>REST snapshot</strong><span>Live events, conversation and metrics are not connected. Refresh details for new persisted data.</span></div>
-    </div>
+    </div>}
   </aside>;
 }

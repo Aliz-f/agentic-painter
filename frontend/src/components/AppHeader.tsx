@@ -29,7 +29,7 @@ export function AppHeader({ health, mock = true }: AppHeaderProps) {
         </span>
         <span className="model-health-label">{modelLabel}</span>
         {mock ? <a className="preview-link" href="/states">Mock preview — no live inference</a> :
-          <span className="rest-mode-label">Local REST · live events pending</span>}
+          <span className="rest-mode-label">Local REST + SSE</span>}
       </div>
     </header>
   );

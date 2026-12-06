@@ -4,7 +4,9 @@ import type { SavedRound } from "../services/roundMappers";
 import { roundService } from "../services/roundService";
 
 function FetchedImage({ round }: { round: SavedRound }) {
-  const read = useCallback((signal: AbortSignal) => roundService.getImage(round,signal), [round]);
+  // Immutable artifact identity, not a changing DTO object, drives image reads.
+  const {runId,number,imageSha256,imageUrl}=round;
+  const read = useCallback((signal: AbortSignal) => roundService.getImage(round,signal), [runId,number,imageSha256,imageUrl]);
   const { state, refresh } = useRead(`${round.runId}/${round.number}/${round.imageSha256}`, read);
   const [object, setObject] = useState<{blob: Blob; url: string} | null>(null);
   const [decodeFailed, setDecodeFailed] = useState(false);

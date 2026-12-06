@@ -5,7 +5,7 @@ export interface EventProjection {records:ActivityRecord[];cursor:string;painter
 export const emptyProjection=():EventProjection=>({records:[],cursor:"0",painter:"No recorded stage",critic:"No recorded stage",affectedRounds:[],terminal:null});
 const labels:Record<string,string>={"run.started":"Run started","round.started":"Round started","painter.started":"Painter started","tool.called":"Tool called","tool.completed":"Tool completed","canvas.updated":"Saved PNG committed","painter.completed":"Painter turn completed","critic.started":"Critic started","critic.feedback":"Critic feedback committed","critic.completed":"Critic turn completed","round.completed":"Round completed","run.completed":"Run completed","run.failed":"Run failed","run.interrupted":"Run interrupted","model.requested":"Model request prepared","agent.message":"Visible agent message recorded","painter.handoff":"Painter handoff recorded","model.usage":"Model usage report recorded"};
 export function applyEvent(previous:EventProjection,e:RunEvent):EventProjection{
-  const next={...previous,cursor:e.id};let message=Object.hasOwn(labels,e.type)?labels[e.type]:"Unrecognized recorded event";
+  const next={...previous,cursor:e.id};let message=Object.prototype.hasOwnProperty.call(labels,e.type)?labels[e.type]:"Unrecognized recorded event";
   if(e.type==="tool.called"||e.type==="tool.completed"){
     const name=e.payload.tool_name??e.payload.tool;
     if(typeof name==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(name))message+=` · ${name}`;
