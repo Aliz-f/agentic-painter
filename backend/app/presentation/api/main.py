@@ -151,17 +151,19 @@ def create_app(
     async def lifespan(app):
         configured = settings
         config_error = None
+        execution_config_error = None
         try:
             app.state.run_defaults = load_run_request()
         except ConfigurationError as exc:
             app.state.run_defaults = RunRequest()
-            config_error = str(exc)
+            config_error = execution_config_error = str(exc)
         if configured is None:
             try:
                 configured = load_settings()
-            except ConfigurationError as exc:
-                config_error = config_error or str(exc)
+            except ConfigurationError:
+                config_error = config_error or "Model configuration is unavailable."
         app.state.config_error = config_error
+        app.state.execution_config_error = execution_config_error
         store = SQLiteRunStore(output_root, configured.api_key if configured else "")
         try:
             store.reconcile()
@@ -193,7 +195,10 @@ def create_app(
     @app.get("/api/health")
     def health():
         app.state.store.list_runs(limit=1)
-        return {"status": "ok", "model_configured": app.state.owner is not None}
+        result = {"status": "ok", "model_configured": app.state.owner is not None}
+        if app.state.execution_config_error is not None:
+            result["configuration_error"] = app.state.execution_config_error
+        return result
 
     @app.post("/api/v1/runs", status_code=202)
     async def start_run(body: StartRun, request: Request):

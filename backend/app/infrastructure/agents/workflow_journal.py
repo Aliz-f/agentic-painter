@@ -59,6 +59,11 @@ class WorkflowJournal:
             terminal_summary=safe_trace(summary, self.secret),
             status=summary["status"],
             reason=summary["stop_reason"],
+            **(
+                {"diagnostic": summary["termination_diagnostic"]}
+                if summary.get("termination_diagnostic") is not None
+                else {}
+            ),
         )
 
     def emit(self, kind: str, round_number: int, **payload):

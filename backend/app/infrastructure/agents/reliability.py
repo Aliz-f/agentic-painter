@@ -150,9 +150,13 @@ class ReliableLiteLLMClient(LiteLLMClient):
                 # arm an inner timeout if the attempt has a strictly shorter limit.
                 if self.request.model_attempt_seconds < remaining:
                     async with asyncio.timeout(self.request.model_attempt_seconds):
-                        response = await super().acompletion(model, messages, tools, **kwargs)
+                        response = await super().acompletion(
+                            model=model, messages=messages, tools=tools, **kwargs
+                        )
                 else:
-                    response = await super().acompletion(model, messages, tools, **kwargs)
+                    response = await super().acompletion(
+                        model=model, messages=messages, tools=tools, **kwargs
+                    )
             except asyncio.CancelledError:
                 # Do not retry cancellation, including outer watchdog expiry.
                 raise

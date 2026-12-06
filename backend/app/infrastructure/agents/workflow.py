@@ -166,6 +166,43 @@ class AdkPaintingEngine:
         rounds = []
         run_provenance = None
 
+        def termination_diagnostic(reason):
+            hints = {
+                "timeout": "Overall run deadline reached. Review RUN_TIMEOUT_SECONDS.",
+                "painter_request_timeout": (
+                    "Painter request deadline reached. Check model load and VPN; "
+                    "review MODEL_REQUEST_SECONDS."
+                ),
+                "critic_request_timeout": (
+                    "Critic request deadline reached. Check model load and VPN; "
+                    "review MODEL_REQUEST_SECONDS."
+                ),
+                "painter_turn_timeout": "Painter hard turn deadline reached. Review turn budgets.",
+                "critic_turn_timeout": "Critic hard turn deadline reached. Review CRITIC_TURN_SECONDS.",
+                "model_call_limit": "Model request or transport attempt budget exhausted.",
+                "cancelled_by_user": "User interrupted the run; existing evidence is retained.",
+                "cancelled": "Execution cancelled; check local server or shutdown.",
+                "painter_no_artwork": "Painter did not commit drawing before the execution guard stopped it.",
+                "critic_call_limit": "Critic exhausted its allowed requests without a valid review.",
+                "critic_turn_time_limit": "Critic exhausted its turn time without a valid review.",
+                "stalled_refinement": "Repeated reviewed image hashes without Critic approval.",
+            }
+            hint = hints.get(reason)
+            if hint is None and last_provider_error is not None:
+                hint = last_provider_error["hint"]
+            return {
+                "reason": reason,
+                "hint": hint or "Inspect recorded activity, tool results and local evidence.",
+                "round_number": number,
+                "stage": stage,
+                "request_number": requests or None,
+                "request_elapsed_seconds": (
+                    round(monotonic() - last_model_started, 3)
+                    if last_model_started is not None
+                    else None
+                ),
+            }
+
         def summary_data(value, reason):
             return {
                 "evidence_version": EVIDENCE_VERSION,
@@ -184,6 +221,9 @@ class AdkPaintingEngine:
                 "provider_attempts": provider_attempts,
                 "provider_retries": provider_retries,
                 "last_provider_error": last_provider_error,
+                "termination_diagnostic": (
+                    termination_diagnostic(reason) if value in ("failed", "interrupted") else None
+                ),
                 "rounds_completed": len(rounds),
                 "active_round": number,
                 "active_stage": stage,

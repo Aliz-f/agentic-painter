@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--painter-primitives", type=int)
     parser.add_argument("--refinement-primitives", type=int)
     parser.add_argument("--refinement-change", type=float)
-    parser.add_argument("--no-batch", action="store_true", default=None)
+    parser.add_argument("--batch", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--model-retries", type=int)
     parser.add_argument("--retry-backoff-seconds", type=int)
     parser.add_argument("--model-attempt-seconds", type=int)
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
             "style": args.style,
             "max_llm_calls": args.max_llm_calls,
             "timeout_seconds": args.timeout,
-            "enable_batch": False if args.no_batch else None,
+            "enable_batch": args.batch,
             "max_painter_calls": args.painter_calls,
             "max_refinement_calls": args.refinement_calls,
             "max_critic_calls": args.critic_calls,
