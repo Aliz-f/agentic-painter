@@ -240,11 +240,11 @@ export const mockStudioService: StudioDataAdapter = {
     const run = records.find(r => r.id === id);
     if (!run) return undefined;
     if (id === workspaceFixture.run.id) {
-      return { ...workspaceFixture, run: { ...workspaceFixture.run, ...run }, recentRuns: newestFirst().slice(0, 3) };
+      return { ...workspaceFixture, run: { ...workspaceFixture.run, ...run }, recentRuns: newestFirst() };
     }
     const queued = run.status === "queued";
     return {
-      health: workspaceFixture.health, run, recentRuns: newestFirst().slice(0, 3),
+      health: workspaceFixture.health, run, recentRuns: newestFirst(),
       rounds: queued ? [{number: 1, status: "pending", score: null, imageAvailable: false, feedback: null, comparisonSummary: null}] : [],
       selectedRound: queued ? 1 : 0,
       painterStage: { agent: "painter", detail: queued ? "Waiting for first snapshot (mock)" : "No fixture available" },
@@ -252,7 +252,7 @@ export const mockStudioService: StudioDataAdapter = {
       events: [], conversation: [], metrics: emptyMetrics,
     };
   },
-  getRecentRuns: () => newestFirst().slice(0, 3),
+  getRecentRuns: () => newestFirst(),
   getRuns: async ({limit, offset}) => ({items: newestFirst().slice(offset, offset + limit), limit, offset}),
   getRun: id => records.find(r => r.id === id),
   hasActiveRun,

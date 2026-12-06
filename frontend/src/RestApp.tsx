@@ -130,7 +130,7 @@ export default function RestApp() {
   return <div className="app-shell" onClick={handleLink}>
     <AppHeader health={status} mock={false}/>
     <main className={`workspace-layout ${isHistory ? "history-layout" : ""}`}>
-      <HistorySidebar runs={history.items.slice(0, 3)} activeRunId={routeId} activeView={isNew ? "new" : isHistory ? "history" : "run"}/>
+      <HistorySidebar runs={history.items} loading={history.loading} hasMore={history.hasMore} error={history.error?.message} onLoadMore={history.loadMore} onRefresh={()=>void history.refresh()} activeRunId={routeId} activeView={isNew ? "new" : isHistory ? "history" : "run"}/>
       {isNew ? <>
         <div className="rest-studio">
           <div className="connection-notice" role="status"><span>{availability}</span>

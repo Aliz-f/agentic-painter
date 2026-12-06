@@ -2016,3 +2016,12 @@ code {
 .real-run-workspace~.execution-inspector .tool-detail-content pre { max-height:240px; overflow:auto; font-size:12px; line-height:1.5; }
 .real-run-workspace~.execution-inspector .metrics-panel { max-height: min(75vh,820px); overflow-y:auto; overscroll-behavior:contain; padding-right:4px; }
 @media(max-width:767px){.real-run-workspace .subject-status{display:flex;flex-wrap:wrap}.real-run-workspace .subject-status h2{flex-basis:100%}.real-run-workspace~.execution-inspector .metrics-panel{max-height:70vh}.real-run-workspace .run-status{max-width:100%}}
+
+/* Owner review: scroll the run list independently of the workspace. */
+.sidebar-history-scroll { min-height:0; max-height:min(52dvh, 640px); overflow-y:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; padding:2px 6px 2px 2px; }
+.sidebar-history-scroll .history-row { flex:0 0 auto; }
+.sidebar-history-scroll:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.sidebar-history-controls { display:flex; flex-direction:column; gap:6px; }
+.sidebar-history-controls .secondary-button { justify-content:center; width:100%; min-height:44px; }
+@media (min-width:1200px) { .history-sidebar { align-self:start; } }
+@media (max-width:1199px) { .history-sidebar .sidebar-history-controls { display:none; } }

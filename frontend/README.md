@@ -48,3 +48,7 @@ No changes to backend or frozen Figma file. Docker Compose is Phase 13; final li
 ## Owner review corrections
 
 Run titles are shortened for display only; expand Full painting prompt to inspect the original. Activity, Logs and raw usage reports use bounded client-side pages. Incomplete runs show the recorded reason. Stop generation requires confirmation and requests interruption of the matching API-owned task; wait for persisted Cancelled by user. Saved evidence is retained. Restart the backend after updating the branch because the new cancellation route requires the matching backend version. No live model call is needed to review historical UI.
+
+## Phase 12.4.8 — Scrollable recent runs
+
+Owner requested removal of the three-run sidebar limit before Phase 12.5. Recent runs now displays all loaded history records, newest first, in a bounded independently scrollable desktop list; the existing shared 50-record history pages are reachable via Load older runs, with loading/error/refresh feedback. The full history route remains available on tablet/mobile; navigation/status refresh retains existing first-page refresh behavior. Mock mode displays all local fixture records without network transport. Short subject labels and accessible full-subject link names retained. No backend, API, dependency, Figma or inference changes. Phase 12.5 not started.
