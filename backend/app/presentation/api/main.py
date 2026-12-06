@@ -161,12 +161,23 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
                 return public_round(row)
         raise HTTPException(404, "Unknown round.")
 
-    @app.get("/api/v1/runs/{run_id}/rounds/{number}/image")
+    @app.get(
+        "/api/v1/runs/{run_id}/rounds/{number}/image",
+        response_class=Response,
+        responses={200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}},
+    )
     def get_image(run_id: RunId, number: RoundNumber):
         png = app.state.store.read_image(run_id, number)
         return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
-    @app.get("/api/v1/runs/{run_id}/events")
+    @app.get(
+        "/api/v1/runs/{run_id}/events",
+        response_class=StreamingResponse,
+        responses={
+            200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}},
+            204: {"description": "Terminal event history is already drained."},
+        },
+    )
     async def events(
         run_id: RunId,
         request: Request,
@@ -200,7 +211,13 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
             store.get_run(run_id), store.list_rounds(run_id), store.raw_events(run_id)
         )
 
-    @app.get("/api/v1/runs/{run_id}/export")
+    @app.get(
+        "/api/v1/runs/{run_id}/export",
+        response_class=Response,
+        responses={
+            200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}
+        },
+    )
     def export(run_id: RunId):
         data = build_export(app.state.store, run_id)
         return Response(

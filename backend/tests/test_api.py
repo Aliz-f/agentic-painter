@@ -372,3 +372,124 @@ def test_background_reservation_survives_cancelled_request_and_releases_on_close
         assert store.list_runs()[0]["status"] == "interrupted"
 
     asyncio.run(asyncio.wait_for(exercise(), 10))
+
+
+def test_replay_drains_multiple_windows_when_events_arrive_during_delivery(
+    monkeypatch, settings, tmp_path
+):
+    monkeypatch.setattr("app.presentation.api.stream.PAGE_SIZE", 3)
+    store = SQLiteRunStore(tmp_path / "runs", settings.api_key)
+
+    async def connected():
+        return False
+
+    async def exercise():
+        with store.exclusive():
+            journal = store.create(uuid4().hex, RunRequest("Replay"))
+            journal.start()
+            run_id = journal.path.name
+            journal.emit("message", 0, author="user", subject="Replay", style="")
+            for n in range(6):
+                journal.emit("message", 0, author="painter", text=f"Before {n}")
+            stream = stream_events(store, run_id, 0, connected, poll_seconds=0.001)
+            received = parse_sse(await anext(stream))
+            assert received[0]["id"] == 1
+            # Commit more events and a terminal transition while the original
+            # high-water window is still being delivered.
+            for n in range(5):
+                journal.emit("message", 0, author="painter", text=f"After {n}")
+            journal.abort_if_active("interrupted", "test_interrupt")
+            async for frame in stream:
+                received += parse_sse(frame)
+            expected = store.events_after(run_id)
+            assert received == expected
+            assert len(received) == 13
+            assert received[-1]["type"] == "run.interrupted"
+
+    asyncio.run(asyncio.wait_for(exercise(), 10))
+
+
+def test_close_before_background_coroutine_starts_settles_handshake(settings, tmp_path):
+    store = SQLiteRunStore(tmp_path / "runs", settings.api_key)
+    owner = RunTaskOwner(RunService(AdkPaintingEngine(settings, store.root), store))
+
+    async def exercise():
+        request = asyncio.create_task(owner.start(RunRequest("Never started")))
+        await asyncio.sleep(0)
+        await owner.close()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+        assert store.list_runs() == []
+
+    asyncio.run(asyncio.wait_for(exercise(), 5))
+
+
+def test_live_asgi_disconnect_does_not_cancel_painting(monkeypatch, settings, tmp_path):
+    entered = asyncio.Event()
+    disconnect = asyncio.Event()
+
+    async def blocked(*args, **kwargs):
+        entered.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", blocked)
+    app = create_app(settings=settings, output_root=tmp_path / "runs")
+
+    async def exercise():
+        async with app.router.lifespan_context(app):
+            owner = app.state.owner
+            run_id = await owner.start(RunRequest("Live stream"))
+            await asyncio.wait_for(entered.wait(), 5)
+            path = f"/api/v1/runs/{run_id}/events"
+            first_receive = True
+            sent = []
+
+            async def receive():
+                nonlocal first_receive
+                if first_receive:
+                    first_receive = False
+                    return {"type": "http.request", "body": b"", "more_body": False}
+                await disconnect.wait()
+                return {"type": "http.disconnect"}
+
+            async def send(message):
+                sent.append(message)
+                if message["type"] == "http.response.body" and message.get("body"):
+                    disconnect.set()
+
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "http",
+                "path": path,
+                "raw_path": path.encode(),
+                "root_path": "",
+                "query_string": b"",
+                "headers": [],
+                "client": ("127.0.0.1", 12345),
+                "server": ("127.0.0.1", 8000),
+            }
+            await asyncio.wait_for(app(scope, receive, send), 5)
+            assert sent[0]["status"] == 200
+            assert any(m.get("body", b"").startswith(b"id: 1\n") for m in sent)
+            assert not owner.task.done()
+            assert app.state.store.get_run(run_id)["status"] == "running"
+        assert app.state.store.get_run(run_id)["status"] == "interrupted"
+
+    asyncio.run(asyncio.wait_for(exercise(), 10))
+
+
+def test_openapi_declares_binary_and_sse_media_types(settings, tmp_path):
+    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+        paths = client.get("/openapi.json").json()["paths"]
+        base = "/api/v1/runs/{run_id}"
+        for suffix, media in (
+            ("/rounds/{number}/image", "image/png"),
+            ("/events", "text/event-stream"),
+            ("/export", "application/zip"),
+        ):
+            responses = paths[base + suffix]["get"]["responses"]
+            assert media in responses["200"]["content"]
+        assert "204" in paths[base + "/events"]["get"]["responses"]
