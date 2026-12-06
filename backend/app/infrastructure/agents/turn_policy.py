@@ -41,6 +41,7 @@ class PainterTurnPolicy:
     def __init__(self, request: RunRequest, canvas: Canvas):
         self.request = request
         self.canvas = canvas
+        self.recovery_error = ""
         self.start(1)
 
     def start(self, number: int):
@@ -54,6 +55,9 @@ class PainterTurnPolicy:
         self.errors = 0
         self.consecutive_errors = 0
         self.last_error = ""
+        self.request_active = False
+        self.request_failed = False
+        self.deferred_tools = 0
         self.dispatch_errors = 0
         self.committed_tool_counts = Counter()
         self.background_used = 0
@@ -89,8 +93,22 @@ class PainterTurnPolicy:
         self.blocked += 1
         return {"status": "error", "stage": "turn_guard", "message": message, **details}
 
+    def start_request(self):
+        """Allow fresh tool attempts only after a new model request is prepared."""
+        self.request_active = True
+        self.request_failed = False
+
     def begin_attempt(self):
         self.invocations += 1
+        if self.request_failed and not self.reason:
+            self.deferred_tools += 1
+            self.errors += 1
+            return self.reject(
+                "Drawing deferred: an earlier tool call in this model response failed. "
+                "Inspect the first error and current image before submitting a corrected call. "
+                "No operations applied.",
+                guard_reason="response_recovery",
+            )
         if self.reason:
             result = self.reject(f"Turn guard: {self.reason}. Finish with a truthful summary.")
             self.observe(result, [])
@@ -188,12 +206,18 @@ class PainterTurnPolicy:
         if result.get("status") != "ok":
             self.errors += 1
             self.last_error = str(result.get("message", "Drawing tool rejected."))[:400]
+            if not self.request_failed:
+                self.recovery_error = self.last_error
+            if self.request_active:
+                self.request_failed = True
             self.consecutive_errors += 1
             if self.consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
                 self.reason = self.reason or "painter_consecutive_errors"
             return
         self.consecutive_errors = 0
         self.last_error = ""
+        if operations:
+            self.recovery_error = ""
         self.primitives += len(operations)
         self.committed_tool_counts.update(operation["tool"] for operation in operations)
         self.repeated += result.get("repeated_operations", 0)
@@ -238,6 +262,7 @@ class PainterTurnPolicy:
             "repeated_operations": self.repeated,
             "tool_errors": self.errors,
             "dispatch_errors": self.dispatch_errors,
+            "deferred_tools": self.deferred_tools,
             "committed_tool_counts": dict(self.committed_tool_counts),
             "changed_bounds": list(bounds) if bounds else None,
             "background_reset_allowed": self.background_reset_allowed,

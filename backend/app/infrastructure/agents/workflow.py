@@ -75,6 +75,10 @@ never repeat its malformed JSON. Never
 submit an empty batch, use prose, Markdown or backticks inside JSON, or mix a batch with
 other drawing calls in the same response. If a restart is rejected, omit the reset and
 submit only necessary local edits; no part of the rejected batch was applied.
+If unresolved_tool_error is nonempty, use it to avoid repeating the last failed operation,
+even across rounds. Submit only one corrected direct primitive or one short batch per response.
+Always use actual pixel coordinates 0..199; use relative visual placement from Critic, not
+an assumed 1000-pixel grid. Check all vertices, endpoints and box coordinates before sending.
 If finish_now is true, return a concise truthful visible summary immediately.
 The runtime may close a bounded Painter turn and forward the existing canvas for
 independent review; this is not Critic approval or a claim that the art is complete.
@@ -501,6 +505,7 @@ class AdkPaintingEngine:
                     "background_reset_allowed": painter_policy.background_reset_allowed,
                     "background_operations_remaining": painter_policy.background_operations_remaining,
                     "last_tool_error": painter_policy.last_error,
+                    "unresolved_tool_error": painter_policy.recovery_error,
                     "committed_primitives_this_turn": painter_policy.primitives,
                     "model_calls_remaining": max(0, request.max_llm_calls - requests - 1),
                     "seconds_remaining": max(0, int(remaining)),
@@ -531,6 +536,7 @@ class AdkPaintingEngine:
                         parts=[types.Part(text=PAINTER_CONTEXT + "\n" + json.dumps(context_data))],
                     )
                 )
+                painter_policy.start_request()
                 prepare(llm_request, PAINTER_NAME, png, prior_history_chars=prior_chars)
                 return result
 

@@ -32,6 +32,8 @@ flowchart LR
 
 - Final readiness review: owner authorized closure after reporting satisfactory behavior. Verify original task agreement and preceding-image continuity at refinement start, add three tamper regressions and reconcile handoff/acceptance docs. Final-head CI and merge status are authoritative. No new live inference or original completed bundle was supplied; final delivery verification remains open.
 
+- Post-readiness follow-up: defer sibling drawing calls following a rejected call in the same model response, retain actionable unresolved error across rounds, and reinforce 200x200 coordinate guidance in both agents. Preserve strict bounds, breaker across attempted batches, watchdog and native termination. Owner manually cancelled the hard experiment; final live validation remains open. Prior main 419 tests, follow-up CI pending.
+
 ## Phase 07 — Native workflow and CLI (closure PR #8, 2026-12-06)
 
 - One native ADK LoopAgent with ordered Painter and Critic, 30-round cap and validated Critic-only early STOP; exact saved PNG review binding and bounded previous-image comparison. Reusable application port and local CLI, immutable numbered PNG/review artifacts, visible conversation and ordered event journal.

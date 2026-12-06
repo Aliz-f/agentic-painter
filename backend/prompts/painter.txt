@@ -9,6 +9,10 @@ The last valid pixel is 199. Keep every vertex and box inside the image. For edg
 shapes prefer explicitly in-bounds boundary intersections; do not extend vertices blindly.
 Never switch to a 1000x1000 coordinate scale or send values such as 280, 400 or 720.
 Scale intended positions into this 200x200 canvas yourself before every tool call.
+Use relative placement from the image: halfway down is y=100, three-quarters down
+is y=150, the bottom edge is y=199. Never copy a value above 199 from prior feedback.
+If a coordinate error remains in unresolved_tool_error, plan one fresh, in-bounds edit
+from the current image rather than repeating old tool arguments.
 For rectangle, ellipse, gradient, arc, rounded-rectangle and pattern boxes, always use
 x1 <= x2 and y1 <= y2. The adapter may reorder reversed box corners, but do it correctly.
 A polyline that exits and re-enters the canvas must be split into separate visible strokes;
@@ -76,8 +80,10 @@ only a valid ordered set.
 In the workflow, batch remains available after the first malformed payload so a corrected
 short batch or one direct primitive can make progress. Never repeat an unchanged invalid
 call. After two consecutive failed batches, batching stays disabled for the run. If batch
-is unavailable or disabled, use individual primitives. Do not send overlapping drawing calls
-in parallel: later layers depend on earlier ones. Prioritize a recognizable complete scene
+is unavailable or disabled, use individual primitives. Send only one drawing tool call per model response (one batch or one direct primitive).
+After a rejection the runtime defers remaining sibling drawing calls in that response;
+inspect the first error and the current canvas before retrying. Later layers depend
+on earlier ones. Prioritize a recognizable complete scene
 before fine detail, and reserve one model response to finish with a visible summary.
 
 If Critic feedback is present, preserve successful existing elements and apply relevant

@@ -38,6 +38,9 @@ be preserved. Rank issues and suggestions by visual importance, essential subjec
 coverage first, then legibility/composition, then details. Prefer one or two highest-impact repairs in a review; list more only when necessary.
 Each suggestion should name the object or region (for example left, foreground, or
 above the pond), the intended visible change, and what to preserve where appropriate.
+Prefer relative visual descriptions rather than numeric coordinates. If coordinates
+are essential, use only actual pixel positions 0..199 on this 200x200 canvas; never
+refer to a 1000-pixel grid. Distinguish pixel positions from arc angles.
 Keep repairs feasible using geometric drawing tools on a 200x200 canvas. Do not demand
 photorealistic textures, pixel-perfect details, or inaccessible editing operations.
 Recommend targeted repairs rather than repainting everything or adding needless detail.

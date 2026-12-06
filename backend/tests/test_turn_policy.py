@@ -139,3 +139,24 @@ def test_initial_regional_operation_locks_background_reset():
     rejected = guard.authorize([fill])
     assert "must precede" in rejected["message"]
     assert rejected["operation_index"] == 1
+
+
+def test_response_recovery_defers_siblings_without_losing_first_diagnostic():
+    guard = PainterTurnPolicy(RunRequest("Test"), Canvas())
+    guard.start_request()
+    assert guard.begin_attempt() is None
+    guard.observe({"status": "error", "message": "y1 received 590"}, [])
+    for _ in range(7):
+        result = guard.begin_attempt()
+        assert result["guard_reason"] == "response_recovery"
+    assert guard.reason is None
+    assert guard.attempts == 1
+    assert guard.consecutive_errors == 1
+    assert guard.metrics()["deferred_tools"] == 7
+    assert guard.last_error == "y1 received 590"
+    guard.start(2)
+    assert guard.recovery_error == "y1 received 590"
+    guard.start_request()
+    assert guard.begin_attempt() is None
+    guard.observe({"status": "ok"}, [{"tool": "draw_line", "arguments": {}}])
+    assert guard.recovery_error == ""

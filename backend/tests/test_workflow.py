@@ -1030,3 +1030,100 @@ def test_painter_hands_off_when_full_request_cannot_fit_hard_turn_deadline(
         "painter_request_time_reserve"
     )
     assert verify_run(result.path)["rounds"] == 1
+
+
+def _parallel_response(tool, arguments, count):
+    first = response(tool=tool, arguments=arguments, call_id="sibling0")
+    for index in range(1, count):
+        extra = response(tool=tool, arguments=arguments, call_id=f"sibling{index}")
+        first.choices[0].message.tool_calls.extend(extra.choices[0].message.tool_calls)
+    return first
+
+
+def test_parallel_invalid_batches_defer_siblings_and_keep_batch_available(
+    monkeypatch, settings, tmp_path
+):
+    bad = {
+        "operations": json.dumps(
+            [
+                {
+                    "tool": "draw_rectangle",
+                    "arguments": {
+                        "x1": 60,
+                        "y1": 590,
+                        "x2": 120,
+                        "y2": 650,
+                        "color": "#FF0000",
+                    },
+                }
+            ]
+        )
+    }
+    good = {
+        "operations": json.dumps(
+            [
+                {
+                    "tool": "draw_rectangle",
+                    "arguments": {
+                        "x1": 60,
+                        "y1": 118,
+                        "x2": 120,
+                        "y2": 130,
+                        "color": "#FF0000",
+                    },
+                }
+            ]
+        )
+    }
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            _parallel_response("draw_batch", bad, 4),
+            response(tool="draw_batch", arguments=good, call_id="corrected"),
+            response("Local repair"),
+            submit("STOP", 2),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    assert "draw_batch" in {t["function"]["name"] for t in captured[4]["tools"]}
+    assert "received 590" in json.dumps(captured[4]["messages"])
+    assert image_in(captured[3]) == image_in(captured[4])
+    metrics = summary(result.path)["rounds"][1]["painter"]
+    assert metrics["deferred_tools"] == 3
+    assert metrics["tool_errors"] == 4
+    assert metrics["tool_attempts"] == 2
+    assert metrics["successful_primitives"] == 1
+    assert verify_run(result.path)["rounds"] == 2
+
+
+def test_coordinate_error_survives_forced_handoff_into_next_round(
+    monkeypatch, settings, tmp_path
+):
+    bad = {"x1": 60, "y1": 590, "x2": 120, "y2": 650, "color": "#FF0000"}
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            _parallel_response("draw_rectangle", bad, 8),
+            submit("CONTINUE", 2, call_id="review2"),
+            circle("repair"),
+            submit("STOP", 3, call_id="review3"),
+        ],
+    )
+    result = asyncio.run(
+        AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", max_refinement_calls=1))
+    )
+    context = json.dumps(captured[5]["messages"])
+    assert "unresolved_tool_error" in context
+    assert "received 590" in context
+    assert image_in(captured[3]) == image_in(captured[5])
+    metrics = summary(result.path)["rounds"][1]["painter"]
+    assert metrics["deferred_tools"] == 7
+    assert metrics["end_reason"] == "painter_call_limit"
+    assert metrics["successful_primitives"] == 0
+    assert verify_run(result.path)["rounds"] == 3
