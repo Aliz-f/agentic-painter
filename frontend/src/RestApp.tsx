@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
+import { AppHeader } from "./components/AppHeader";
+import { HistorySidebar } from "./components/HistorySidebar";
+import { NewPaintingStudio } from "./components/NewPaintingStudio";
+import { StudioInspector } from "./components/StudioInspector";
+import { RestHistory } from "./components/RestHistory";
+import { RestRunDetail } from "./components/RestRunDetail";
+import { useRead } from "./hooks/useRead";
+import { useRunHistory } from "./hooks/useRunHistory";
+import { ApiError } from "./services/apiClient";
+import { isActive } from "./services/apiMappers";
+import { runService } from "./services/runService";
+import type { HealthState } from "./types/studio";
+
+const readHealth = (signal: AbortSignal) => runService.getHealth(signal);
+
+function RunRoute({ id, onStatus }: { id: string; onStatus: (id: string, active: boolean) => void }) {
+  const read = useCallback((signal: AbortSignal) => runService.getRun(id, signal), [id]);
+  const { state, refresh } = useRead(id, read);
+  useEffect(() => {
+    if (state.kind === "available") onStatus(state.data.id, isActive(state.data));
+  }, [state, onStatus]);
+  return <RestRunDetail state={state} onRefresh={() => void refresh()}/>;
+}
+
+export default function RestApp() {
+  const [path, setPath] = useState(() => window.location.pathname);
+  const navigate = useCallback((next: string) => {
+    if (next !== window.location.pathname) window.history.pushState({}, "", next);
+    setPath(next);
+  }, []);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const handleLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element).closest("a[href]");
+    if (!(link instanceof HTMLAnchorElement) || link.origin !== window.location.origin || link.target || link.hasAttribute("download") || link.search || link.hash) return;
+    event.preventDefault(); navigate(link.pathname);
+  };
+
+  const health = useRead("health", readHealth);
+  const history = useRunHistory();
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
+  const [knownActiveId, setKnownActiveId] = useState<string | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const [recoveryRead, setRecoveryRead] = useState(false);
+  const [notice, setNotice] = useState("");
+  const routeId = path.match(/^\/runs\/([a-f0-9]{32})$/)?.[1];
+  const isNew = path === "/", isHistory = path === "/runs";
+
+  // Refresh read projections on navigation; no timer, SSE, polling or automatic POST.
+  const historyRefresh = history.refresh;
+  useEffect(() => {
+    if (isNew || isHistory) void historyRefresh();
+  }, [path, isNew, isHistory, historyRefresh]);
+  useEffect(() => {
+    if (!history.loaded || history.loading || history.error) return;
+    setKnownActiveId(previous => {
+      const active = history.items.find(isActive);
+      if (active) return active.id;
+      // Do not infer completion from an absent run on a bounded page.
+      if (previous && history.items.some(run => run.id === previous && !isActive(run))) return null;
+      return previous;
+    });
+  }, [history.items, history.loaded, history.loading, history.error]);
+  const onStatus = useCallback((id: string, active: boolean) => {
+    setKnownActiveId(previous => active ? id : previous === id ? null : previous);
+  }, []);
+
+  const status: HealthState = health.state.kind === "available" ? health.state.data :
+    { server: health.state.kind === "loading" ? "checking" : "disconnected", modelConfigured: false };
+  const hasActive = knownActiveId !== null || history.items.some(isActive);
+  const canStart = status.server === "connected" && status.modelConfigured &&
+    history.loaded && !history.loading && !history.error && !hasActive && !starting && !uncertain;
+
+  const start = async (subject: string) => {
+    if (!canStart || startingRef.current) throw new ApiError("conflict", "A new run cannot be started right now.");
+    startingRef.current = true;
+    setStarting(true);
+    setNotice("");
+    try {
+      const result = await runService.startRun({ subject });
+      setKnownActiveId(result.run_id);
+      navigate(`/runs/${result.run_id}`);
+      void history.refresh();
+    } catch (error) {
+      const failure = error instanceof ApiError ? error : new ApiError("network", "Unable to confirm run creation.", null, true);
+      if (failure.uncertainStart) {
+        setUncertain(true);
+        setRecoveryRead(false);
+        setNotice("The start outcome is unknown. A run may have been allocated. Do not retry until you refresh and inspect history.");
+      } else {
+        setNotice(failure.message);
+      }
+      void health.refresh();
+      // A failure only refreshes reads; it never repeats the start request.
+      if (failure.uncertainStart) {
+        const ok = await history.refresh();
+        setRecoveryRead(ok);
+      } else void history.refresh();
+      throw new Error(failure.uncertainStart ? "Start acknowledgment uncertain. Verify history before trying again." : failure.message);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  };
+
+  const refreshReads = async () => {
+    const [, ok] = await Promise.all([health.refresh(), history.refresh()]);
+    if (uncertain) setRecoveryRead(ok);
+  };
+  const availability = starting ? "Starting run…" : uncertain ? "Start outcome unknown — inspect history." :
+    status.server !== "connected" ? "Check local backend readiness." :
+    !status.modelConfigured ? "Model configuration unavailable." :
+    hasActive ? "A run is active. Refresh saved status or open the run." :
+    !history.loaded || history.loading || history.error ? "History must be available before starting." :
+    "Ready to start · no active run known";
+
+  return <div className="app-shell" onClick={handleLink}>
+    <AppHeader health={status} mock={false}/>
+    <main className={`workspace-layout ${isHistory ? "history-layout" : ""}`}>
+      <HistorySidebar runs={history.items.slice(0, 3)} activeRunId={routeId} activeView={isNew ? "new" : isHistory ? "history" : "run"}/>
+      {isNew ? <>
+        <div className="rest-studio">
+          <div className="connection-notice" role="status"><span>{availability}</span>
+            <button type="button" className="secondary-button" onClick={() => void refreshReads()} disabled={health.state.kind === "loading" || history.loading || starting}>Refresh status</button>
+          </div>
+          {health.state.kind === "error" && <p role="alert">{health.state.error.message}</p>}
+          {history.error && <p role="alert">{history.error.message}</p>}
+          {notice && <p role="alert">{notice}</p>}
+          {knownActiveId && <p><a href={`/runs/${knownActiveId}`}>Open known active run</a></p>}
+          {uncertain && <div className="connection-notice">
+            <p><a href="/runs">Inspect history</a> for a newly allocated run. No automatic retry will occur.</p>
+            <button type="button" className="secondary-button" disabled={!recoveryRead || history.loading || !!history.error || hasActive || starting}
+              onClick={() => { setUncertain(false); setRecoveryRead(false); setNotice("Start outcome reviewed by user. Submit explicitly if appropriate."); }}>
+              I checked history; allow a new submission
+            </button>
+          </div>}
+          <NewPaintingStudio activeRun={hasActive} blocked={!canStart} mock={false} onStartRun={start}/>
+        </div>
+        <StudioInspector activeRun={hasActive} availability={availability}/>
+      </> : isHistory ? <RestHistory history={history} onOpenRun={id => navigate(`/runs/${id}`)}/>
+      : routeId ? <RunRoute key={routeId} id={routeId} onStatus={onStatus}/>
+      : <section className="painting-workspace"><h2>Page not found</h2><a href="/">New painting</a> · <a href="/runs">History</a></section>}
+    </main>
+  </div>;
+}

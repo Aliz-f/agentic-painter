@@ -1,4 +1,4 @@
-export function StudioInspector({ activeRun }: { activeRun: boolean }) {
+export function StudioInspector({ activeRun, availability }: { activeRun: boolean; availability?: string }) {
   return (
     <aside
       className="execution-inspector studio-inspector"
@@ -34,7 +34,7 @@ export function StudioInspector({ activeRun }: { activeRun: boolean }) {
       </p>
       <div className="connection-notice">
         <strong>Info</strong>
-        <span>{activeRun ? "Mock run active" : "Ready to start · no active run"}</span>
+        <span>{availability ?? (activeRun ? "Mock run active" : "Ready to start · no active run")}</span>
       </div>
     </aside>
   );

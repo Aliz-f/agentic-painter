@@ -2,9 +2,12 @@ import type { HealthState } from "../types/studio";
 
 interface AppHeaderProps {
   health: HealthState;
+  mock?: boolean;
 }
 
-export function AppHeader({ health }: AppHeaderProps) {
+export function AppHeader({ health, mock = true }: AppHeaderProps) {
+  const serverLabel = (mock ? "Backend example: " : "Backend: ") + (health.server === "connected" ? "reachable" : health.server === "checking" ? "checking" : "disconnected");
+  const modelLabel = (mock ? "Model example: " : "Model: ") + (health.server !== "connected" ? "unknown" : health.modelConfigured ? "configured" : "missing");
   return (
     <header className="app-header">
       <div className="brand">
@@ -19,24 +22,14 @@ export function AppHeader({ health }: AppHeaderProps) {
           <a href="/runs">History</a>
         </nav>
       </div>
-      <div className="health-indicators" aria-label="Preview environment status">
-        <span className="status-success">
-          <span className="desktop-health-label">
-            {health.server === "connected"
-              ? "Backend example: reachable"
-              : "Backend example: disconnected"}
-          </span>
-          <span className="mobile-health-label">
-            {health.server === "connected" ? "Backend example: reachable" : "Backend example: disconnected"}
-          </span>
+      <div className="health-indicators" aria-label="Environment status">
+        <span className={health.server === "connected" ? "status-success" : "status-neutral"}>
+          <span className="desktop-health-label">{serverLabel}</span>
+          <span className="mobile-health-label">{serverLabel}</span>
         </span>
-        <span className="model-health-label">
-          {health.modelConfigured ? "Model example: configured" : "Model example: missing"}
-        </span>
-        <a className="preview-link" href="/states">
-          <span className="desktop-health-label">Mock preview — no live inference</span>
-          <span className="mobile-health-label">Mock preview — no live inference</span>
-        </a>
+        <span className="model-health-label">{modelLabel}</span>
+        {mock ? <a className="preview-link" href="/states">Mock preview — no live inference</a> :
+          <span className="rest-mode-label">Local REST · live events pending</span>}
       </div>
     </header>
   );

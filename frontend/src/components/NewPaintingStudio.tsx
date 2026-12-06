@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import type { FormEvent } from "react";
+import { validSubject } from "../services/runService";
 
 const MAX_SUBJECT_LENGTH = 2000;
 
@@ -9,18 +10,20 @@ const SUGGESTED_SUBJECT =
 
 interface NewPaintingStudioProps {
   activeRun: boolean;
+  blocked?: boolean;
+  mock?: boolean;
   onStartRun: (subject: string) => Promise<void>;
 }
 
-export function NewPaintingStudio({ onStartRun, activeRun }: NewPaintingStudioProps) {
+export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock = true }: NewPaintingStudioProps) {
   const [subject, setSubject] = useState("");
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const [error, setError] = useState("");
   const trimmedSubject = subject.trim();
-  const hasError = touched && trimmedSubject.length === 0;
-  const canSubmit = trimmedSubject.length > 0 && Array.from(subject).length <= MAX_SUBJECT_LENGTH && !pending && !activeRun;
+  const hasError = touched && !validSubject(subject);
+  const canSubmit = validSubject(subject) && !pending && !activeRun && !blocked;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -31,7 +34,7 @@ export function NewPaintingStudio({ onStartRun, activeRun }: NewPaintingStudioPr
 
     setPending(true);
     try { await onStartRun(trimmedSubject); }
-    catch (err) { setError(err instanceof Error ? err.message : "Unable to start mock run."); }
+    catch (err) { setError(err instanceof Error ? err.message : "Unable to start run."); }
     finally { submitting.current = false; setPending(false); }
   };
 
@@ -56,22 +59,21 @@ export function NewPaintingStudio({ onStartRun, activeRun }: NewPaintingStudioPr
             onChange={(event) => setSubject(event.target.value)}
             onBlur={() => setTouched(true)}
             placeholder="Describe what you would like the agents to paint…"
-            maxLength={MAX_SUBJECT_LENGTH}
             aria-invalid={hasError}
             aria-describedby={`subject-count${hasError ? " subject-error" : ""}`}
           />
           <span id="subject-count">
-            {subject.length} / {MAX_SUBJECT_LENGTH}
+            {Array.from(subject).length} / {MAX_SUBJECT_LENGTH}
           </span>
         </div>
         {hasError && (
           <p className="validation-message" id="subject-error" role="alert">
-            Enter a painting subject before generating.
+            Enter a nonblank subject of at most 2000 characters.
           </p>
         )}
         <div className="form-actions">
           <button className="primary-button" type="submit" disabled={!canSubmit}>
-            {pending ? "Preparing mock run…" : "Generate painting"}
+            {pending ? (mock ? "Preparing mock run…" : "Starting run…") : "Generate painting"}
           </button>
           <button
             className="secondary-button"
@@ -84,13 +86,13 @@ export function NewPaintingStudio({ onStartRun, activeRun }: NewPaintingStudioPr
         </div>
       </form>
       {error && <p role="alert" className="validation-message">{error}</p>}
-      {activeRun && <p role="status">A mock run is active. Reload to reset this preview.</p>}
+      {activeRun && <p role="status">{mock ? "A mock run is active. Reload to reset this preview." : "A run is active. Refresh saved status before starting another."}</p>}
       <p className="run-limit-note">One active run · fixed 30-round limit</p>
       <div className="empty-canvas" role="img" aria-label="Empty painting canvas">
         <h3>Your canvas starts here</h3>
         <p>Saved snapshots appear after the Painter completes a turn.</p>
       </div>
-      <p className="request-note">Mock preview: submitting creates local demo state only; no model requests.</p>
+      <p className="request-note">{mock ? "Mock preview: submitting creates local demo state only; no model requests." : "Generate sends one real start request to the local backend. The backend owns the run."}</p>
     </section>
   );
 }
