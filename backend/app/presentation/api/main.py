@@ -1,0 +1,192 @@
+"""FastAPI composition root for the local-only Painter/Critic application."""
+
+import logging
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Path as PathParam
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.application.metrics import run_metrics
+from app.application.run_tasks import RunTaskOwner
+from app.application.runs import ActiveRunError, RunService
+from app.config import ConfigurationError, Settings, load_settings
+from app.domain.painting import MAX_ROUNDS, RunRequest
+from app.infrastructure.agents.workflow import AdkPaintingEngine
+from app.infrastructure.persistence.export import ExportNotReady, build_export
+from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS, SQLiteRunStore
+from app.presentation.api.stream import image_url, stream_events
+
+logger = logging.getLogger(__name__)
+DEFAULT_OUTPUT = Path(__file__).resolve().parents[4] / "data" / "runs"
+RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{32}$")]
+RoundNumber = Annotated[int, PathParam(ge=1, le=MAX_ROUNDS)]
+MAX_CURSOR = 2**63 - 1
+
+
+class StartRun(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    subject: str = Field(min_length=1, max_length=2000)
+
+
+class SafeRoute(APIRoute):
+    """Return sanitized errors without reflecting provider exceptions or request input."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def route(request):
+            try:
+                return await handler(request)
+            except (HTTPException, RequestValidationError):
+                raise
+            except KeyError:
+                return JSONResponse({"detail": "Unknown run or round."}, status_code=404)
+            except (ActiveRunError, ExportNotReady):
+                return JSONResponse({"detail": "Run or export is not available."}, status_code=409)
+            except Exception:
+                logger.warning("Local API operation failed.")
+                return JSONResponse({"detail": "Internal storage or execution error."}, status_code=500)
+
+        return route
+
+
+def public_round(row):
+    return {
+        **row,
+        "image_url": image_url(row["run_id"], row["round_number"])
+        if row["image_path"] and row["status"] != "error" else None,
+    }
+
+
+def parse_cursor(header, query, high_water):
+    value = header if header is not None else query
+    if value is None:
+        return 0
+    if not re.fullmatch(r"[0-9]{1,19}", value):
+        raise HTTPException(422, "Invalid event cursor.")
+    number = int(value)
+    if number > MAX_CURSOR or number > high_water:
+        raise HTTPException(422, "Event cursor is beyond the durable history.")
+    return number
+
+
+def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_OUTPUT):
+    @asynccontextmanager
+    async def lifespan(app):
+        configured = settings
+        if configured is None:
+            try:
+                configured = load_settings()
+            except ConfigurationError:
+                configured = None
+        store = SQLiteRunStore(output_root, configured.api_key if configured else "")
+        try:
+            store.reconcile()
+        except ActiveRunError:
+            # A CLI process may own the store. Read access is still supported.
+            store.list_runs(limit=1)
+        app.state.store = store
+        app.state.owner = (
+            RunTaskOwner(RunService(AdkPaintingEngine(configured, store.root), store))
+            if configured else None
+        )
+        try:
+            yield
+        finally:
+            if app.state.owner is not None:
+                await app.state.owner.close()
+
+    app = FastAPI(title="Agentic Painter", version="1.0", lifespan=lifespan)
+    app.router.route_class = SafeRoute
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request, _exc):
+        return JSONResponse({"detail": "Invalid request."}, status_code=422)
+
+    @app.get("/api/health")
+    def health():
+        app.state.store.list_runs(limit=1)
+        return {"status": "ok", "model_configured": app.state.owner is not None}
+
+    @app.post("/api/v1/runs", status_code=202)
+    async def start_run(body: StartRun, request: Request):
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+            raise HTTPException(415, "Use application/json.")
+        try:
+            run_request = RunRequest(subject=body.subject)
+        except ValueError:
+            raise HTTPException(422, "Invalid subject.") from None
+        if app.state.owner is None:
+            raise HTTPException(503, "Model configuration is unavailable.")
+        run_id = await app.state.owner.start(run_request)
+        return {"run_id": run_id, "status": "queued", "max_rounds": MAX_ROUNDS}
+
+    @app.get("/api/v1/runs")
+    def list_runs(limit: Annotated[int, Query(ge=1, le=100)] = 50,
+                  offset: Annotated[int, Query(ge=0, le=MAX_CURSOR)] = 0):
+        return {"items": app.state.store.list_runs(limit=limit, offset=offset),
+                "limit": limit, "offset": offset}
+
+    @app.get("/api/v1/runs/{run_id}")
+    def get_run(run_id: RunId):
+        return app.state.store.get_run(run_id)
+
+    @app.get("/api/v1/runs/{run_id}/rounds")
+    def list_rounds(run_id: RunId):
+        return [public_round(row) for row in app.state.store.list_rounds(run_id)]
+
+    @app.get("/api/v1/runs/{run_id}/rounds/{number}")
+    def get_round(run_id: RunId, number: RoundNumber):
+        for row in app.state.store.list_rounds(run_id):
+            if row["round_number"] == number:
+                return public_round(row)
+        raise HTTPException(404, "Unknown round.")
+
+    @app.get("/api/v1/runs/{run_id}/rounds/{number}/image")
+    def get_image(run_id: RunId, number: RoundNumber):
+        png = app.state.store.read_image(run_id, number)
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/v1/runs/{run_id}/events")
+    async def events(run_id: RunId, request: Request,
+                     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+                     after: Annotated[str | None, Query()] = None):
+        store = app.state.store
+        _, high_water = store.event_window(run_id)
+        cursor = parse_cursor(last_event_id, after, high_water)
+        return StreamingResponse(
+            stream_events(store, run_id, cursor, request.is_disconnected),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.get("/api/v1/runs/{run_id}/conversation")
+    def conversation(run_id: RunId):
+        return [event for event in app.state.store.raw_events(run_id)
+                if event["kind"] in CONVERSATION_KINDS]
+
+    @app.get("/api/v1/runs/{run_id}/metrics")
+    def metrics(run_id: RunId):
+        store = app.state.store
+        return run_metrics(store.get_run(run_id), store.list_rounds(run_id), store.raw_events(run_id))
+
+    @app.get("/api/v1/runs/{run_id}/export")
+    def export(run_id: RunId):
+        data = build_export(app.state.store, run_id)
+        return Response(
+            data, media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="painting-{run_id}.zip"',
+                     "Cache-Control": "no-store"},
+        )
+
+    return app
+
+
+app = create_app()

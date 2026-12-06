@@ -1,0 +1,64 @@
+"""Own asynchronous painting reservations independently of request/stream lifetimes."""
+
+import asyncio
+import logging
+
+from app.application.runs import ActiveRunError, RunService
+from app.domain.painting import RunRequest
+
+logger = logging.getLogger(__name__)
+
+
+class RunTaskOwner:
+    """One local worker task; the shared store lock also excludes other processes."""
+
+    def __init__(self, service: RunService):
+        self.service = service
+        self.task: asyncio.Task | None = None
+        self.closed = False
+
+    async def start(self, request: RunRequest) -> str:
+        if self.closed:
+            raise RuntimeError("Run service is shutting down.")
+        if self.task is not None and not self.task.done():
+            raise ActiveRunError("Another run is active.")
+        ready = asyncio.get_running_loop().create_future()
+        self.task = asyncio.create_task(self._run(request, ready))
+        # An abandoned HTTP request must not cancel the accepted reservation.
+        ready.add_done_callback(self._consume_exception)
+        return await asyncio.shield(ready)
+
+    @staticmethod
+    def _consume_exception(future):
+        if not future.cancelled():
+            future.exception()
+
+    async def _run(self, request, ready):
+        try:
+            with self.service.reserve(request) as prepared:
+                ready.set_result(prepared.run_id)
+                await asyncio.sleep(0)
+                await prepared.execute()
+        except asyncio.CancelledError:
+            if not ready.done():
+                ready.cancel()
+            raise
+        except Exception as exc:
+            if not ready.done():
+                ready.set_exception(exc)
+            else:
+                # The run service persists failure/interruption. Never log provider text.
+                logger.warning("Painting task ended without a normal result.")
+        finally:
+            if not ready.done():
+                ready.set_exception(RuntimeError("Run reservation did not complete."))
+
+    async def close(self):
+        self.closed = True
+        if self.task is not None:
+            if not self.task.done():
+                self.task.cancel()
+            try:
+                await self.task
+            except asyncio.CancelledError:
+                pass

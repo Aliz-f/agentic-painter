@@ -292,6 +292,19 @@ class SQLiteRunStore:
                 return self.checked_file(run_id, row["image_path"], row["image_sha256"])
         raise KeyError("Unknown round image.")
 
+    def event_window(self, run_id):
+        """Read status and durable high-water mark from the same SQLite snapshot."""
+        with self.connection() as db:
+            row = db.execute(
+                """SELECT status, (SELECT COALESCE(MAX(sequence), 0)
+                   FROM execution_event WHERE run_id = painting_run.id) AS high_water
+                   FROM painting_run WHERE id = ?""",
+                (valid_run_id(run_id),),
+            ).fetchone()
+        if row is None:
+            raise KeyError("Unknown run.")
+        return row["status"], row["high_water"]
+
     def events_after(self, run_id, after=0, *, limit=1000):
         self.get_run(run_id)
         if type(after) is not int or after < 0 or type(limit) is not int or not 1 <= limit <= 1000:
