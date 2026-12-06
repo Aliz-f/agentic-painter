@@ -1,45 +1,60 @@
-# Local API and streaming contract (Phase 09 planned)
+# Local API and streaming contract (Phase 09)
 
-Base /api/v1 except /api/health. JSON UTF-8. All run IDs UUIDs; round numbers 1..30. Same-origin browser via Vite proxy. No authentication for localhost-only default; backend is not published.
+Implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12). Base /api/v1 except /api/health. JSON UTF-8. Run IDs are 32 lowercase hexadecimal UUID characters; round numbers 1..30. Local-only, no authentication, one Uvicorn worker; future browser uses a same-origin Vite proxy. Do not publish this API to the public internet. Interactive OpenAPI at /docs and /openapi.json. See [README](../README.md) for launch instructions.
 
-| Method | Path | Result |
+| Method | Path | Successful result |
 |---|---|---|
-| GET | /api/health | 200 process readiness, no costly LLM call |
-| POST | /api/v1/runs | 202 run id/status/max_rounds; subject string nonblank, max 2000 chars |
-| GET | /api/v1/runs | 200 paginated runs, newest first |
-| GET | /api/v1/runs/{id} | 200 run state and stop reason |
-| GET | /api/v1/runs/{id}/rounds | 200 ordered rounds |
+| GET | /api/health | 200 status and model_configured; storage readiness, no LLM call |
+| POST | /api/v1/runs | 202 queued reservation with run_id, status, max_rounds |
+| GET | /api/v1/runs | 200 {items, limit, offset}, newest first |
+| GET | /api/v1/runs/{id} | 200 run row including summary and stop reason |
+| GET | /api/v1/runs/{id}/rounds | 200 ordered array of persisted rounds |
 | GET | /api/v1/runs/{id}/rounds/{n} | 200 metadata and feedback |
-| GET | /api/v1/runs/{id}/rounds/{n}/image | 200 image/png |
-| GET | /api/v1/runs/{id}/events | 200 text/event-stream |
-| GET | /api/v1/runs/{id}/conversation | 200 ordered visible conversation |
-| GET | /api/v1/runs/{id}/metrics | 200 measured metrics (unavailable values null) |
-| GET | /api/v1/runs/{id}/export | 200 application/zip for terminal runs |
+| GET | /api/v1/runs/{id}/rounds/{n}/image | 200 image/png, verified exact bytes |
+| GET | /api/v1/runs/{id}/events | 200 text/event-stream; 204 if terminal and drained |
+| GET | /api/v1/runs/{id}/conversation | 200 ordered visible raw journal entries |
+| GET | /api/v1/runs/{id}/metrics | 200 observed execution counters and per-round metrics |
+| GET | /api/v1/runs/{id}/export | 200 application/zip for terminal runs with intact referenced artifacts |
 
-Errors: 404 unknown run/round; 409 active run or export not ready; 422 invalid payload; 500 sanitized error. No agent-turn or manual normal-stop endpoint. POST accepts subject only; cap fixed at 30 for official execution.
+## Start, read and error semantics
+
+POST JSON body is exactly `{"subject":"A red circle on a blue background"}`. Subject is nonblank text, max 2000 characters, valid UTF-8. Additional fields (including style, max_rounds and budget controls) are rejected. Default CLI domain budgets and the immutable 30-round cap apply; no manual agent-turn or normal-stop endpoint. Example 202 response: `{"run_id":"0123456789abcdef0123456789abcdef","status":"queued","max_rounds":30}`. This is the allocation acknowledgment, not a guarantee that a subsequent GET is still queued. Background task owns the reservation until completion/interruption/failure; browser disconnect does not cancel it. Shutdown cancels the owned task and persists interruption; startup reconciles abandoned queued/running runs under the shared lock. If CLI already owns the store, startup permits reads and POST conflicts instead of interrupting it. No provider connectivity probe on health. Missing configuration leaves reads available and POST returns 503 until server restart with settings.
+
+History uses limit 1..100 (default 50) and offset >=0 (default 0); run row includes id, subject, style, status, timestamps, stop_reason, error. Detail adds summary. Round row includes run_id, round_number, status, relative image_path/review_path and SHA-256, painter_summary, painter_metrics, critic_feedback, critic_score, duration_ms, image_url (null if not yet saved or flagged error). A previously published image URL may fail integrity validation later. Unknown well-formed run/round/image returns 404; malformed ID, round or query/body returns 422; non-JSON start body is rejected (422 or 415 depending on parsing); active start or export not ready returns 409; missing model configuration 503; internal failure/corrupt referenced image/export returns sanitized 500. No raw provider error or validation input is returned. Error body is {detail: string}.
 
 ## Event contract
-Phase 08 implements the durable event envelope and cursor-based repository reads. Persist monotonically increasing per-run event IDs before broadcasting; Phase 09 adds HTTP/SSE transport and replay/live handling. Event JSON fields: id, run_id, round_number (nullable), type, timestamp (UTC ISO 8601), agent (nullable), payload. SSE uses id, event, data. Reconnect using Last-Event-ID and replay all later events without gap or duplication (client deduplicates by ID); heartbeat comments; a terminal event closes the live stream after replay has drained through the captured high-water mark. To avoid a replay/live race, register the subscriber first, read a durable high-water event ID, replay `(Last-Event-ID, high-water]`, then drain buffered events above the high-water mark before normal live delivery. Events: run.started, round.started, painter.started, tool.called, tool.completed, canvas.updated (optional preview), painter.completed, critic.started, critic.feedback, round.completed, run.completed, run.failed, run.interrupted. Snapshot URLs only exposed after durable write; final image immutable. Don't stream secrets or raw image bytes in events.
+
+SSE JSON fields: id, run_id, round_number (nullable), type, timestamp (UTC ISO 8601), agent (nullable), payload. SSE frame uses id, event, data. Events include run.started, round.started, painter.started, tool.called, tool.completed, canvas.updated, painter.completed, critic.started, critic.feedback, critic.completed, round.completed, run.completed, run.failed, run.interrupted plus model.requested, agent.message, painter.handoff and model.usage. Raw journal entries remain unchanged; canvas.updated payload adds a relative image_url to the public event only. Snapshot URLs refer to immutable registered images, not partial previews. No raw image bytes or configured API key in event payloads.
+
+Reconnect using Last-Event-ID; query after is an alternative, with header taking precedence. Cursor is a nonnegative decimal integer at most the current durable high-water mark and SQLite signed 64-bit max; invalid/future values return 422 before stream headers. Start at zero if omitted. The server reads status and high-water together from one SQLite snapshot, drains ordered pages of up to 200 above the cursor through that high-water, and polls the same durable journal every 250ms when live. This is a server-side implementation of replay/live ordering with no transient subscriber queue, broker, separate publication race, or client polling. Events committed during replay appear in the next window. IDs are contiguous and stable; clients should deduplicate by ID. Heartbeat comments every ten idle seconds do not change the cursor. A disconnect ends the stream only, not the run. Storage failure after headers closes the stream without fabricating a terminal event.
+
+For a terminal run, drain the captured high-water before closing, even if an earlier run.completed/failed/interrupted event appears during replay. If later reconciliation detects corruption, a new run.failed event with artifact_integrity supersedes prior completion. Reconnect or retrieve detail to observe later changes. A terminal cursor already at the high-water returns 204 (stops EventSource automatic reconnect); clients can explicitly reconnect after later reconciliation. Response disables caching and proxy buffering. Do not keep terminal streams open forever.
 
 ```mermaid
 sequenceDiagram
-  participant UI as Browser
+  participant UI as Local client
   participant API as FastAPI
-  participant E as Run service
-  participant DB as Storage
+  participant E as Run task owner
+  participant DB as SQLite and PNG store
   UI->>API: POST /runs
-  API->>E: Start isolated task
-  E->>DB: Persist queued run
+  API->>E: Start task and await reservation only
+  E->>DB: Persist queued run and retain lock
   API-->>UI: 202 + run ID
   UI->>API: GET /runs/id/events
-  E->>DB: Persist event and PNG
-  API-->>UI: SSE event with image URL
+  API->>DB: Read status + high-water, drain after cursor
+  E->>DB: Commit PNG and event references
+  API-->>UI: SSE frame with saved image URL
   UI->>API: GET round image
-  API-->>UI: PNG
+  API-->>UI: Verified PNG bytes
   UI->>API: Reconnect with Last-Event-ID
+  API->>DB: Drain newer durable windows
   API-->>UI: Replay then live events
+  E->>DB: Commit terminal status and event
+  API-->>UI: Drain terminal window and close
 ```
 
-Phase 08 read contract: `SQLiteRunStore.events_after(run_id, after, limit=...)` returns the ordered canonical envelope, with `id` equal to the raw evidence sequence. The first user message maps to run.started, explicit round lifecycle events map to round.started/completed, native turn boundaries to painter/critic.started/completed, and saved snapshot metadata to canvas.updated. Optional model.requested, agent.message, painter.handoff and model.usage events remain visible. Integrity failure after a previous terminal event adds run.failed with reason artifact_integrity; future reads expose the updated failed state and retain prior history. `RunService.reserve()` persists queued before `PreparedRun.execute()`; the future background task must own that context until termination. An active-store lock conflict maps to HTTP 409 in Phase 09. Unknown IDs and invalid round numbers must be validated before file resolution. No server endpoints have been added in Phase 08.
+## Conversation, metrics and export
 
-Terminal replay clarification for Phase 09: a reconnect to a terminal run must replay all persisted events above the cursor through the current high-water mark, even if an earlier run.completed/failed/interrupted event is encountered in that replay. A later storage_error maps to run.failed and includes cumulative artifact_integrity metadata; the client must treat the latest run state as authoritative, not the first terminal event. Close after draining the terminal run's current high-water mark; later reconciliation is observed via a subsequent detail query or reconnect, not a promise to keep a terminal stream open indefinitely. `round.completed` is unique per round, and the next round requires a preceding completed CONTINUE. Unknown well-formed IDs raise KeyError across the read repositories (future HTTP 404); an existing queued run can have an empty history. See [data model](DATA_MODEL.md). No HTTP/SSE code is added here.
+Conversation returns the canonical visible conversation projection as an array of raw events (message, tool_call, tool_result, review, painter_handoff, run_end). Each retains sequence and available author, text, arguments, result or review. Metrics return run_id, status, elapsed_seconds from latest checkpoint (null if unavailable), rounds_reviewed, rounds_completed_events, prepared model request counts (total/Painter/Critic), observed tool calls/results/errors, reported_successful_primitives from finished Painter turns (null before available), per-round status/duration/score/Painter metrics and artifact_integrity. Live counters are observed to date, not guaranteed final or billing data. Raw ADK usage reports are exposed individually; aggregate input/output/total tokens remain null because cumulative or repeated provider reports are not proven additive. Scores remain subjective, not acceptance thresholds.
+
+Terminal ZIP allowlist: exact hash-checked committed round_NNN.png and review_NNN.json plus canonical summary.json, events.jsonl and conversation.log generated from SQLite. Active export returns 409. If referenced artifacts fail integrity, return sanitized 500 rather than publish an incomplete archive as valid; if terminal metadata changes during export, return 409 and retry. No database, environment file, unregistered PNG, partial image, quarantine, host paths or arbitrary recursive files are included. A failed/interrupted run can export available registered evidence but is not thereby successful. Completed bundles remain compatible with app.verify_run. The archive is generated locally in memory from the bounded run; no ZIP files are persisted. No HTTP endpoint modifies historical artifacts or permits manual Critic approval.

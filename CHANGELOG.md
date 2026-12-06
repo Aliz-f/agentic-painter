@@ -14,7 +14,14 @@ flowchart LR
   H --> I[Pre-Phase 08 assignment readiness]
 ```
 
-## Phase 08 — SQLite persistence and events (pending PR)
+## Phase 09 — REST/SSE and export (pending PR #12)
+
+- [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs.
+- FastAPI local endpoints, independent run task with durable queued acknowledgment and shared exclusive lock, lifespan interruption/recovery.
+- Ordered durable SSE windows, cursor replay/heartbeats/terminal drain, exact PNG reads, metrics/conversation and allowlisted ZIP export.
+- Declare already-resolved FastAPI/Pydantic/Uvicorn runtime and HTTPX dev dependencies; course pins unchanged. Apply uv-generated export annotations and Ruff formatting. Native HTTP and async replay tests; CI pending. No provider calls, frontend or Docker.
+
+## Phase 08 — SQLite persistence and events (merged)
 
 - Application-owned queued run reservation and shared CLI run service; one active run per store via POSIX flock and partial unique SQLite index.
 - Versioned SQLite metadata, ordered canonical events and cursor read contract; preserve independent file evidence and native ADK loop.

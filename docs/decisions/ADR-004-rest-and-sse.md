@@ -22,3 +22,5 @@ sequenceDiagram
 ```
 
 See [ADR index](README.md) and [architecture](../ARCHITECTURE.md).
+
+Phase 09 implementation clarification: use SQLite itself as the sole durable event source. Atomically read run status and high-water mark, drain bounded pages above the cursor through that mark, then poll for a new window server-side. This eliminates the replay/live race that would otherwise require a transient subscriber registration and buffer. Browser uses SSE (not client polling); heartbeats, terminal drain, 204 for drained terminal cursors and later integrity-error replay are documented in [API](../API.md). Retain independent application task ownership and local single-worker deployment. This refines the existing accepted decision without introducing a broker or another service.
