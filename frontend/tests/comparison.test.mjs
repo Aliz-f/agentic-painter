@@ -8,10 +8,10 @@ import {comparable,scoreFor,scorePoints,comparisonOptions,initialPair,selectedPa
 const id="a".repeat(32),foreign="b".repeat(32),base=`/api/v1/runs/${id}/rounds`;
 const png=await Promise.all([1,2].map(n=>readFile(new URL(`../../examples/robot-portrait/round_00${n}.png`,import.meta.url))));
 const hashes=["0fea98f06e6205828efc7b6425ad1620a4e6c208cebefa95070ead61c9976331","a26b479c753898f1ad611d716c8a1dd00b5f1b84a5f1f66bdf403e7112ceccbc"];
-const review=await Promise.all([1,2].map(async n=>JSON.parse(await readFile(new URL(`../../examples/robot-portrait/review_00${n}.json`,import.meta.url),"utf8")))));
+const review=await Promise.all([1,2].map(async n=>JSON.parse(await readFile(new URL(`../../examples/robot-portrait/review_00${n}.json`,import.meta.url),"utf8"))));
 function dto(n,score,decision="CONTINUE"){
  const hash=hashes[(n-1)%2],number=String(n).padStart(3,"0");
- return {run_id:id,round_number:n,status:score===null?"snapshot_saved":"reviewed",image_path:`round_${number}.png`,image_sha256:hash,image_url:`${base}/${n}/image`,painter_summary:null,painter_metrics:null,review_path:score===null?null:`review_${number}.json`,review_sha256:score===null?null:"e".repeat(64),critic_feedback:score===null?null:{...review[0],round_number:n,image_sha256:hash,score,decision},critic_score:score,duration_ms:null};
+ return {run_id:id,round_number:n,status:score===null?"snapshot_saved":"reviewed",image_path:`round_${number}.png`,image_sha256:hash,image_url:`${base}/${n}/image`,painter_summary:null,painter_metrics:null,review_path:score===null?null:`review_${number}.json`,review_sha256:score===null?null:"e".repeat(64),critic_feedback:score===null?null:{...review[(n-1)%2],round_number:n,image_sha256:hash,score,decision},critic_score:score,duration_ms:null};
 }
 const row=(n,score,decision)=>mapRound(decodeRound(dto(n,score,decision)));
 const first=row(1,6),second=row(2,10,"STOP"),pending=row(3,null),zero=row(4,0);
