@@ -17,7 +17,8 @@ export function ArtifactActions({id,run,round,rounds,affected,integrityFailed,fr
   // A changed identity or newly known integrity restriction cancels the download
   // before stale results can launch browser navigation. Run route is keyed by id.
   const key=`${id}/${round?.number}/${round?.imageSha256}/${pngReason}/${zipReason}/${run?.status}/${run?.finishedAt}/${run?.stopReasonCode}`;
-  useLayoutEffect(()=>{setBusy(null);setNotice(null);return()=>{active.current?.abort();active.current=null;};},[key]);
+  useLayoutEffect(()=>{setBusy(null);return()=>{active.current?.abort();active.current=null;};},[key]);
+  useLayoutEffect(()=>{setNotice(null);},[id,round?.number,round?.imageSha256]);
   async function download(kind:"png"|"zip"){
     if(active.current||(kind==="png"?pngReason:zipReason)!==null)return;
     const controller=new AbortController();active.current=controller;setBusy(kind);setNotice(null);
