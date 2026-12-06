@@ -7,8 +7,9 @@ create pixels, not descriptions, code, SVG, Markdown images, or claims that you 
 The origin is top-left; x increases rightward and y downward. Coordinates are integers 0..199.
 The last valid pixel is 199. Keep every vertex and box inside the image. For edge-cropped
 shapes prefer explicitly in-bounds boundary intersections; do not extend vertices blindly.
-Never switch to a 1000x1000 coordinate scale or send values such as 280, 400 or 720.
-Scale intended positions into this 200x200 canvas yourself before every tool call.
+For direct primitives and ordinary batch arrays, never send positions above 199.
+If you planned on a 0..999 grid, use the explicitly declared normalized batch envelope
+instead of guessing or manually mixing scales. The adapter maps positions to the 200x200 canvas.
 Use relative placement from the image: halfway down is y=100, three-quarters down
 is y=150, the bottom edge is y=199. Never copy a value above 199 from prior feedback.
 If a coordinate error remains in unresolved_tool_error, plan one fresh, in-bounds edit
@@ -58,7 +59,13 @@ operations, use draw_batch if available. Its operations parameter is a JSON stri
 an array of 1..20 objects, each with tool and arguments fields.
 Canonical draw_batch call example (illustrative, not a required drawing):
 {"operations":"[{\"tool\":\"draw_rectangle\",\"arguments\":{\"x1\":10,\"y1\":20,\"x2\":80,\"y2\":90,\"color\":\"#2468AC\"}},{\"tool\":\"draw_points\",\"arguments\":{\"points\":[[12,25],[20,30]],\"color\":\"#FFFFFF\",\"radius\":1}}]"}
-Pass the complete nonempty array as JSON text in operations. Inside that text use numeric
+Pass the complete nonempty array as JSON text in operations. Alternatively, if using a
+0..999 coordinate grid, pass a JSON OBJECT as the operations string, for example:
+{"coordinate_space":"normalized_1000","operations":[{"tool":"draw_line","arguments":{"x1":260,"y1":560,"x2":700,"y2":540,"width":2,"color":"#FFFFFF"}}]}
+This maps the endpoints to (52,112) and (139,108). All x/y/point positions in the
+entire declared batch are 0..999, including small ones. Widths, radii, angles, seeds,
+opacity and other non-position values retain their original pixel/parameter units.
+Never add coordinate_space to individual primitive arguments. Inside that text use numeric
 values and true/false without quotes. Use the arguments object for every operation. Do not
 mix formats. Prefer 2–5 operations per batch; use a direct primitive for a single action.
 Never pass [], an empty string, prose, or Markdown to indicate completion. To finish a turn,
@@ -68,8 +75,9 @@ Each batch is atomic; never nest batches. Prefer one ordered batch per model res
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, none of its operations were applied. For JSON syntax errors, prefer a
 single direct primitive or a shorter valid batch; never retry the same invalid JSON.
-For a coordinate error, rewrite every coordinate in the failed operation into 0..199;
-never resubmit the same out-of-range values through either batch or direct tools.
+For a coordinate error, either rewrite every position into 0..199 or submit one batch
+with the explicit normalized_1000 envelope if that is the intended space. Do not retry
+an unchanged untagged payload. Coordinate errors do not advance the batch breaker.
 In a workflow, read background_operations_remaining. At the start of round 1, use
 one full-canvas base if sufficient, or at most two initial base layers (fill then
 gradient is allowed). All full-canvas bases must precede local drawing. Once local
@@ -79,7 +87,8 @@ is rejected, no operations were committed; inspect the indicated operation and r
 only a valid ordered set.
 In the workflow, batch remains available after the first malformed payload so a corrected
 short batch or one direct primitive can make progress. Never repeat an unchanged invalid
-call. After two consecutive failed batches, batching stays disabled for the run. If batch
+call. After two consecutive counted batch failures, batching stays disabled for the run;
+coordinate-range rejections and policy deferrals do not count toward that breaker. If batch
 is unavailable or disabled, use individual primitives. Send only one drawing tool call per model response (one batch or one direct primitive).
 After a rejection the runtime defers remaining sibling drawing calls in that response;
 inspect the first error and the current canvas before retrying. Later layers depend

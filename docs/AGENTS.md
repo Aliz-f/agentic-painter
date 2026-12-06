@@ -51,3 +51,5 @@ Feedback fields: round_number, strengths (list), issues (list), suggestions (lis
 
 ## Phase 07 integration
 See [workflow implementation](WORKFLOW.md) for native callbacks, exact saved-image binding, full review preservation and run limits. Phase 07 was merged in PR #8; readiness follow-up is PR #9. Production Critic receives only the current saved PNG plus textual prior feedback; current status and remaining evidence are in [project state](PROJECT_STATE.md).
+
+Post-readiness coordinate transport: ordinary arrays and direct primitives use 0..199 pixels. An explicitly declared JSON batch envelope with `coordinate_space: normalized_1000` and `operations: [...]` maps all positional x/y values and points from integer 0..999 to nearest pixels 0..199. Sizes, radii, angles and other parameters are unchanged. Untagged out-of-range positions remain rejected; no automatic inference. Coordinate-range errors do not advance the batch transport breaker; other counted failures still disable batch after two attempts. Full validation and pixel-change limits apply after conversion. See [PAINTER.md](PAINTER.md).

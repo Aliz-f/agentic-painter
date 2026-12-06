@@ -181,3 +181,64 @@ def test_engine_remains_strict():
     )
     assert result["status"] == "error"
     assert canvas.revision == 0
+
+
+def test_explicit_normalized_batch_maps_only_positions():
+    canvas = Canvas()
+    payload = {
+        "coordinate_space": "normalized_1000",
+        "operations": [
+            op("draw_line", x1=260, y1=560, x2=700, y2=540, color="#000000", width=2),
+            op("draw_points", points=[[0, 999], [999, 0]], color="#FF0000", radius=3),
+            op("draw_arc", x1=0, y1=0, x2=999, y2=999, start_angle=180, end_angle=360,
+               color="#FFFFFF", width=2),
+        ],
+    }
+    corrections = []
+    normalized = normalize_batch(payload, CanvasTools(canvas), corrections=corrections)
+    assert normalized[0]["arguments"] == {
+        "x1": 52, "y1": 112, "x2": 139, "y2": 108, "color": "#000000", "width": 2
+    }
+    assert normalized[1]["arguments"]["points"] == [[0, 199], [199, 0]]
+    assert normalized[1]["arguments"]["radius"] == 3
+    assert normalized[2]["arguments"]["end_angle"] == 360
+    assert "explicit normalized_1000" in corrections[0]
+    assert batch(canvas)(payload)["status"] == "ok"
+    assert payload["operations"][0]["arguments"]["y1"] == 560
+
+
+@pytest.mark.parametrize("value", [-1, 1000, True, 560.5])
+def test_explicit_normalized_batch_rejects_invalid_positions_atomically(value):
+    canvas = Canvas()
+    initial = canvas.png_bytes()
+    result = batch(canvas)({
+        "coordinate_space": "normalized_1000",
+        "operations": [
+            op("fill_background", color="#000000"),
+            op("draw_points", points=[[value, 560]], color="#FFFFFF"),
+        ],
+    })
+    assert result["status"] == "error"
+    assert canvas.png_bytes() == initial
+
+
+def test_unknown_normalized_space_is_rejected():
+    canvas = Canvas()
+    assert batch(canvas)({
+        "coordinate_space": "auto",
+        "operations": [op("draw_points", points=[[260, 560]], color="#FFFFFF")],
+    })["status"] == "error"
+    assert canvas.revision == 0
+
+
+def test_coordinate_errors_do_not_open_transport_breaker():
+    guard = BatchGuard()
+    error = {"status": "error", "error_code": "coordinate_range", "message": "out of range"}
+    for _ in range(4):
+        assert "Batch remains available" in guard.observe(error)["message"]
+        assert not guard.disabled
+    guard.observe({"status": "error", "message": "bad JSON"})
+    guard.observe(error)
+    assert not guard.disabled
+    guard.observe({"status": "error", "message": "bad JSON"})
+    assert guard.disabled

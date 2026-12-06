@@ -42,6 +42,7 @@ class PainterTurnPolicy:
         self.request = request
         self.canvas = canvas
         self.recovery_error = ""
+        self.recovery_code = None
         self.start(1)
 
     def start(self, number: int):
@@ -208,6 +209,7 @@ class PainterTurnPolicy:
             self.last_error = str(result.get("message", "Drawing tool rejected."))[:400]
             if not self.request_failed:
                 self.recovery_error = self.last_error
+                self.recovery_code = result.get("error_code")
             if self.request_active:
                 self.request_failed = True
             self.consecutive_errors += 1
@@ -218,6 +220,7 @@ class PainterTurnPolicy:
         self.last_error = ""
         if operations:
             self.recovery_error = ""
+            self.recovery_code = None
         self.primitives += len(operations)
         self.committed_tool_counts.update(operation["tool"] for operation in operations)
         self.repeated += result.get("repeated_operations", 0)

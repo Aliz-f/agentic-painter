@@ -34,6 +34,8 @@ flowchart LR
 
 - Post-readiness follow-up: defer sibling drawing calls following a rejected call in the same model response, retain actionable unresolved error across rounds, and reinforce 200x200 coordinate guidance in both agents. Preserve strict bounds, breaker across attempted batches, watchdog and native termination. Owner manually cancelled the hard experiment; final live validation remains open. Prior main 419 tests, follow-up CI pending.
 
+- PR #10 follow-up: repeated coordinate errors across responses motivate an explicit normalized_1000 batch envelope, typed coordinate errors outside the batch transport breaker, and rejected-coordinate context pruning. Ordinary pixel calls remain strict; conversion is opt-in, not guessed. Prior CI 422 tests; new-head verification pending. No provider calls or budget changes.
+
 ## Phase 07 — Native workflow and CLI (closure PR #8, 2026-12-06)
 
 - One native ADK LoopAgent with ordered Painter and Critic, 30-round cap and validated Critic-only early STOP; exact saved PNG review binding and bounded previous-image comparison. Reusable application port and local CLI, immutable numbered PNG/review artifacts, visible conversation and ordered event journal.
