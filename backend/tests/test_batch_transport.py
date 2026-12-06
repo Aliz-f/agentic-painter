@@ -313,7 +313,7 @@ def test_quote_repair_preserves_escaped_string_data():
     assert result["arguments"] == {"color": 'literal ,x1": text', "x1": 10}
 
 
-def test_bezier_control_point_error_rejected_before_preview():
+def test_bezier_control_point_error_rejected_before_preview(monkeypatch, settings):
     canvas = Canvas()
     before = canvas.png_bytes()
     payload = [
@@ -330,8 +330,22 @@ def test_bezier_control_point_error_rejected_before_preview():
     ]
     result = drawing_tools(canvas)[-1].func(json.dumps(payload))
     assert result["status"] == "error"
-    assert result["stage"] == "adapter_validation"
     assert "points[3][0]" in result["message"]
     assert "received 205" in result["message"]
     assert canvas.png_bytes() == before
     assert canvas.revision == 0
+
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": json.dumps(payload)}),
+            response(tool="fill_background", arguments={"color": "#000000"}, call_id="recovery"),
+            response("Added the background."),
+        ],
+    )
+    native = asyncio.run(run_painter(settings, PainterRequest("Bezier replay")))
+    rejected = next(item["result"] for item in native.trace if item["kind"] == "tool_result")
+    assert rejected["stage"] == "adapter_validation"
+    assert "points[3][0]" in rejected["message"]
+    assert image_in(captured[0]) == image_in(captured[1])
+    assert native.revision == 1
