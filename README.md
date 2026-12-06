@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard and Docker deployment remain planned extensions.
 
-**Status:** Phases 00–08 are merged. [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs. Phase 09 is implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) on `feat/phase-09-api`, with [476-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658036786) passing; [480-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658732226) passed all jobs; owner authorized closure after final review and green review-head CI. Final-current-source live evidence and visual inspection remain delivery requirements. See [current project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–09 are merged. [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs. Phase 10 [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13), branch `test/phase-10-backend`: adds actual Uvicorn subprocess TCP/HTTP/SSE tests using isolated temporary stores and an offline completion fixture, cross-process start exclusion, process kill/restart with retained reviewed image, graceful shutdown, provider timeout/failure and strict read-only HTTP evidence acceptance. No agent, prompt, schema or dependency changes. The first CI attempt stopped at an unused import before tests; corrected and added negative ZIP/SSE/CLI tests. Final-head CI pending. Owner real-model validation on the current source and visual inspection are still required; no new model requests were performed by the assistant or CI. See [project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -131,3 +131,19 @@ curl -f -o painting.zip http://127.0.0.1:8000/api/v1/runs/RUN_ID/export
 ```
 
 POST returns HTTP 202 after durable queued allocation; the run continues independently of client connections. An overlapping start returns 409. SSE replays durable ordered IDs, streams new committed events and heartbeats, and returns 204 when a terminal cursor has no more events. To resume, send Last-Event-ID. Export is available only for terminal runs with intact referenced artifacts; it includes exact numbered PNG/review bytes and canonical summary, events and conversation, not arbitrary local files. See [API contract](docs/API.md) for all endpoints, fields, errors, replay, metrics and export semantics.
+
+## Backend acceptance (Phase 10)
+
+From `backend/`, run the new local TCP tests and acceptance-validator tests (no provider credentials or inference needed):
+
+```bash
+uv run --locked pytest tests/test_backend_tcp.py tests/test_backend_acceptance.py
+```
+
+For real-model validation, start the normal local API as above with the course configuration and a valid replacement key, then create one suitable subject through POST or Swagger UI. Prefer a moderately detailed subject that can elicit feedback-driven refinement without the costly hard benchmark. After the run actually reaches completed, copy its returned run ID and run this read-only check from the same checkout while the API is still listening:
+
+```bash
+uv run --locked python -m app.validate_backend --run-id RUN_ID
+```
+
+Use `--port` for a non-default local port. It performs only GET requests to 127.0.0.1, checks the current source and recorded assignment configuration, verifies the ZIP with the independent evidence verifier, and compares HTTP round/review/image bytes, ordered SSE and reconnect history, conversation, metrics and terminal state. It uses temporary files and does not change run data or trigger a new painting. A completed run from older source (including an earlier phase) fails the strict source check by design. Inspect the original saved images and Critic feedback manually; a successful mechanical check is not proof of artistic quality or external provider authenticity. See [backend validation](docs/BACKEND_VALIDATION.md).
