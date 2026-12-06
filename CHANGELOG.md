@@ -16,7 +16,7 @@ flowchart LR
 
 ## Phase 11 — Figma (proposed, active branch)
 
-- Phase 11.1 is active on `design/phase-11-figma`, based on verified main. Proposed [frontend specification](docs/FRONTEND.md) awaits owner review before Figma design creation. No Figma files, frontend code, Docker, provider requests or Codex usage; no changes to frozen architecture. Credential rotation and final delivery evidence remain open.
+- Phase 11.1 owner-approved; Phase 11.2 wireframes prepared for owner review in [draft PR #14](https://github.com/Aliz-f/agentic-painter/pull/14), branch `design/phase-11-figma`. Dark-first, three-panel shared workspace; score chart and same-run snapshot comparison approved as P2 after P0/P1. Figma Design → Figma Make → GitHub approved. See [frontend specification](docs/FRONTEND.md) and [design review](docs/UI_DESIGN.md). No runtime changes, Codex, Lehmus or paid image generation. Phase 11.3/12 not started; credential rotation and final delivery remain open.
 - [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) was owner-authorized and squash-merged at `cbc217fa0e24b436b8209f951b7bf834ff545bc5` after [final-head CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665265864); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version. Phase 10 closed.
 
 ## Phase 10 — Backend validation (merged)

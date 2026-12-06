@@ -1,10 +1,10 @@
 # Frontend specification — Phase 11.1
 
-Status: proposed for owner review, 2026-12-06. No Figma artwork or frontend implementation yet. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
+Status: owner-approved scope, 2026-12-06; Phase 11.2 wireframes awaiting review. No frontend implementation. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
 
 ## Purpose and scope
 
-Agentic Painter is a local autonomous painting studio for a course demonstrator or developer. The user supplies a subject, observes Painter and Critic, inspects immutable 200x200 RGB round PNGs and actual feedback, browses prior runs, and downloads original evidence. The UI is not an agent orchestrator or a manual drawing editor. The independent CLI and course P0 obligations remain unchanged; UI is P1. Optional P2 score trend, side-by-side image comparison, expanded metrics and GIF are deferred until P0/P1 are satisfied. Basic observed counters may be shown in the P1 inspector using the existing endpoint; they are not required quality scores or billing metrics.
+Agentic Painter is a local autonomous painting studio for a course demonstrator or developer. The user supplies a subject, observes Painter and Critic, inspects immutable 200x200 RGB round PNGs and actual feedback, browses prior runs, and downloads original evidence. The UI is not an agent orchestrator or a manual drawing editor. The independent CLI and course P0 obligations remain unchanged; UI is P1. Owner approved P2 score trend and same-run side-by-side snapshot comparison for design now and implementation after P0/P1 are satisfied; expanded metrics and GIF remain deferred. Basic observed counters may be shown in the P1 inspector using the existing endpoint; they are not required quality scores or billing metrics.
 
 ## User journeys and navigation
 
@@ -96,7 +96,7 @@ SSE: one selected-run subscription; register documented named events (run.starte
 | ConversationPanel, MetricsPanel | Ordered visible entries, null/unknown values, measured vs subjective labels |
 | ExportActions, InlineNotice, EmptyState | Enabled/disabled/download/error, safe retry read, reason for unavailable |
 
-Proposed direction (not frozen): dark-first creative/technical studio; Inter or comparable sans-serif and monospace technical details; neutral dark surfaces, purple primary, blue Painter, violet Critic, semantic success/warning/error accents. Candidate tokens: background #11151D, surface #1E2430, primary #8B5CF6, Painter #60A5FA, Critic #C084FC, success #22C55E, warning #F59E0B, error #EF4444, text #F3F4F6. Actual foreground/background pairs must pass contrast review before design freeze (do not assume white on purple passes). Propose 4/8px spacing scale, consistent radii and 44px touch targets. Keyboard navigation, visible focus, semantic labels, no color-only status, WCAG 2.2 AA contrast targets (4.5:1 normal text, 3:1 large text and relevant controls), reduced-motion support. Announce status changes and errors without announcing every tool event; preserve focus and scroll when reading older events; accessible canvas alt identifies run/round/subject, not unverified visual interpretation. No auto-scroll while user inspects history.
+Proposed direction (not frozen): dark-first creative/technical studio; Inter or comparable sans-serif and monospace technical details; neutral dark surfaces, purple primary, blue Painter, violet Critic, semantic success/warning/error accents. Candidate tokens: background #11151D, surface #1E2430, primary #A78BFA, Painter #60A5FA, Critic #C084FC, success #22C55E, warning #F59E0B, error #F87171, text #F3F4F6. Actual foreground/background pairs must pass contrast review before design freeze (do not assume white on purple passes). Propose 4/8px spacing scale, consistent radii and 44px touch targets. Keyboard navigation, visible focus, semantic labels, no color-only status, WCAG 2.2 AA contrast targets (4.5:1 normal text, 3:1 large text and relevant controls), reduced-motion support. Announce status changes and errors without announcing every tool event; preserve focus and scroll when reading older events; accessible canvas alt identifies run/round/subject, not unverified visual interpretation. No auto-scroll while user inspects history.
 
 ## Implementation boundary and Figma handoff
 
@@ -128,16 +128,20 @@ flowchart LR
 | NFR-02/04/05 | Concurrent conflict, durable history, explicit failure | Reload/reconnect and recovery test, no false success |
 | NFR-06/07/08/09/13 | No new orchestration, scoped workflow | Deterministic UI lint/typecheck/test/build in Phase 12 CI, docs and reviewed PR |
 | NFR-10 | Keyboard, focus, meaningful labels, contrast, responsive layout | Accessibility review and automated checks where practical |
-| FR-17 / FR-18 | Explicitly deferred | Phase 13 Compose / optional P2 after P0/P1 |
+| FR-17 / FR-18 | Compose deferred; score and comparison wireframes included | Phase 13 Compose / approved P2 enhancements after P0/P1 |
 
 Design approval checklist: 4 view/action groups, core components, 1440 desktop and 390 narrow examples plus tablet behavior, all listed important states, no unsupported control, keyboard/focus/contrast review, Figma link and component mapping, owner approval. Phase 11 exit requires design PR and CI; Phase 11.1 exit requires owner review of this proposed spec before any design is created.
 
-## Decisions for owner review
+## Owner-approved decisions (2026-12-06)
 
 1. Dark-first technical creative studio, rather than a light or neutral default.
 2. Shared live and historical run workspace, separate history route, contextual export rather than standalone export page.
 3. Three-panel desktop, stacked narrow layout; proposed reference sizes and inspector tabs.
-4. Basic observed counters only; advanced charts/comparison/GIF deferred.
+4. Basic observed counters, plus score charts and same-run image comparison as approved P2 enhancements after required functionality. GIF remains deferred.
 5. Native Figma Design first, Figma Make only after approval and export review; no backend changes or public exposure.
 
-No open architectural change is proposed. Exact visual tokens, component variants, file placement and implementation dependencies remain to be verified in the appropriate later subphase.
+No open architectural change is proposed. See [UI design](UI_DESIGN.md) for wireframe links, token revisions and actual validation scope. Final visual freeze and implementation dependencies remain later decisions.
+
+## Approved P2 behavior
+
+Score chart uses persisted reviewed-round scores from the existing round records and metrics; actual round numbers, 0–10 scale, accessible numeric labels/table, no interpolation or zero substitution for missing or invalid scores. Scores are subjective and may decrease. Selecting a score selects the corresponding available round without changing backend state. Compare any two intact saved snapshots of the same run using original image URLs; equal aspect ratio, explicit round identities, actual score/decision when present, pending/unavailable states, stacked mobile layout. Never generate, modify or infer pixels; no additional model call or endpoint. Implement after P1 acceptance; GIF and cross-run comparison remain out of scope.
