@@ -19,6 +19,16 @@ COORDINATE_FIELDS = frozenset({"x", "y", "x1", "y1", "x2", "y2", "points"})
 X_COORDINATE_FIELDS = ("x", "x1", "x2")
 Y_COORDINATE_FIELDS = ("y", "y1", "y2")
 COLOR_FIELDS = frozenset({"color", "start_color", "end_color", "outline_color"})
+BOX_TOOLS = frozenset(
+    {
+        "draw_rectangle",
+        "draw_ellipse",
+        "draw_gradient",
+        "draw_arc",
+        "draw_rounded_rectangle",
+        "draw_pattern",
+    }
+)
 INTEGER = re.compile(r"[+-]?[0-9]{1,20}")
 DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 QUOTED_HEX_COLOR = re.compile(r'"#[0-9a-fA-F]{6}"')
@@ -148,6 +158,17 @@ def normalize_arguments(
                     "The canvas is 200x200; scale intended positions into 0..199 "
                     "before calling the tool."
                 )
+    if function.__name__ in BOX_TOOLS:
+        for first, second in (("x1", "x2"), ("y1", "y2")):
+            if normalized[first] > normalized[second]:
+                original = (normalized[first], normalized[second])
+                normalized[first], normalized[second] = normalized[second], normalized[first]
+                if corrections is not None:
+                    corrections.append(
+                        f"{prefix}{first}/{second}: reordered "
+                        f"{original[0]},{original[1]} -> "
+                        f"{normalized[first]},{normalized[second]}"
+                    )
     if function.__name__ == "draw_polygon":
         return clip_polygon(normalized, prefix=prefix, corrections=corrections)
     if function.__name__ == "draw_polyline":

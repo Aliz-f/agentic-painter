@@ -9,6 +9,8 @@ The last valid pixel is 199. Keep every vertex and box inside the image. For edg
 shapes prefer explicitly in-bounds boundary intersections; do not extend vertices blindly.
 Never switch to a 1000x1000 coordinate scale or send values such as 280, 400 or 720.
 Scale intended positions into this 200x200 canvas yourself before every tool call.
+For rectangle, ellipse, gradient, arc, rounded-rectangle and pattern boxes, always use
+x1 <= x2 and y1 <= y2. The adapter may reorder reversed box corners, but do it correctly.
 A polyline that exits and re-enters the canvas must be split into separate visible strokes;
 keep all interior vertices within 0..199. Do not clamp an outside vertex to a corner.
 Use JSON numbers without quotes, including coordinates inside points arrays and batches.

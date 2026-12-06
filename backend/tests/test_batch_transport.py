@@ -148,6 +148,59 @@ def test_missing_operation_brace_repair_saves_error_and_retry_request(monkeypatc
     assert "restored 5 missing operation closing brace(s)" in returned["correction_details"]
 
 
+def test_reversed_arc_box_is_reordered_through_native_runner(monkeypatch, settings):
+    payload = json.dumps(
+        [
+            {
+                "tool": "draw_rectangle",
+                "arguments": {
+                    "color": "#40E0D0",
+                    "x1": 70,
+                    "y1": 135,
+                    "x2": 130,
+                    "y2": 150,
+                },
+            },
+            {
+                "tool": "draw_arc",
+                "arguments": {
+                    "anti_alias": True,
+                    "color": "#B71C1C",
+                    "end_angle": 360,
+                    "start_angle": 180,
+                    "width": 10,
+                    "x1": 65,
+                    "y1": 135,
+                    "x2": 135,
+                    "y2": 120,
+                },
+            },
+        ]
+    )
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": payload}),
+            response("Added the bridge arch."),
+        ],
+    )
+    result = asyncio.run(run_painter(settings, PainterRequest("Bridge arch")))
+    assert len(captured) == 2
+    assert result.successful_tools == 1
+    returned = next(item["result"] for item in result.trace if item["kind"] == "tool_result")
+    assert returned["status"] == "ok"
+    assert returned["batch_operations"] == 2
+    assert (
+        "operations[1].arguments.y1/y2: reordered 135,120 -> 120,135"
+        in returned["correction_details"]
+    )
+    strict = CanvasTools(Canvas()).draw_arc(
+        65, 135, 135, 120, 180, 360, "#B71C1C", width=10, anti_alias=True
+    )
+    assert strict["status"] == "error"
+    assert "Bounding box requires" in strict["message"]
+
+
 @pytest.mark.parametrize(
     "payload",
     [
