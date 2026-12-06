@@ -1,23 +1,25 @@
 import {useState} from "react";
+import {RealConversation,RealMetrics} from "./RealInspectorPanels";
+import type {useLiveInspector} from "../hooks/useLiveInspector";
 import {LiveActivity,StreamNotice} from "./LiveActivity";
 import type {EventProjection} from "../services/eventProjection";
 import type {StreamState} from "../services/eventStream";
 import type { SavedRound } from "../services/roundMappers";
 
-export function RestRoundFeedback({ round, loading, error, projection, connection, onReconnect }: { round: SavedRound | null; loading: boolean; error: string | null; projection:EventProjection;connection:StreamState;onReconnect:()=>void }) {
+export function RestRoundFeedback({ round, loading, error, projection, connection, onReconnect, inspector, affected }: { round: SavedRound | null; loading: boolean; error: string | null; projection:EventProjection;connection:StreamState;onReconnect:()=>void;inspector:ReturnType<typeof useLiveInspector>;affected:readonly number[] }) {
   const feedback = round?.feedback;
-  const [tab,setTab]=useState<"activity"|"feedback">("activity");
+  const [tab,setTab]=useState<"activity"|"feedback"|"logs"|"metrics">("activity");
   return <aside className="execution-inspector" aria-label="Execution inspector">
     <h2>Execution inspector</h2>
     <div className="inspector-tabs" aria-label="Inspector views">
       <button type="button" aria-pressed={tab==="activity"} className={tab==="activity"?"selected":""} onClick={()=>setTab("activity")}>Activity</button>
       <button type="button" aria-pressed={tab==="feedback"} className={tab==="feedback"?"selected":""} onClick={()=>setTab("feedback")}>Feedback</button>
-      <button type="button" disabled>Logs</button>
-      <button type="button" disabled>Metrics</button>
+      <button type="button" aria-pressed={tab==="logs"} className={tab==="logs"?"selected":""} onClick={()=>setTab("logs")}>Logs</button>
+      <button type="button" aria-pressed={tab==="metrics"} className={tab==="metrics"?"selected":""} onClick={()=>setTab("metrics")}>Metrics</button>
     </div>
     <div className="divider"/>
     <StreamNotice connection={connection} onReconnect={onReconnect}/>
-    {tab==="activity"?<LiveActivity projection={projection}/>:<div className="feedback-panel">
+    {tab==="activity"?<LiveActivity projection={projection}/>:tab==="logs"?<RealConversation state={inspector.conversation.state} refreshing={inspector.conversation.refreshing} onRefresh={inspector.conversation.request} affected={affected}/>:tab==="metrics"?<RealMetrics state={inspector.metrics.state} refreshing={inspector.metrics.refreshing} onRefresh={inspector.metrics.request} affected={affected}/>:<div className="feedback-panel">
       <p className="eyebrow">{round ? `SELECTED ROUND · ${String(round.number).padStart(2,"0")}` : "SELECTED ROUND"}</p>
       {loading ? <p role="status">Loading selected round…</p> : error ? <p role="alert">{error}</p> :
       feedback ? <>

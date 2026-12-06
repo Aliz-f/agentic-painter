@@ -19,6 +19,6 @@ export function LiveActivity({projection}:{projection:EventProjection}){
       <p className="event-source">{e.agent==="painter"?"Painter":e.agent==="critic"?"Critic":"System"}{e.roundNumber!==null?` · Round ${e.roundNumber}`:""}</p>
       <p>{e.message}</p><code>#{e.id} · {e.type}</code><small><time dateTime={e.timestamp}>{new Date(e.timestamp).toLocaleString()}</time></small>
     </article>)}</div>
-    <p className="journal-note">Conversation and metrics are deferred. No raw model text or tool arguments displayed here.</p>
+    <p className="journal-note">Open Logs for visible messages and recorded tool payloads, or Metrics for observed counters.</p>
   </div>;
 }

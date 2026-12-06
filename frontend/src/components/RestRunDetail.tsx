@@ -71,8 +71,8 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
       <p className="artifact-note">Downloads and comparison are deferred to later subphases.</p>
       <p><a href="/runs">Back to history</a></p>
     </section>
-    {showSelected ? <RestRoundFeedback round={selectedRound} loading={selectedLoading} error={selectedError} projection={projection} connection={connection} onReconnect={reconnect}/> :
-      <RestRoundFeedback round={null} loading={state.kind === "loading"} error={state.kind === "error" ? state.error.message : null} projection={projection} connection={connection} onReconnect={reconnect}/>}
+    {showSelected ? <RestRoundFeedback round={selectedRound} loading={selectedLoading} error={selectedError} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={[...(run?.affectedRounds??[]),...projection.affectedRounds,...(live.inspector.metrics.state.data?.affectedRounds??[])]}/> :
+      <RestRoundFeedback round={null} loading={state.kind === "loading"} error={state.kind === "error" ? state.error.message : null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={[...(run?.affectedRounds??[]),...projection.affectedRounds,...(live.inspector.metrics.state.data?.affectedRounds??[])]}/>}
   </>;
 }
 

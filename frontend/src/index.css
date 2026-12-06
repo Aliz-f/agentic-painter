@@ -1940,3 +1940,8 @@ code {
 .event-item small { color: var(--muted); overflow-wrap: anywhere; }
 .connection-notice { overflow-wrap: anywhere; }
 .inspector-tabs button[aria-pressed="true"] { border-color: var(--primary); color: var(--text); }
+
+/* Recorded payloads are text, with bounded-width technical details. */
+.conversation-entry code, .conversation-entry small { overflow-wrap: anywhere; }
+.tool-detail-content pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.metrics-panel, .conversation-panel { min-width: 0; overflow-wrap: anywhere; }
