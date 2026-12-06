@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {SseParser,decodeEvent,cursorValue,classifyCursor,consumeRunEvents} from "../src/services/eventStream.ts";
+import {applyEvent,emptyProjection} from "../src/services/eventProjection.ts";
+import {createReconciler} from "../src/services/reconcile.ts";
+const id="a".repeat(32),enc=new TextEncoder();
+const data=(n,type="run.started",payload={},run=id)=>`{"id":${n},"run_id":"${run}","round_number":null,"type":"${type}","timestamp":"2026-12-06T16:00:00Z","agent":null,"payload":${JSON.stringify(payload)}}`;
+const frame=(n,type="run.started",payload={},run=id)=>`id: ${n}\nevent: ${type}\ndata: ${data(n,type,payload,run)}\n\n`;
+const stream=(...chunks)=>new Response(new ReadableStream({start(c){for(const x of chunks)c.enqueue(typeof x==="string"?enc.encode(x):x);c.close();}}),{headers:{"content-type":"text/event-stream; charset=utf-8"}});
+const drained=()=>new Response(null,{status:204});
+async function harness(replies,opts={}){
+ const calls=[],events=[],states=[],waits=[];let resets=0,reconciles=0;
+ const ctrl=new AbortController();
+ await consumeRunEvents({runId:id,cursor:"0",signal:ctrl.signal,onEvent:e=>events.push(e),onState:s=>states.push(s.status),onReset:()=>{resets++;events.length=0;},onReconcile:()=>reconciles++,fetcher:async(path,init)=>{calls.push({path,init});const reply=replies.shift();if(!reply)throw Error("No response");return typeof reply==="function"?reply():reply;},sleep:async n=>{waits.push(n);},...opts});
+ return {calls,events,states,waits,resets,reconciles};
+}
+test("exact cursor and envelope id above safe integer, nested ids and escaped keys",()=>{
+ const n="9007199254740993";
+ const e=decodeEvent({id:n,event:"run.started",data:data(n,"run.started",{id:12,text:'"id": 9'})},id);
+ assert.equal(e.id,n);assert.equal(classifyCursor("9007199254740992",n),"next");
+ assert.equal(classifyCursor(n,"9007199254740992"),"duplicate");assert.equal(classifyCursor("0",n),"gap");
+ assert.equal(cursorValue("9223372036854775807"),9223372036854775807n);
+ for(const bad of ["9223372036854775808","01","-1","1.0","1e3",""])assert.throws(()=>cursorValue(bad));
+ assert.throws(()=>decodeEvent({id:n,event:"run.started",data:data("9007199254740992")},id));
+ assert.throws(()=>decodeEvent({id:"1",event:"run.started",data:data("1").replace('{"id":1','{"id":1,"id":1')},id));
+});
+test("parser handles fragmented CRLF, multiple data lines, comments and incomplete EOF",()=>{
+ const parser=new SseParser();
+ assert.deepEqual(parser.push(": heartbeat\r"),[]);
+ assert.deepEqual(parser.push("\n\r\nid: 1\r\nevent: future.event\r\ndata: {\r\n"),[]);
+ assert.deepEqual(parser.push("data: }\r\n\r"),[{id:"1",event:"future.event",data:"{\n}"}]);
+ assert.deepEqual(parser.push("\nid: 2\nevent: run.started\ndata: unfinished"),[]);
+});
+test("terminal event does not stop replay; later integrity failure retained; 204 stops reconnect",async()=>{
+ const r=await harness([stream(frame(1,"run.started")+frame(2,"run.completed")+frame(3,"run.failed",{reason:"artifact_integrity",affected_rounds:[1]})),drained()]);
+ assert.deepEqual(r.events.map(e=>e.id),["1","2","3"]);assert.equal(r.calls.length,2);
+ assert.equal(r.calls[1].init.headers["Last-Event-ID"],"3");assert.equal(r.states.at(-1),"drained");
+ const p=r.events.reduce(applyEvent,emptyProjection());assert.equal(p.terminal,"failed");assert.deepEqual(p.affectedRounds,[1]);assert.equal(p.records.length,3);
+});
+test("fragmented UTF-8 bytes, duplicate replay, unknown type and heartbeat",async()=>{
+ const bytes=enc.encode(frame(1,"future.event",{text:"é😀"})+frame(2,"canvas.updated"));
+ const pieces=Array.from(bytes,b=>Uint8Array.of(b));
+ const r=await harness([stream(": heartbeat\n\n",...pieces),stream(frame(2,"canvas.updated")+frame(3,"critic.feedback")),drained()]);
+ assert.deepEqual(r.events.map(e=>e.id),["1","2","3"]);assert.equal(r.events[0].payload.text,"é😀");assert.equal(r.calls[1].init.headers["Last-Event-ID"],"2");
+ assert.equal(r.events.reduce(applyEvent,emptyProjection()).records[0].message,"Unrecognized recorded event");
+});
+test("gap and partial frame reconnect from last accepted cursor",async()=>{
+ const r=await harness([stream(frame(1)+frame(3)),stream(frame(2),frame(3).slice(0,-1)),stream(frame(3)),drained()]);
+ assert.deepEqual(r.events.map(e=>e.id),["1","2","3"]);assert.deepEqual(r.calls.map(c=>c.init.headers["Last-Event-ID"]),["0","1","2","3"]);
+});
+test("422 resets once and replays from zero",async()=>{
+ const r=await harness([new Response(null,{status:422}),stream(frame(1)),drained()],{cursor:"9"});
+ assert.equal(r.resets,1);assert.deepEqual(r.calls.map(c=>c.init.headers["Last-Event-ID"]),["9","0","1"]);
+ const bad=await harness([new Response(null,{status:422}),new Response(null,{status:422})],{cursor:"9"});assert.equal(bad.resets,1);assert.equal(bad.states.at(-1),"disconnected");
+});
+test("bounded reconnect on transport or wrong media, no fabricated terminal event",async()=>{
+ const r=await harness([()=>{throw Error("offline");},new Response("html"),stream(": heartbeat\n\n")],{retryDelays:[10,20]});
+ assert.deepEqual(r.waits,[10,20]);assert.equal(r.calls.length,3);assert.equal(r.events.length,0);assert.equal(r.states.at(-1),"disconnected");
+});
+test("foreign run or mismatched envelope cannot advance cursor",async()=>{
+ const r=await harness([stream(frame(1,"run.started",{},"b".repeat(32))),stream(frame(1)),drained()]);
+ assert.deepEqual(r.events.map(e=>e.id),["1"]);assert.deepEqual(r.calls.map(c=>c.init.headers["Last-Event-ID"]),["0","0","1"]);
+});
+test("abort stops stale callbacks and reader; no reconnect",async()=>{
+ const controller=new AbortController();let cancel=0,calls=0;const received=[];
+ await consumeRunEvents({runId:id,cursor:"0",signal:controller.signal,fetcher:async()=>{calls++;return new Response(new ReadableStream({start(c){c.enqueue(enc.encode(frame(1)+frame(2)));},cancel(){cancel++;}}),{headers:{"content-type":"text/event-stream"}});},onEvent:e=>{received.push(e.id);controller.abort();},onState:()=>{},onReset:()=>{},onReconcile:()=>{},sleep:async()=>{throw Error("unexpected retry");}});
+ assert.deepEqual(received,["1"]);assert.equal(calls,1);assert.equal(cancel,1);
+});
+test("idle reader is canceled and bounded even with no events",async()=>{
+ let cancel=0;const response=new Response(new ReadableStream({cancel(){cancel++;}}),{headers:{"content-type":"text/event-stream"}});
+ const r=await harness([response],{idleMs:5,retryDelays:[]});assert.equal(cancel,1);assert.equal(r.states.at(-1),"disconnected");
+});
+test("reconciliation coalesces burst, serializes trailing read, ignores stale result on stop",async()=>{
+ let calls=0;const pending=[],published=[],busy=[];
+ const r=createReconciler(signal=>{calls++;return new Promise(resolve=>pending.push({resolve,signal}));},v=>published.push(v),()=>assert.fail("unexpected error"),v=>busy.push(v));
+ const done=r.request();r.request();await Promise.resolve();assert.equal(calls,1);r.request();r.request();pending[0].resolve("first");await Promise.resolve();assert.equal(calls,2);pending[1].resolve("second");await done;
+ assert.deepEqual(published,["first","second"]);assert.deepEqual(busy,[true,false]);
+ const next=r.request();await Promise.resolve();r.stop();assert.equal(pending[2].signal.aborted,true);pending[2].resolve("stale");await next;assert.deepEqual(published,["first","second"]);
+});
