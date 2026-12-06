@@ -1753,10 +1753,6 @@ code {
     background: var(--surface);
   }
 
-  .event-list .event-item:not(:first-child) {
-    display: none;
-  }
-
   .mobile-artifact-actions {
     display: flex;
     width: 100%;
@@ -1828,8 +1824,9 @@ code {
 }
 
 @media (max-width: 359px) {
-  .app-shell,
-  
+  .app-shell {
+    padding: 12px;
+  }
 
   .brand {
     gap: 8px;
@@ -1976,3 +1973,10 @@ code {
 .sidebar-history-controls .secondary-button { justify-content:center; width:100%; min-height:44px; }
 @media (min-width:1200px) { .history-sidebar { align-self:start; } }
 @media (max-width:1199px) { .history-sidebar .sidebar-history-controls { display:none; } }
+
+/* Final responsive review: all paginated entries and controls remain available. */
+.workspace-layout > *, .real-run-workspace, .execution-inspector, .rest-studio { min-width:0; }
+.real-comparison .comparison-card { min-width:0; }
+.real-score-table-wrap { max-width:100%; }
+@media (min-width:1200px) { .workspace-layout { grid-template-columns: minmax(190px,240px) minmax(0,1fr) minmax(300px,376px); } .workspace-layout.history-layout {grid-template-columns: minmax(190px,240px) minmax(0,1fr);} }
+@media(max-width:767px){.real-run-workspace .round-timeline{order:initial}.real-run-workspace .timeline-heading{order:initial}.real-run-workspace .canvas-heading,.real-run-workspace~.execution-inspector>h2{display:flex}.real-run-workspace~.execution-inspector .event-list .event-item{display:block}.real-run-workspace .run-heading code{display:block;overflow-wrap:anywhere}.run-controls>.secondary-button{min-width:0}.real-run-workspace .artifact-actions .secondary-button{white-space:normal}.history-record{min-width:0}.history-record>*{min-width:0}.brand-labels h1{overflow-wrap:anywhere}}

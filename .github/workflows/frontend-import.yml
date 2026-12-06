@@ -34,3 +34,21 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Audit all dependencies
         run: npm audit --audit-level=high
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13"
+      - name: Browser acceptance with isolated offline backend
+        working-directory: backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend
+          BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/agentic-painter-browser
+        run: uv run --locked --with playwright==1.56.0 python ../frontend/tests/browser_acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-browser-acceptance
+          path: ${{ runner.temp }}/agentic-painter-browser
+          if-no-files-found: ignore
