@@ -12,13 +12,11 @@ class ExportNotReady(RuntimeError):
 
 
 def build_export(store, run_id):
-    run = store.get_run(run_id)
+    run, rounds, events = store.read_snapshot(run_id)
     if run["status"] not in TERMINAL:
         raise ExportNotReady("Only terminal runs can be exported.")
     if run["summary"].get("artifact_integrity", {}).get("status") == "failed":
         raise RuntimeError("Run has failed artifact integrity.")
-    rounds = store.list_rounds(run_id)
-    events = store.raw_events(run_id)
     buffer = BytesIO()
     with ZipFile(buffer, "w", compression=ZIP_DEFLATED) as archive:
         for row in rounds:

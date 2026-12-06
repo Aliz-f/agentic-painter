@@ -246,6 +246,10 @@ class SQLiteRunStore:
             row = db.execute(
                 "SELECT * FROM painting_run WHERE id = ?", (valid_run_id(run_id),)
             ).fetchone()
+        return self._decode_run(row)
+
+    @staticmethod
+    def _decode_run(row):
         if row is None:
             raise KeyError("Unknown run.")
         result = dict(row)
@@ -273,6 +277,10 @@ class SQLiteRunStore:
                 "SELECT * FROM painting_round WHERE run_id = ? ORDER BY round_number",
                 (run_id,),
             ).fetchall()
+        return self._decode_rounds(rows)
+
+    @staticmethod
+    def _decode_rounds(rows):
         result = []
         for row in rows:
             item = dict(row)
@@ -281,6 +289,29 @@ class SQLiteRunStore:
                 item[column.removesuffix("_json")] = json.loads(data) if data else None
             result.append(item)
         return result
+
+    def read_snapshot(self, run_id):
+        """Read run, rounds and raw events at one committed SQLite snapshot."""
+        run_id = valid_run_id(run_id)
+        with self.connection() as db:
+            db.execute("BEGIN")
+            run = self._decode_run(
+                db.execute("SELECT * FROM painting_run WHERE id = ?", (run_id,)).fetchone()
+            )
+            rounds = self._decode_rounds(
+                db.execute(
+                    "SELECT * FROM painting_round WHERE run_id = ? ORDER BY round_number",
+                    (run_id,),
+                ).fetchall()
+            )
+            events = [
+                json.loads(row[0])
+                for row in db.execute(
+                    "SELECT payload_json FROM execution_event WHERE run_id = ? ORDER BY sequence",
+                    (run_id,),
+                )
+            ]
+        return run, rounds, events
 
     def read_image(self, run_id, number):
         if type(number) is not int or not 1 <= number <= 30:

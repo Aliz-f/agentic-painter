@@ -5,12 +5,15 @@ import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi import Path as PathParam
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.routing import APIRoute
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.metrics import run_metrics
@@ -28,6 +31,55 @@ DEFAULT_OUTPUT = Path(__file__).resolve().parents[4] / "data" / "runs"
 RunId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{32}$")]
 RoundNumber = Annotated[int, PathParam(ge=1, le=MAX_ROUNDS)]
 MAX_CURSOR = 2**63 - 1
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "backend")
+
+
+def local_browser_origin(origin):
+    """Permit only loopback HTTP(S) browser origins, including the future Vite proxy."""
+    try:
+        parsed = urlsplit(origin)
+        return (
+            parsed.scheme in ("http", "https")
+            and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+            and parsed.username is None
+            and parsed.password is None
+            and not parsed.path
+            and not parsed.query
+            and not parsed.fragment
+            and (parsed.port is None or 1 <= parsed.port <= 65535)
+            and origin == f"{parsed.scheme}://{parsed.netloc}"
+        )
+    except ValueError:
+        return False
+
+
+class LocalRequests:
+    """Pure ASGI guard: do not wrap or buffer the SSE body."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        origins = headers.getlist("origin")
+        if (
+            len(origins) > 1
+            or (origins and not local_browser_origin(origins[0]))
+            or headers.get("sec-fetch-site") == "cross-site"
+        ):
+            response = JSONResponse({"detail": "Cross-site request rejected."}, status_code=403)
+            await response(scope, receive, send)
+            return
+
+        async def no_cache(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, no_cache)
 
 
 class StartRun(BaseModel):
@@ -80,7 +132,12 @@ def parse_cursor(header, query, high_water):
     return number
 
 
-def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_OUTPUT):
+def create_app(
+    *,
+    settings: Settings | None = None,
+    output_root: Path = DEFAULT_OUTPUT,
+    allowed_hosts: tuple[str, ...] = LOCAL_HOSTS,
+):
     @asynccontextmanager
     async def lifespan(app):
         configured = settings
@@ -109,6 +166,9 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
 
     app = FastAPI(title="Agentic Painter", version="1.0", lifespan=lifespan)
     app.router.route_class = SafeRoute
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
+
+    app.add_middleware(LocalRequests)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_request, _exc):
@@ -209,9 +269,7 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
     @app.get("/api/v1/runs/{run_id}/metrics")
     def metrics(run_id: RunId):
         store = app.state.store
-        return run_metrics(
-            store.get_run(run_id), store.list_rounds(run_id), store.raw_events(run_id)
-        )
+        return run_metrics(*store.read_snapshot(run_id))
 
     @app.get(
         "/api/v1/runs/{run_id}/export",

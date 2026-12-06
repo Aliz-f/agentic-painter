@@ -8,7 +8,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as FastAPITestClient
 from google.adk.models.lite_llm import LiteLLMClient
 from test_critic import submit
 from test_painter import fake_provider, pixel, response
@@ -23,6 +23,10 @@ from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.infrastructure.persistence.sqlite import SQLiteRunStore
 from app.presentation.api.main import create_app
 from app.presentation.api.stream import stream_events
+
+
+def TestClient(app):
+    return FastAPITestClient(app, base_url="http://127.0.0.1:8000")
 
 
 def wait_terminal(client, run_id):
@@ -467,7 +471,7 @@ def test_live_asgi_disconnect_does_not_cancel_painting(monkeypatch, settings, tm
                 "raw_path": path.encode(),
                 "root_path": "",
                 "query_string": b"",
-                "headers": [],
+                "headers": [(b"host", b"127.0.0.1:8000")],
                 "client": ("127.0.0.1", 12345),
                 "server": ("127.0.0.1", 8000),
             }
@@ -493,3 +497,94 @@ def test_openapi_declares_binary_and_sse_media_types(settings, tmp_path):
             responses = paths[base + suffix]["get"]["responses"]
             assert media in responses["200"]["content"]
         assert "204" in paths[base + "/events"]["get"]["responses"]
+
+
+@pytest.mark.parametrize(
+    "headers,expected",
+    [
+        ({"Host": "evil.example"}, 400),
+        ({"Origin": "https://evil.example"}, 403),
+        ({"Origin": "null"}, 403),
+        ({"Origin": "http://127.0.0.1.evil.example"}, 403),
+        ({"Origin": "http://user@localhost:5173"}, 403),
+        ({"Sec-Fetch-Site": "cross-site"}, 403),
+    ],
+)
+def test_unrelated_browser_requests_cannot_start_or_read_runs(
+    monkeypatch, settings, tmp_path, headers, expected
+):
+    async def forbidden(*args, **kwargs):
+        pytest.fail("Rejected request reached the provider.")
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", forbidden)
+    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+        assert client.get("/api/v1/runs", headers=headers).status_code == expected
+        reply = client.post("/api/v1/runs", json={"subject": "Circle"}, headers=headers)
+        assert reply.status_code == expected
+        assert client.get("/api/v1/runs").json()["items"] == []
+
+
+@pytest.mark.parametrize("host,origin", [
+    ("127.0.0.1:8000", "http://127.0.0.1:8000"),
+    ("localhost:8000", "http://localhost:8000"),
+    ("backend:8000", "http://127.0.0.1:5173"),
+    ("127.0.0.1:5173", "http://127.0.0.1:5173"),
+])
+def test_local_browser_and_planned_vite_proxy_are_allowed(
+    settings, tmp_path, host, origin
+):
+    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+        reply = client.get("/api/v1/runs", headers={"Host": host, "Origin": origin})
+        assert reply.status_code == 200
+        assert reply.headers["cache-control"] == "no-store"
+
+
+def test_snapshot_is_consistent_across_concurrent_commit(monkeypatch, settings, tmp_path):
+    store = SQLiteRunStore(tmp_path / "runs", settings.api_key)
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("Snapshot"))
+        journal.start()
+        run_id = journal.path.name
+        journal.emit("message", 0, author="user", subject="Snapshot", style="")
+        original = store._decode_run
+        committed = False
+
+        def decode_and_commit(row):
+            nonlocal committed
+            result = original(row)
+            if not committed:
+                committed = True
+                journal.emit("round_started", 1)
+                journal.abort_if_active("interrupted", "test_interrupt")
+            return result
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "_decode_run", decode_and_commit)
+            run, rounds, events = store.read_snapshot(run_id)
+        assert run["status"] == "running"
+        assert rounds == []
+        assert [e["kind"] for e in events] == ["message"]
+        run, rounds, events = store.read_snapshot(run_id)
+        assert run["status"] == "interrupted"
+        assert len(rounds) == 1
+        assert events[-1]["kind"] == "run_end"
+
+
+def test_export_rejects_terminal_metadata_change(monkeypatch, settings, tmp_path):
+    store = SQLiteRunStore(tmp_path / "runs", settings.api_key)
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("Export"))
+        journal.abort_if_active("interrupted", "test_interrupt")
+    from app.infrastructure.persistence.export import ExportNotReady, build_export
+
+    original = store.read_snapshot
+
+    def snapshot_then_change(run_id):
+        snapshot = original(run_id)
+        with store.connection(write=True) as db:
+            db.execute("UPDATE painting_run SET error = ? WHERE id = ?", ("changed", run_id))
+        return snapshot
+
+    monkeypatch.setattr(store, "read_snapshot", snapshot_then_change)
+    with pytest.raises(ExportNotReady):
+        build_export(store, journal.path.name)
