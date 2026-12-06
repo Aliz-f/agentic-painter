@@ -311,3 +311,27 @@ def test_quote_repair_preserves_escaped_string_data():
     value = r'{"tool":"draw_line","arguments":{"color":"literal ,x1\": text",x1":10}}'
     result = decode_json(value)
     assert result["arguments"] == {"color": 'literal ,x1": text', "x1": 10}
+
+
+def test_bezier_control_point_error_rejected_before_preview():
+    canvas = Canvas()
+    before = canvas.png_bytes()
+    payload = [
+        {"tool": "fill_background", "arguments": {"color": "#000000"}},
+        {
+            "tool": "draw_bezier_curve",
+            "arguments": {
+                "points": [[190, 120], [195, 125], [200, 120], [205, 125]],
+                "color": "#FFFFFF",
+                "width": 2,
+                "anti_alias": True,
+            },
+        },
+    ]
+    result = drawing_tools(canvas)[-1].func(json.dumps(payload))
+    assert result["status"] == "error"
+    assert result["stage"] == "adapter_validation"
+    assert "points[3][0]" in result["message"]
+    assert "received 205" in result["message"]
+    assert canvas.png_bytes() == before
+    assert canvas.revision == 0

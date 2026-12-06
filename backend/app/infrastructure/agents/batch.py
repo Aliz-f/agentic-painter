@@ -172,6 +172,17 @@ def normalize_arguments(
         return clip_polygon(normalized, prefix=prefix, corrections=corrections)
     if function.__name__ == "draw_polyline":
         return clip_polyline(normalized, prefix=prefix, corrections=corrections)
+    # Curves and point marks have no unambiguous off-canvas clipping contract.
+    for index, point in enumerate(normalized.get("points", [])):
+        if len(point) != 2:
+            raise ValueError(f"{prefix}points[{index}] must be an [x,y] pair.")
+        for axis, maximum in enumerate((CANVAS_WIDTH - 1, CANVAS_HEIGHT - 1)):
+            if not 0 <= point[axis] <= maximum:
+                raise ValueError(
+                    f"{prefix}points[{index}][{axis}] must be in 0..{maximum}; "
+                    f"received {point[axis]}. Keep all curve control points and point marks "
+                    "inside the 200x200 canvas; do not clamp or rescale the entire path."
+                )
     return normalized
 
 

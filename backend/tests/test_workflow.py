@@ -987,3 +987,46 @@ def test_refinement_budget_recovery_and_polyline_validation(monkeypatch, setting
     assert metrics["tool_errors"] == 2
     assert metrics["refinement_budget"]["changed_pixels"] <= 14000
     assert verify_run(result.path)["rounds"] == 2
+
+
+def test_painter_request_excludes_old_turn_history_and_keeps_current_tools(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("OLD_PAINTER_SUMMARY_SENTINEL"),
+            submit(),
+            circle(),
+            response("Current circle"),
+            submit("STOP", 2),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    current = json.dumps(captured[3]["messages"])
+    assert "OLD_PAINTER_SUMMARY_SENTINEL" not in current
+    assert "Draw a filled red circle in the center" in current
+    assert not any(m.get("role") == "tool" for m in captured[3]["messages"])
+    followup = json.dumps(captured[4]["messages"])
+    assert "OLD_PAINTER_SUMMARY_SENTINEL" not in followup
+    assert any(m.get("role") == "tool" for m in captured[4]["messages"])
+    assert "draw_ellipse" in followup
+    assert "OLD_PAINTER_SUMMARY_SENTINEL" in (result.path / "conversation.log").read_text()
+    assert verify_run(result.path)["rounds"] == 2
+
+
+def test_painter_hands_off_when_full_request_cannot_fit_hard_turn_deadline(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(monkeypatch, [drawing(), submit("STOP")])
+    result = asyncio.run(
+        AdkPaintingEngine(settings, tmp_path).run(
+            RunRequest("Circle", painter_turn_seconds=80, model_request_seconds=150)
+        )
+    )
+    assert len(captured) == 2
+    assert summary(result.path)["rounds"][0]["painter"]["end_reason"] == (
+        "painter_request_time_reserve"
+    )
+    assert verify_run(result.path)["rounds"] == 1

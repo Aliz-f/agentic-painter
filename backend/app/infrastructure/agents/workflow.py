@@ -63,8 +63,10 @@ history; if a repair failed, change the construction method rather than repeat i
 Keep silhouette dimensions proportional to neighboring objects; do not extend a small
 object to the canvas edge just to improve visibility. Reconstruct the local background
 before replacing a shape, and do not cover the replacement with a later opaque fill.
-Inspect each
-result; avoid repeated identical operations and unnecessary polish. Do not exceed
+Transparent opacity=0 does not erase existing pixels. When correcting a shape, use a
+small background-matched repair first, then draw the replacement. If recent scores
+are flat or declining, concentrate on one repair and inspect it before adding more.
+Inspect each result; avoid repeated identical operations and unnecessary polish. Do not exceed
 the remaining primitive budget. If batch_available is false, use direct primitives.
 After a malformed batch, use one direct primitive or a shorter corrected batch. Batch
 remains available after one failure because hiding it can cause a wasted unavailable-tool
@@ -135,6 +137,7 @@ class AdkPaintingEngine:
         turn_started = started
         last_model_started = None
         recent_latency = []
+        painter_turn_history: list[types.Content] = []
         painter_policy = PainterTurnPolicy(request, canvas)
         blank_png = canvas.png_bytes()
         painter_end_reason = "model_summary"
@@ -278,6 +281,7 @@ class AdkPaintingEngine:
             number += 1
             stage = "painting"
             painter_policy.start(number)
+            painter_turn_history.clear()
             critic_requests = 0
             critic_errors = 0
             last_critic_error = None
@@ -435,6 +439,13 @@ class AdkPaintingEngine:
                     reason = "critic_time_reserve"
                 if reason is None and turn_requests and request.max_llm_calls - requests <= 2:
                     reason = "critic_call_reserve"
+                if (
+                    reason is None
+                    and turn_requests
+                    and png != blank_png
+                    and turn_deadline - loop.time() <= request.model_request_seconds
+                ):
+                    reason = "painter_request_time_reserve"
                 if reason:
                     if png == blank_png:
                         raise WorkflowLimitError("painter_no_artwork")
@@ -458,6 +469,13 @@ class AdkPaintingEngine:
                     return LlmResponse(
                         content=types.Content(role="model", parts=[types.Part(text=text)])
                     )
+                # Current pixels and bounded validated feedback describe all prior rounds.
+                # Preserve native current-turn tool exchanges without replaying older turns.
+                prior_chars = history_text_chars(llm_request.contents)
+                llm_request.contents = [
+                    PainterRequest(request.subject, request.style).message(),
+                    *painter_turn_history,
+                ]
                 result = painter_model(context, llm_request)
                 context_data = {
                     "subject": request.subject,
@@ -513,7 +531,7 @@ class AdkPaintingEngine:
                         parts=[types.Part(text=PAINTER_CONTEXT + "\n" + json.dumps(context_data))],
                     )
                 )
-                prepare(llm_request, PAINTER_NAME, png)
+                prepare(llm_request, PAINTER_NAME, png, prior_history_chars=prior_chars)
                 return result
 
             def before_critic(context):
@@ -573,6 +591,16 @@ class AdkPaintingEngine:
                             raise WorkflowLimitError("model_call_limit")
                         if event.error_code or event.error_message:
                             raise WorkflowError("ADK returned an error event.")
+                        if (
+                            event.author == PAINTER_NAME
+                            and stage == "painting"
+                            and event.content is not None
+                            and any(
+                                part.function_call or part.function_response
+                                for part in event.content.parts or []
+                            )
+                        ):
+                            painter_turn_history.append(event.content.model_copy(deep=True))
                         for part in event.content.parts or [] if event.content else []:
                             if part.function_call:
                                 call = part.function_call

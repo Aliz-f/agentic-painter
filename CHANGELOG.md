@@ -28,6 +28,8 @@ flowchart LR
 
 - PR #9 review follow-up: sanitize runtime CLI errors, stage quote and structural brace repair with strict reparsing, verify the committed example in CI, record lock and safe course endpoint metadata, add separate strict assignment configuration checks, and reconcile historical policies and P1 scope. Prior CI passed 394 tests; new-head CI required before merge. No provider calls, dependency changes or original evidence modifications. Final P0 delivery verification remains open.
 
+- Latest medium/hard interrupted runs expose accumulated Painter request history, hard turn deadline contention and generic Bezier bounds error. Isolate current-turn native exchanges and explicit current context, preflight remaining hard turn deadline, and validate curve/point coordinates at adapter. Preserve default budgets, strict engine and full evidence; no new inference. Current-head CI pending.
+
 ## Phase 07 — Native workflow and CLI (closure PR #8, 2026-12-06)
 
 - One native ADK LoopAgent with ordered Painter and Critic, 30-round cap and validated Critic-only early STOP; exact saved PNG review binding and bounded previous-image comparison. Reusable application port and local CLI, immutable numbered PNG/review artifacts, visible conversation and ordered event journal.
