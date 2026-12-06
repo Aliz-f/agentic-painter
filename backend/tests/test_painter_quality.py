@@ -32,7 +32,12 @@ def test_visual_guidance_and_gradient_contract(settings):
     assert "previously visible strength" in agent.instruction
     assert "do not redraw or cover the sky" in agent.instruction
     assert 'Correct: `"width":2,"x1":15`' in agent.instruction
-    assert "Never switch to a 1000x1000 coordinate scale" in agent.instruction
+    assert "For direct primitives and ordinary batch arrays, never send positions above 199." in (
+        agent.instruction
+    )
+    assert '"coordinate_space":"normalized_1000"' in agent.instruction
+    assert "Never add coordinate_space to individual primitive arguments." in agent.instruction
+    assert "Coordinate errors do not advance the batch breaker." in agent.instruction
     assert "x1 <= x2 and y1 <= y2" in agent.instruction
     assert 'Correct color field: `"color":"#2E7D32"`' in agent.instruction
     gradient = next(t for t in agent.tools if t.name == "draw_radial_gradient")

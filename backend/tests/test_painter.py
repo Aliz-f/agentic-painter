@@ -372,7 +372,8 @@ def test_real_nested_numeric_strings_are_normalized(monkeypatch, settings):
 
 
 def test_two_failed_batches_trigger_actual_adk_fallback(monkeypatch, settings, tmp_path):
-    bad = [{"tool": "draw_points", "arguments": {"points": [["201", "10"]], "color": "#000000"}}]
+    # Missing required arguments are counted failures, unlike coordinate-range errors.
+    bad = [{"tool": "draw_points", "arguments": {"color": "#000000"}}]
     captured = fake_provider(
         monkeypatch,
         [
@@ -394,3 +395,36 @@ def test_two_failed_batches_trigger_actual_adk_fallback(monkeypatch, settings, t
     metadata = json.loads((journal.path / "summary.json").read_text())
     assert metadata["batch_enabled"] is True
     assert metadata["batch_available"] is False
+
+
+def test_coordinate_failures_keep_batch_available_in_standalone_runner(
+    monkeypatch, settings, tmp_path
+):
+    operation = {
+        "tool": "draw_points",
+        "arguments": {"points": [[260, 560]], "color": "#FF0000"},
+    }
+    bad = {"operations": json.dumps([operation])}
+    corrected = {
+        "operations": json.dumps({"coordinate_space": "normalized_1000", "operations": [operation]})
+    }
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments=bad),
+            response(tool="draw_batch", arguments=bad, call_id="draw2"),
+            response(tool="draw_batch", arguments=corrected, call_id="draw3"),
+            response("Drew the point."),
+        ],
+    )
+    journal = DemoJournal(tmp_path, progress=False)
+    result = asyncio.run(run_painter(settings, PainterRequest("Test"), journal=journal))
+    assert result.successful_tools == result.revision == 1
+    assert image_in(captured[0]) == image_in(captured[1]) == image_in(captured[2])
+    assert pixel(result.png, (52, 112)) == (255, 0, 0)
+    for call in captured:
+        assert "draw_batch" in {t["function"]["name"] for t in call["tools"]}
+    assert not any(item["kind"] == "batch_disabled" for item in result.trace)
+    metadata = json.loads((journal.path / "summary.json").read_text())
+    assert metadata["batch_available"] is True
+    assert metadata["batch_failures"] == 2

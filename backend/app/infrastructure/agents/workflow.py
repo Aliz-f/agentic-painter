@@ -71,7 +71,8 @@ Inspect each result; avoid repeated identical operations and unnecessary polish.
 the remaining primitive budget. If batch_available is false, use direct primitives.
 After a malformed batch, use one direct primitive or a shorter corrected batch. Batch
 remains available after one failure because hiding it can cause a wasted unavailable-tool
-request; two consecutive failures still disable it. The failed batch applied no operations;
+request; two consecutive counted failures still disable it. Coordinate-range rejections
+and turn-policy deferrals do not count toward the batch breaker. The failed batch applied no operations;
 never repeat its malformed JSON. Never
 submit an empty batch, use prose, Markdown or backticks inside JSON, or mix a batch with
 other drawing calls in the same response. If a restart is rejected, omit the reset and
@@ -515,7 +516,7 @@ class AdkPaintingEngine:
                     "unresolved_tool_error": painter_policy.recovery_error,
                     "coordinate_recovery": (
                         "For a 0..999 plan, use one draw_batch with operations JSON object "
-                        '{"coordinate_space":"normalized_1000","operations":[...]}.'
+                        '{"coordinate_space":"normalized_1000","operations":[...]}. '
                         "Every position in that batch uses 0..999; sizes remain in pixels. "
                         "Otherwise use 0..199 pixel positions. Example: normalized 560 maps "
                         "to pixel 112, 260 to 52, 540 to 108. Choose the space explicitly."

@@ -496,7 +496,7 @@ def annotate_corrections(result: dict[str, Any], corrections: list[str]) -> dict
 
 
 class BatchGuard:
-    """Run-local circuit breaker: two consecutive failed batches disable batch."""
+    """Run-local circuit breaker: two counted batch failures without success disable batch."""
 
     def __init__(self) -> None:
         self._failures = 0
@@ -517,7 +517,7 @@ class BatchGuard:
         return None
 
     def observe(self, result: dict[str, Any]) -> ToolResult | None:
-        """Count returned errors, including errors raised by ADK argument validation."""
+        """Count failures except typed coordinate-range errors; success resets the count."""
         with self._lock:
             if self._disabled:
                 return None
