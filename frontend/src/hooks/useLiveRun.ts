@@ -36,7 +36,7 @@ export function useLiveRun(id:string){
     void consumeRunEvents({runId:id,cursor:projectionRef.current.cursor,signal:c.signal,
       onEvent:event=>{if(c.signal.aborted)return;const next=applyEvent(projectionRef.current,event);projectionRef.current=next;setProjection(next);},
       onState:state=>{if(!c.signal.aborted)setConnection(state);},
-      onReset:()=>{if(c.signal.aborted)return;const next=emptyProjection();projectionRef.current=next;setProjection(next);setSnapshot({kind:"loading"});},
+      onReset:()=>{if(c.signal.aborted)return;reconcile.current?.reset();const next=emptyProjection();projectionRef.current=next;setProjection(next);setSnapshot({kind:"loading"});},
       onReconcile:()=>{if(!c.signal.aborted)request();},
     }).catch(()=>{if(!c.signal.aborted)setConnection({status:"disconnected",message:"Unable to open event journal. Reconnect manually."});});
     return()=>c.abort();

@@ -77,3 +77,21 @@ test("reconciliation coalesces burst, serializes trailing read, ignores stale re
  assert.deepEqual(published,["first","second"]);assert.deepEqual(busy,[true,false]);
  const next=r.request();await Promise.resolve();r.stop();assert.equal(pending[2].signal.aborted,true);pending[2].resolve("stale");await next;assert.deepEqual(published,["first","second"]);
 });
+
+test("reset invalidates in-flight pre-reset snapshot and publishes only the new batch",async()=>{
+ const pending=[],published=[],errors=[];
+ const r=createReconciler(signal=>new Promise((resolve,reject)=>pending.push({resolve,reject,signal})),v=>published.push(v),e=>errors.push(e),()=>{});
+ const done=r.request();await Promise.resolve();
+ r.reset();r.request();assert.equal(pending[0].signal.aborted,true);
+ pending[0].resolve("obsolete");await Promise.resolve();
+ assert.equal(pending.length,2);pending[1].resolve("fresh");await done;
+ assert.deepEqual(published,["fresh"]);assert.deepEqual(errors,[]);r.stop();
+});
+test("204 is authoritative even without any event; no extra retries",async()=>{
+ const r=await harness([drained()],{cursor:"9223372036854775807"});
+ assert.equal(r.calls.length,1);assert.equal(r.calls[0].init.headers["Last-Event-ID"],"9223372036854775807");
+ assert.equal(r.states.at(-1),"drained");assert.equal(r.reconciles,1);assert.deepEqual(r.waits,[]);
+});
+test("nonretryable unknown run does not enter reconnect loop",async()=>{
+ const r=await harness([new Response(null,{status:404})]);assert.equal(r.calls.length,1);assert.equal(r.states.at(-1),"disconnected");assert.deepEqual(r.waits,[]);
+});
