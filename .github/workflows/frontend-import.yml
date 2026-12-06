@@ -22,13 +22,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Resolve npm lock if missing
-        run: |
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            sha256sum package-lock.json
-            base64 -w 1200 package-lock.json | sed 's/^/LOCK_CHUNK /'
-          fi
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
