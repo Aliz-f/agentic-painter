@@ -673,6 +673,10 @@ class SQLiteRunStore:
             rounds=recovered_rounds,
             model_requests_prepared=sum(e["kind"] == "model_request" for e in raw),
         )
+        attempts = [e for e in raw if e["kind"] == "model_attempt"]
+        if attempts or "provider_attempts" in manifest:
+            manifest["provider_attempts"] = len(attempts)
+            manifest["provider_retries"] = sum(e["attempt"] > 1 for e in attempts)
         entry = {
             "sequence": len(raw) + 1,
             "timestamp": utc_now(),

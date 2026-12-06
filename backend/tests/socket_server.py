@@ -33,7 +33,8 @@ def main():
     async def complete(*args, **kwargs):
         nonlocal count
         count += 1
-        if mode == "timeout" or (mode == "transient_timeout" and count == 1):
+        transient_at = {"transient_timeout": 1, "painter_retry": 2, "critic_retry": 3}
+        if mode == "timeout" or count == transient_at.get(mode):
             raise TimeoutError("Fixture timeout")
         if mode == "failure" and count == 1:
             raise RuntimeError("Private fixture-only error")

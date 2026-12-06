@@ -175,6 +175,10 @@ def test_tcp_kill_restart_preserves_review_and_releases_lock(tmp_path):
         assert sha256(png).hexdigest() == before["image_sha256"]
         events = list(frames(client.get(path + "/events").text.splitlines()))
         assert events[-1]["type"] == "run.interrupted"
+        attempts = [e["payload"] for e in events if e["type"] == "model.attempt"]
+        assert len(attempts) >= 4
+        assert row["summary"]["provider_attempts"] == len(attempts)
+        assert row["summary"]["provider_retries"] == sum(e["attempt"] > 1 for e in attempts)
         assert client.get(path + "/export").status_code == 200
         new_path = start(client)
         assert new_path != path
@@ -220,8 +224,9 @@ def test_tcp_graceful_shutdown_interrupts_owned_run(tmp_path):
         assert trace[-1]["type"] == "run.interrupted"
 
 
-def test_tcp_transient_timeout_recovers_without_replaying_tools(tmp_path):
-    with server(tmp_path / "runs", "transient_timeout") as (client, _, _, _):
+@pytest.mark.parametrize("mode", ["transient_timeout", "painter_retry", "critic_retry"])
+def test_tcp_transient_timeout_recovers_without_replaying_tools(tmp_path, mode):
+    with server(tmp_path / "runs", mode) as (client, _, _, _):
         path = start(client)
         row = wait_state(client, path)
         assert row["status"] == "completed"
