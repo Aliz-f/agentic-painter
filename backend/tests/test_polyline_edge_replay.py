@@ -68,6 +68,46 @@ def test_unsupported_geometry_rolls_back(points):
     assert canvas.png_bytes() == before
 
 
+def test_far_terminal_error_gives_exact_boundary_intersection():
+    corrections = []
+    with pytest.raises(ValueError) as error:
+        normalize_arguments(
+            CanvasTools(Canvas()).draw_polyline,
+            {
+                "points": [
+                    [20, 400],
+                    [20, 150],
+                    [30, 150],
+                    [30, 100],
+                    [40, 100],
+                    [40, 150],
+                    [50, 150],
+                    [50, 120],
+                ],
+                "color": '"#2E7D32"',
+            },
+            corrections=corrections,
+        )
+    message = str(error.value)
+    assert "Offending vertices: 0=[20, 400]" in message
+    assert "actual boundary intersection instead: 0=[20, 199]" in message
+    assert corrections == ["color: removed redundant color quotes"]
+
+
+def test_far_interior_error_identifies_index_and_value_before_allowance():
+    with pytest.raises(ValueError) as error:
+        normalize_arguments(
+            CanvasTools(Canvas()).draw_polyline,
+            {
+                "points": [[20, 400], [20, 300], [20, 200], [20, 100]],
+                "color": "#2E7D32",
+            },
+        )
+    message = str(error.value)
+    assert "Outside interior vertex indices (zero-based): 1" in message
+    assert "Offending vertices: 1=[20, 300]" in message
+
+
 def test_engine_remains_strict():
     canvas = Canvas()
     result = CanvasTools(canvas).draw_polyline([[30, 40], [10, 30], [-10, 40]], "#000000")

@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Status: all initial ADRs become accepted when the Phase 01 freeze PR merges. Until then they are proposed. Later changes supersede records through a new ADR and reviewed PR; retain previous rationale.
+Status: ADR-001 through ADR-009 were accepted by the merged Phase 01 freeze PR #2. Later changes supersede records through a new ADR and reviewed PR; retain previous rationale.
 
 ```mermaid
 flowchart LR

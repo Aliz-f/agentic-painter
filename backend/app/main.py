@@ -54,11 +54,17 @@ def main(argv: list[str] | None = None) -> int:
             max_refinement_primitives=args.refinement_primitives,
             max_refinement_change=args.refinement_change,
         )
-        engine = AdkPaintingEngine(load_settings(), args.output_dir, progress=True)
-        result = asyncio.run(paint(engine, request))
-    except ConfigurationError as exc:
-        print(str(exc), file=sys.stderr)
+    except ValueError as exc:
+        print(f"Invalid painting request: {exc}", file=sys.stderr)
         return 2
+    try:
+        try:
+            settings = load_settings()
+        except ConfigurationError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        engine = AdkPaintingEngine(settings, args.output_dir, progress=True)
+        result = asyncio.run(paint(engine, request))
     except KeyboardInterrupt:
         print("Painting interrupted; inspect the local run directory.", file=sys.stderr)
         return 130

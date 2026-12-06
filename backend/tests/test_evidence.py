@@ -1,5 +1,7 @@
 import asyncio
 import json
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from test_critic import submit
@@ -7,7 +9,13 @@ from test_painter import fake_provider, response
 from test_workflow import circle, drawing
 
 from app.domain.painting import RunRequest
-from app.infrastructure.agents.evidence import EvidenceError, provenance, verify_run
+from app.infrastructure.agents.evidence import (
+    COURSE_API_BASE,
+    COURSE_MODEL,
+    EvidenceError,
+    provenance,
+    verify_run,
+)
 from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.verify_run import main
 
@@ -29,12 +37,13 @@ def completed(monkeypatch, settings, tmp_path):
 
 
 def test_evidence_verifier_cli(completed, capsys):
-    assert main([str(completed)]) == 0
+    assert main([str(completed), "--require-current-source"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["verified"] is True
     assert data["rounds"] == 2
     assert data["model_requests"] == 6
     assert data["stop_reason"] == "critic_approved"
+    assert data["source_matches_current"] is True
     manifest = json.loads((completed / "summary.json").read_text())
     assert manifest["batch_enabled"] is True
     assert manifest["evidence_version"] == 1
@@ -100,6 +109,16 @@ def test_provenance_changes_with_effective_prompt():
     assert first["painter_instruction_sha256"] != second["painter_instruction_sha256"]
 
 
+def test_current_source_gate_rejects_historical_bundle(completed, capsys):
+    path = completed / "summary.json"
+    data = json.loads(path.read_text())
+    data["provenance"]["source_sha256"] = "0" * 64
+    path.write_text(json.dumps(data))
+    assert verify_run(completed)["source_matches_current"] is False
+    assert main([str(completed), "--require-current-source"]) == 1
+    assert "source fingerprint" in capsys.readouterr().err
+
+
 def test_verifier_refuses_incomplete_run(completed, capsys):
     path = completed / "summary.json"
     data = json.loads(path.read_text())
@@ -123,4 +142,83 @@ def test_consistently_recorded_invalid_review_is_rejected(completed, invalid):
                 entry["review"] = review
         path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
     with pytest.raises(EvidenceError, match="saved review violates the review schema"):
+        verify_run(completed)
+
+
+@pytest.fixture
+def assignment_bundle(monkeypatch, settings, tmp_path):
+    course_settings = replace(settings, model_id=COURSE_MODEL, api_base=COURSE_API_BASE)
+    fake_provider(monkeypatch, [drawing(), response("Background"), submit("STOP")])
+    return asyncio.run(AdkPaintingEngine(course_settings, tmp_path).run(RunRequest("Circle"))).path
+
+
+def test_assignment_configuration_gate(assignment_bundle, capsys):
+    assert main([str(assignment_bundle), "--require-current-source", "--require-assignment"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["assignment_configuration_matches"] is True
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("model_id", "openai/other-model"),
+        ("api_base", None),
+        ("lock_sha256", "0" * 64),
+        ("python", "3.10.0"),
+        ("packages", {"google-adk": "2.0.0", "litellm": "1.109.1", "pillow": "13.0.0"}),
+    ],
+)
+def test_assignment_gate_rejects_mismatched_metadata(assignment_bundle, field, value):
+    path = assignment_bundle / "summary.json"
+    manifest = json.loads(path.read_text())
+    target = manifest if field == "model_id" else manifest["provenance"]
+    target[field] = value
+    path.write_text(json.dumps(manifest))
+    assert verify_run(assignment_bundle)["assignment_configuration_matches"] is False
+    with pytest.raises(EvidenceError, match="assignment configuration"):
+        verify_run(assignment_bundle, require_assignment=True)
+
+
+def test_historical_bundle_is_accepted_without_assignment_gate():
+    path = Path(__file__).resolve().parents[2] / "examples" / "robot-portrait"
+    result = verify_run(path)
+    assert result["rounds"] == 2
+    assert result["assignment_configuration_matches"] is False
+    with pytest.raises(EvidenceError, match="assignment configuration"):
+        verify_run(path, require_assignment=True)
+
+
+def test_provenance_does_not_record_arbitrary_endpoint_secrets():
+    recorded = provenance("Painter", "Critic", api_base="https://secret@example.org/v1?key=private")
+    assert recorded["api_base"] is None
+    assert "private" not in json.dumps(recorded)
+    assert "secret" not in json.dumps(recorded)
+
+
+@pytest.mark.parametrize("field", ["subject", "style"])
+def test_verifier_rejects_task_changed_in_summary(completed, field):
+    path = completed / "summary.json"
+    manifest = json.loads(path.read_text())
+    manifest[field] = "Different task"
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(EvidenceError, match="Original user task"):
+        verify_run(completed)
+
+
+def test_verifier_rejects_refinement_starting_from_wrong_image(completed):
+    path = completed / "events.jsonl"
+    entries = [json.loads(line) for line in path.read_text().splitlines()]
+    first_refinement = next(
+        entry
+        for entry in entries
+        if entry["kind"] == "model_request"
+        and entry["author"] == "painter"
+        and entry["round_number"] == 2
+        and entry["turn_request"] == 1
+    )
+    first_refinement["image_sha256"] = "0" * 64
+    path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+    with pytest.raises(
+        EvidenceError, match="Painter did not start from the previous reviewed image"
+    ):
         verify_run(completed)

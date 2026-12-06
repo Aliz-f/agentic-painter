@@ -80,8 +80,15 @@ def test_native_refinement_order_and_saved_identity(monkeypatch, settings, tmp_p
     assert image_in(captured[2]) == first == image_in(captured[3])
     assert image_in(captured[4]) == second == image_in(captured[5])
     assert images_in(captured[3]) == [first]
-    assert images_in(captured[5]) == [first, second]
+    assert images_in(captured[5]) == [second]
     assert images_in(captured[4]) == [second]
+    assert summary(result.path)["critic_previous_image_comparison"] is False
+    critic_requests = [
+        event
+        for event in events(result.path)
+        if event["kind"] == "model_request" and event["author"] == "critic"
+    ]
+    assert [event["previous_image_sha256"] for event in critic_requests] == [None, None]
     assert pixel(first, (100, 100)) == (0, 0, 255)
     assert pixel(second, (100, 100)) == (255, 0, 0)
     assert pixel(second, (0, 0)) == (0, 0, 255)
@@ -540,7 +547,7 @@ def test_empty_batch_on_blank_does_not_skip_drawing(monkeypatch, settings, tmp_p
     assert pixel((result.path / "round_001.png").read_bytes(), (0, 0)) == (0, 0, 255)
 
 
-def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings, tmp_path):
+def test_invalid_batch_keeps_corrected_batch_available(monkeypatch, settings, tmp_path):
     captured = fake_provider(
         monkeypatch,
         [
@@ -556,9 +563,55 @@ def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings,
     assert image_in(captured[1]) == image_in(captured[2])
     assert "line 1, column" in json.dumps(captured[2]["messages"])
     assert "last_tool_error" in json.dumps(captured[2]["messages"])
-    assert "draw_batch" not in {t["function"]["name"] for t in captured[2]["tools"]}
+    assert "draw_batch" in {t["function"]["name"] for t in captured[2]["tools"]}
     assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
+    failure = next(
+        event
+        for event in events(result.path)
+        if event["kind"] == "tool_result" and event["result"].get("status") == "error"
+    )
+    assert "Batch remains available for a corrected retry" in failure["result"]["message"]
     assert pixel((result.path / "round_001.png").read_bytes(), (100, 100)) == (255, 0, 0)
+
+
+def test_thousand_scale_batch_gets_precise_recovery_without_hiding_batch(
+    monkeypatch, settings, tmp_path
+):
+    invalid = json.dumps(
+        [
+            {
+                "tool": "draw_rectangle",
+                "arguments": {
+                    "color": "#40E0D0",
+                    "x1": 280,
+                    "y1": 500,
+                    "x2": 720,
+                    "y2": 710,
+                },
+            }
+        ]
+    )
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            response(tool="draw_batch", arguments={"operations": invalid}, call_id="scaled"),
+            circle("direct_recovery"),
+            response("Used in-bounds coordinates"),
+            submit("STOP", 2, call_id="review2"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    recovery = captured[4]
+    assert "draw_batch" in {tool["function"]["name"] for tool in recovery["tools"]}
+    context = json.dumps(recovery["messages"])
+    assert "operations[0].arguments.x1 must be in 0..199; received 280" in context
+    assert '\\"canvas\\": {\\"width\\": 200, \\"height\\": 200' in context
+    assert image_in(captured[3]) == image_in(recovery)
+    assert summary(result.path)["rounds"][1]["painter"]["tool_errors"] == 1
+    assert result.stop_reason == "critic_approved"
 
 
 def test_malformed_critic_review_recovers_with_flat_fields(monkeypatch, settings, tmp_path):
@@ -758,9 +811,9 @@ def test_second_failed_batch_after_direct_recovery_still_disables_batch(
         ],
     )
     result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    for index in (2, 4):
-        assert "draw_batch" not in {t["function"]["name"] for t in captured[index]["tools"]}
-    assert "draw_batch" in {t["function"]["name"] for t in captured[3]["tools"]}
+    for index in (2, 3):
+        assert "draw_batch" in {t["function"]["name"] for t in captured[index]["tools"]}
+    assert "draw_batch" not in {t["function"]["name"] for t in captured[4]["tools"]}
     assert summary(result.path)["rounds"][0]["painter"]["tool_errors"] == 2
     assert result.stop_reason == "critic_approved"
 
@@ -925,9 +978,8 @@ def test_refinement_budget_recovery_and_polyline_validation(monkeypatch, setting
     assert result.rounds == 2
     assert image_in(captured[3]) == image_in(captured[4])
     assert image_in(captured[5]) == image_in(captured[6])
-    assert "draw_batch" not in {t["function"]["name"] for t in captured[4]["tools"]}
-    assert "draw_batch" in {t["function"]["name"] for t in captured[5]["tools"]}
-    assert "draw_batch" not in {t["function"]["name"] for t in captured[6]["tools"]}
+    for index in (4, 5, 6):
+        assert "draw_batch" in {t["function"]["name"] for t in captured[index]["tools"]}
     assert "refinement_budget" in json.dumps(captured[3]["messages"])
     assert "14000 net pixels remaining" in json.dumps(captured[4]["messages"])
     assert "Outside interior vertex indices" in json.dumps(captured[6]["messages"])
@@ -935,3 +987,46 @@ def test_refinement_budget_recovery_and_polyline_validation(monkeypatch, setting
     assert metrics["tool_errors"] == 2
     assert metrics["refinement_budget"]["changed_pixels"] <= 14000
     assert verify_run(result.path)["rounds"] == 2
+
+
+def test_painter_request_excludes_old_turn_history_and_keeps_current_tools(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("OLD_PAINTER_SUMMARY_SENTINEL"),
+            submit(),
+            circle(),
+            response("Current circle"),
+            submit("STOP", 2),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    current = json.dumps(captured[3]["messages"])
+    assert "OLD_PAINTER_SUMMARY_SENTINEL" not in current
+    assert "Draw a filled red circle in the center" in current
+    assert not any(m.get("role") == "tool" for m in captured[3]["messages"])
+    followup = json.dumps(captured[4]["messages"])
+    assert "OLD_PAINTER_SUMMARY_SENTINEL" not in followup
+    assert any(m.get("role") == "tool" for m in captured[4]["messages"])
+    assert "draw_ellipse" in followup
+    assert "OLD_PAINTER_SUMMARY_SENTINEL" in (result.path / "conversation.log").read_text()
+    assert verify_run(result.path)["rounds"] == 2
+
+
+def test_painter_hands_off_when_full_request_cannot_fit_hard_turn_deadline(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(monkeypatch, [drawing(), submit("STOP")])
+    result = asyncio.run(
+        AdkPaintingEngine(settings, tmp_path).run(
+            RunRequest("Circle", painter_turn_seconds=80, model_request_seconds=150)
+        )
+    )
+    assert len(captured) == 2
+    assert summary(result.path)["rounds"][0]["painter"]["end_reason"] == (
+        "painter_request_time_reserve"
+    )
+    assert verify_run(result.path)["rounds"] == 1

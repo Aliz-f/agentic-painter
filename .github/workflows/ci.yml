@@ -53,3 +53,5 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest
+      - name: Verify curated historical evidence (offline)
+        run: uv run --locked python -m app.verify_run ../examples/robot-portrait

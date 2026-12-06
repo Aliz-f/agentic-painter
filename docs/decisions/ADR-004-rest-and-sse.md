@@ -1,6 +1,6 @@
 # ADR-004: REST commands and SSE progress
 
-Status: proposed; accepted upon Phase 01 freeze PR merge. Date: 2026-12-05.
+Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
 
 ## Context and decision
 REST for starting and reading runs; SSE for ordered persisted events, replay on reconnect. Run lifecycle independent of browser connection.

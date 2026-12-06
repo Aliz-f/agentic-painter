@@ -1,6 +1,8 @@
 """Read-only verification of the original local painting evidence bundle."""
 
 import json
+import re
+import tomllib
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
@@ -12,6 +14,10 @@ from app.infrastructure.agents.vision import png_part, snapshot_sha256
 from app.infrastructure.agents.workflow_journal import CONVERSATION_KINDS
 
 EVIDENCE_VERSION = 1
+COURSE_MODEL = "openai/jwwqblcgkizlhxjjbkcp"
+COURSE_API_BASE = "https://api.lehmus-ai.oulu.fi/v1"
+COURSE_PINS = {"google-adk": "2.14.1", "litellm": "1.109.1"}
+BACKEND_ROOT = Path(__file__).resolve().parents[3]
 
 
 class EvidenceError(ValueError):
@@ -23,9 +29,9 @@ def require(condition, message):
         raise EvidenceError(message)
 
 
-def provenance(painter_instruction: str, critic_instruction: str) -> dict:
+def provenance(painter_instruction: str, critic_instruction: str, *, api_base=None) -> dict:
     """Fingerprint source and effective prompts without capturing secrets or host paths."""
-    root = Path(__file__).resolve().parents[3]
+    root = BACKEND_ROOT
     sources = sorted([*(root / "app").rglob("*.py"), *(root / "prompts").glob("*.txt")])
     digest = sha256()
     for path in sources:
@@ -33,11 +39,38 @@ def provenance(painter_instruction: str, critic_instruction: str) -> dict:
         digest.update(name + b"\0" + sha256(path.read_bytes()).digest())
     return {
         "source_sha256": digest.hexdigest(),
+        "lock_sha256": sha256((root / "uv.lock").read_bytes()).hexdigest()
+        if (root / "uv.lock").is_file()
+        else None,
+        # Never persist arbitrary endpoint URLs: they may embed credentials.
+        "api_base": COURSE_API_BASE if api_base == COURSE_API_BASE else None,
         "painter_instruction_sha256": sha256(painter_instruction.encode()).hexdigest(),
         "critic_instruction_sha256": sha256(critic_instruction.encode()).hexdigest(),
         "python": python_version(),
         "packages": {name: version(name) for name in ("google-adk", "litellm", "pillow")},
     }
+
+
+def assignment_configuration_matches(manifest, current):
+    """Check recorded assignment configuration, not external provider authenticity."""
+    recorded = manifest.get("provenance") or {}
+    packages = recorded.get("packages") or {}
+    python = re.fullmatch(r"([0-9]+)\.([0-9]+)\.[0-9]+", str(recorded.get("python", "")))
+    lock = BACKEND_ROOT / "uv.lock"
+    if not lock.is_file() or not current["lock_sha256"]:
+        return False
+    locked = tomllib.loads(lock.read_text(encoding="utf-8"))["package"]
+    pillow_versions = {item["version"] for item in locked if item["name"] == "pillow"}
+    return (
+        manifest.get("model_id") == COURSE_MODEL
+        and recorded.get("api_base") == COURSE_API_BASE
+        and recorded.get("lock_sha256") == current["lock_sha256"]
+        and python is not None
+        and (int(python[1]), int(python[2])) >= (3, 11)
+        and all(packages.get(name) == pin for name, pin in COURSE_PINS.items())
+        and len(pillow_versions) == 1
+        and packages.get("pillow") in pillow_versions
+    )
 
 
 def _read_events(path):
@@ -46,24 +79,46 @@ def _read_events(path):
     return events
 
 
-def verify_run(path: Path, *, manifest=None, pending_completion=False) -> dict:
+def verify_run(
+    path: Path,
+    *,
+    manifest=None,
+    pending_completion=False,
+    require_current_source=False,
+    require_assignment=False,
+) -> dict:
     """Verify completed evidence, optionally before committing the terminal event.
 
     Checks internal consistency and exact bytes, not artistic quality or provider authenticity.
     Accepts the final manifest in memory only for the engine's pre-completion check.
     """
     try:
-        return _verify_run(Path(path), manifest, pending_completion)
+        return _verify_run(
+            Path(path), manifest, pending_completion, require_current_source, require_assignment
+        )
     except EvidenceError:
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         raise EvidenceError("Missing or invalid evidence file/field.") from exc
 
 
-def _verify_run(path, manifest, pending_completion):
+def _verify_run(path, manifest, pending_completion, require_current_source, require_assignment):
     if manifest is None:
         manifest = json.loads((path / "summary.json").read_text(encoding="utf-8"))
     require(manifest["status"] == "completed", "Run is not completed.")
+    recorded_source = manifest.get("provenance", {}).get("source_sha256")
+    current = provenance("", "")
+    source_matches_current = recorded_source == current["source_sha256"]
+    assignment_matches = assignment_configuration_matches(manifest, current)
+    require(
+        not require_assignment or assignment_matches,
+        "Recorded assignment configuration is missing or mismatched (model, endpoint, lock, "
+        "Python or package versions).",
+    )
+    require(
+        not require_current_source or source_matches_current,
+        "Run source fingerprint does not match the current checkout.",
+    )
     rounds = manifest["rounds"]
     count = manifest["rounds_completed"]
     require(type(count) is int and 1 <= count <= MAX_ROUNDS, "Invalid completed round count.")
@@ -100,6 +155,18 @@ def _verify_run(path, manifest, pending_completion):
     require(
         conversation == [event for event in events if event["kind"] in CONVERSATION_KINDS],
         "Conversation does not match the visible event trace.",
+    )
+    # Bind the reported task to the original visible request, not just the reviews.
+    user_messages = [
+        event for event in events if event["kind"] == "message" and event["author"] == "user"
+    ]
+    require(
+        len(user_messages) == 1
+        and user_messages[0] == events[0]
+        and user_messages[0]["round_number"] == 0
+        and user_messages[0]["subject"] == manifest["subject"]
+        and user_messages[0]["style"] == manifest["style"],
+        "Original user task disagrees with summary.",
     )
     starts = [event for event in events if event["kind"] == "turn_start"]
     require(
@@ -183,11 +250,19 @@ def _verify_run(path, manifest, pending_completion):
             if event["round_number"] == n and event["author"] == "critic"
         ]
         counted_requests += len(painter_requests) + len(critic_requests)
+        expected_previous_hash = (
+            previous_hash if manifest.get("critic_previous_image_comparison", True) else None
+        )
         require(
             len(painter_requests) == item["painter"]["model_requests"] > 0
             and len(critic_requests) == item["critic_model_requests"] > 0,
             f"Round {n}: model request counts do not match.",
         )
+        if previous_hash is not None:
+            require(
+                painter_requests[0]["image_sha256"] == previous_hash,
+                f"Round {n}: Painter did not start from the previous reviewed image.",
+            )
         require(
             all(
                 painter_start["sequence"] < event["sequence"] < snapshot_event["sequence"]
@@ -198,7 +273,7 @@ def _verify_run(path, manifest, pending_completion):
                 and event["image_sha256"] == digest
                 and (
                     ("previous_image_sha256" not in event and not manifest.get("evidence_version"))
-                    or event.get("previous_image_sha256") == previous_hash
+                    or event.get("previous_image_sha256") == expected_previous_hash
                 )
                 for event in critic_requests
             ),
@@ -219,4 +294,6 @@ def _verify_run(path, manifest, pending_completion):
         "model_requests": len(requests),
         "stop_reason": reason,
         "final_image_sha256": previous_hash,
+        "source_matches_current": source_matches_current,
+        "assignment_configuration_matches": assignment_matches,
     }

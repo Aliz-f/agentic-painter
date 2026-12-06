@@ -63,11 +63,15 @@ history; if a repair failed, change the construction method rather than repeat i
 Keep silhouette dimensions proportional to neighboring objects; do not extend a small
 object to the canvas edge just to improve visibility. Reconstruct the local background
 before replacing a shape, and do not cover the replacement with a later opaque fill.
-Inspect each
-result; avoid repeated identical operations and unnecessary polish. Do not exceed
+Transparent opacity=0 does not erase existing pixels. When correcting a shape, use a
+small background-matched repair first, then draw the replacement. If recent scores
+are flat or declining, concentrate on one repair and inspect it before adding more.
+Inspect each result; avoid repeated identical operations and unnecessary polish. Do not exceed
 the remaining primitive budget. If batch_available is false, use direct primitives.
-After a malformed batch, use one direct primitive before considering a short batch again.
-The failed batch applied no operations; never repeat its malformed JSON. Never
+After a malformed batch, use one direct primitive or a shorter corrected batch. Batch
+remains available after one failure because hiding it can cause a wasted unavailable-tool
+request; two consecutive failures still disable it. The failed batch applied no operations;
+never repeat its malformed JSON. Never
 submit an empty batch, use prose, Markdown or backticks inside JSON, or mix a batch with
 other drawing calls in the same response. If a restart is rejected, omit the reset and
 submit only necessary local edits; no part of the rejected batch was applied.
@@ -133,6 +137,7 @@ class AdkPaintingEngine:
         turn_started = started
         last_model_started = None
         recent_latency = []
+        painter_turn_history: list[types.Content] = []
         painter_policy = PainterTurnPolicy(request, canvas)
         blank_png = canvas.png_bytes()
         painter_end_reason = "model_summary"
@@ -152,6 +157,7 @@ class AdkPaintingEngine:
                 "evidence_version": EVIDENCE_VERSION,
                 "provenance": run_provenance,
                 "batch_enabled": request.enable_batch,
+                "critic_previous_image_comparison": False,
                 "run_id": journal.path.name,
                 "subject": request.subject,
                 "style": request.style,
@@ -255,9 +261,7 @@ class AdkPaintingEngine:
                 image_sha256=snapshot_sha256(png),
                 compacted_pairs=omitted,
                 failed_batch_pairs_omitted=failed_pairs,
-                previous_image_sha256=(
-                    review["image_sha256"] if author == CRITIC_NAME and review else None
-                ),
+                previous_image_sha256=None,
                 turn_request=turn_requests,
                 original_history_chars=before_chars,
                 prior_history_chars=prior_history_chars,
@@ -277,6 +281,7 @@ class AdkPaintingEngine:
             number += 1
             stage = "painting"
             painter_policy.start(number)
+            painter_turn_history.clear()
             critic_requests = 0
             critic_errors = 0
             last_critic_error = None
@@ -331,11 +336,6 @@ class AdkPaintingEngine:
         def critic_input():
             if stage != "reviewing" or snapshot is None:
                 raise WorkflowError("Critic requires a saved round snapshot.")
-            previous_png = None
-            if number > 1:
-                previous_png = (journal.path / f"round_{number - 1:03d}.png").read_bytes()
-                if review is None or snapshot_sha256(previous_png) != review["image_sha256"]:
-                    raise WorkflowError("Previous reviewed snapshot changed.")
             return CriticInput(
                 subject=request.subject,
                 style=request.style,
@@ -343,7 +343,9 @@ class AdkPaintingEngine:
                 round_number=number,
                 painter_summary=painter_summary[:4000],
                 prior_feedback=bounded_feedback(review),
-                previous_png=previous_png,
+                # The provider confused previous/current images in live runs. Prior
+                # feedback remains textual; production review sees one exact PNG.
+                previous_png=None,
             )
 
         def accept_review(stored, native_stop):
@@ -395,7 +397,9 @@ class AdkPaintingEngine:
             )
             painter.instruction += PAINTER_WORKFLOW_GUIDANCE
             critic = build_critic(self.settings, critic_input)
-            run_provenance = provenance(painter.instruction, critic.instruction)
+            run_provenance = provenance(
+                painter.instruction, critic.instruction, api_base=self.settings.api_base
+            )
             painter_model = painter.before_model_callback
             critic_model = critic.before_model_callback
             critic_before = critic.before_agent_callback
@@ -435,6 +439,13 @@ class AdkPaintingEngine:
                     reason = "critic_time_reserve"
                 if reason is None and turn_requests and request.max_llm_calls - requests <= 2:
                     reason = "critic_call_reserve"
+                if (
+                    reason is None
+                    and turn_requests
+                    and png != blank_png
+                    and turn_deadline - loop.time() <= request.model_request_seconds
+                ):
+                    reason = "painter_request_time_reserve"
                 if reason:
                     if png == blank_png:
                         raise WorkflowLimitError("painter_no_artwork")
@@ -458,10 +469,23 @@ class AdkPaintingEngine:
                     return LlmResponse(
                         content=types.Content(role="model", parts=[types.Part(text=text)])
                     )
+                # Current pixels and bounded validated feedback describe all prior rounds.
+                # Preserve native current-turn tool exchanges without replaying older turns.
+                prior_chars = history_text_chars(llm_request.contents)
+                llm_request.contents = [
+                    PainterRequest(request.subject, request.style).message(),
+                    *painter_turn_history,
+                ]
                 result = painter_model(context, llm_request)
                 context_data = {
                     "subject": request.subject,
                     "style": request.style,
+                    "canvas": {
+                        "width": 200,
+                        "height": 200,
+                        "coordinate_min": 0,
+                        "coordinate_max": 199,
+                    },
                     "round_number": number,
                     "feedback": bounded_feedback(review),
                     "recent_review_history": [
@@ -507,7 +531,7 @@ class AdkPaintingEngine:
                         parts=[types.Part(text=PAINTER_CONTEXT + "\n" + json.dumps(context_data))],
                     )
                 )
-                prepare(llm_request, PAINTER_NAME, png)
+                prepare(llm_request, PAINTER_NAME, png, prior_history_chars=prior_chars)
                 return result
 
             def before_critic(context):
@@ -567,6 +591,16 @@ class AdkPaintingEngine:
                             raise WorkflowLimitError("model_call_limit")
                         if event.error_code or event.error_message:
                             raise WorkflowError("ADK returned an error event.")
+                        if (
+                            event.author == PAINTER_NAME
+                            and stage == "painting"
+                            and event.content is not None
+                            and any(
+                                part.function_call or part.function_response
+                                for part in event.content.parts or []
+                            )
+                        ):
+                            painter_turn_history.append(event.content.model_copy(deep=True))
                         for part in event.content.parts or [] if event.content else []:
                             if part.function_call:
                                 call = part.function_call

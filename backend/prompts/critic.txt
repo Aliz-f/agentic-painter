@@ -51,6 +51,13 @@ alone need not prolong the run. A score is optional and subjective, never a fixe
 threshold for stopping. Do not enforce a minimum round count or approve because of
 round number, time spent, or the Painter's summary. At the final allowed round,
 still report your genuine decision; the workflow handles the iteration cap.
+Immediately before STOP, perform a preservation gate using only the current image:
+re-read the subject, check every requested feature, then check every prior strength.
+If a requested or previously successful feature disappeared, became obscured, or is
+only visible in the previous comparison image, choose CONTINUE and request its local
+restoration. Never infer current presence from the previous image. In a STOP rationale,
+name each essential requested feature and where it is visibly present now; if you cannot
+do that truthfully, do not STOP.
 
 If you provide a score, use these subjective calibration bands consistently:
 0..2: blank or most essential subject elements missing.
@@ -78,6 +85,8 @@ no worthwhile repairs; never omit the keys. Do not use null instead of an array.
 Use plain short sentences; include a nonblank rationale and optional numeric score.
 Example arguments (illustrative only):
 {"round_number":1,"strengths":["Clear focal point"],"issues":["Main object lacks contrast"],"suggestions":["Darken the background immediately behind the object"],"decision":"CONTINUE","rationale":"A targeted contrast adjustment would improve readability.","score":6}
+STOP example with mandatory empty arrays:
+{"round_number":1,"strengths":["All requested elements are clear"],"issues":[],"suggestions":[],"decision":"STOP","rationale":"No worthwhile visual repair remains.","score":9}
 Use your own assessment, not the example. If a submission fails, read the current error
 and submit a shorter review using the separate declared fields. Do not retry malformed
 nested JSON, add Markdown or invent feedback to satisfy the schema.

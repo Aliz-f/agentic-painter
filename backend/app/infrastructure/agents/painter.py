@@ -236,7 +236,7 @@ def build_painter(
         type(max_tool_calls) is not int or not 1 <= max_tool_calls <= 300
     ):
         raise ValueError("max_tool_calls must be an integer in 1..300.")
-    guard = BatchGuard(recovery_request=policy is not None)
+    guard = BatchGuard()
     vision = make_canvas_callback(canvas.png_bytes)
     budget = tool_budget(max_tool_calls) if max_tool_calls is not None else None
 
@@ -253,11 +253,8 @@ def build_painter(
         return None
 
     def after_tool_callback(tool, args, tool_context, tool_response):
-        if tool.name == "draw_batch":
-            if tool_response.get("guard_reason") == "refinement_pixel_budget":
-                guard.pause_for_recovery()
-            elif tool_response.get("stage") != "turn_guard":
-                return guard.observe(tool_response)
+        if tool.name == "draw_batch" and tool_response.get("stage") != "turn_guard":
+            return guard.observe(tool_response)
         return None
 
     return LlmAgent(
