@@ -21,6 +21,7 @@ CONVERSATION_KINDS = frozenset(
     {"message", "tool_call", "tool_result", "review", "painter_handoff", "run_end"}
 )
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS store_layout (root_relative TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS painting_run (
     id TEXT PRIMARY KEY CHECK(length(id) = 32),
     subject TEXT NOT NULL, style TEXT NOT NULL,
@@ -130,6 +131,15 @@ class SQLiteRunStore:
                     "BEGIN IMMEDIATE;\n" + SCHEMA
                     + f"\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
                 )
+            relative = self.root.relative_to(self.database.parent).as_posix()
+            with db:
+                db.execute(
+                    "INSERT OR IGNORE INTO store_layout SELECT ? WHERE NOT EXISTS "
+                    "(SELECT 1 FROM store_layout)", (relative,)
+                )
+                stored = db.execute("SELECT root_relative FROM store_layout").fetchone()[0]
+                if stored != relative:
+                    raise RuntimeError("Database belongs to another output layout.")
 
     @contextmanager
     def exclusive(self):
@@ -180,11 +190,15 @@ class SQLiteRunStore:
                    VALUES (?, ?, ?, 'queued', ?, ?)""",
                 (run_id, manifest["subject"], manifest["style"], created, encode(manifest)),
             )
-        journal = WorkflowJournal(
-            self.root, self.secret, progress=self.progress,
-            run_id=run_id, created_at=created, store=self,
-        )
-        journal.json_file("summary.json", manifest)
+        try:
+            journal = WorkflowJournal(
+                self.root, self.secret, progress=self.progress,
+                run_id=run_id, created_at=created, store=self,
+            )
+            journal.json_file("summary.json", manifest)
+        except Exception:
+            self.abort(run_id, "failed", "startup_error")
+            raise
         return journal
 
     def get_run(self, run_id):
@@ -321,6 +335,16 @@ class SQLiteRunStore:
                 raise RuntimeError("Queued run cannot emit execution events.")
             self._insert_event(db, run_id, entry)
             if kind == "round_started":
+                previous = db.execute(
+                    "SELECT round_number, status FROM painting_round WHERE run_id = ? "
+                    "ORDER BY round_number DESC LIMIT 1", (run_id,)
+                ).fetchone()
+                if (previous is None and number != 1) or (
+                    previous is not None and (
+                        previous["status"] != "reviewed" or number != previous["round_number"] + 1
+                    )
+                ):
+                    raise RuntimeError("Invalid next round.")
                 db.execute(
                     "INSERT INTO painting_round(run_id, round_number, status) VALUES (?, ?, 'pending')",
                     (run_id, number),
@@ -364,6 +388,13 @@ class SQLiteRunStore:
                     (name, sha256(data).hexdigest(), encode(review), review["score"],
                      entry.get("duration_ms")),
                 )
+            if kind == "round_completed":
+                row = db.execute(
+                    "SELECT status FROM painting_round WHERE run_id = ? AND round_number = ?",
+                    (run_id, number),
+                ).fetchone()
+                if row is None or row["status"] != "reviewed":
+                    raise RuntimeError("Round completion requires a review.")
             if kind == "run_end":
                 if terminal_summary is None:
                     raise RuntimeError("Terminal event requires a final manifest.")
@@ -407,8 +438,18 @@ class SQLiteRunStore:
             ).fetchone()
             if not count or count != reviewed or count != manifest["rounds_completed"]:
                 raise RuntimeError("Cannot complete with unreviewed rounds.")
-            if reason not in ("critic_approved", "max_rounds"):
+            rows = db.execute(
+                "SELECT * FROM painting_round WHERE run_id = ? ORDER BY round_number",
+                (run_id,),
+            ).fetchall()
+            decision = json.loads(rows[-1]["critic_feedback_json"])["decision"]
+            if not ((reason == "critic_approved" and decision == "STOP") or (
+                reason == "max_rounds" and count == 30 and decision == "CONTINUE"
+            )):
                 raise RuntimeError("Invalid successful stop reason.")
+            for row in rows:
+                self.checked_file(run_id, row["image_path"], row["image_sha256"])
+                self.checked_file(run_id, row["review_path"], row["review_sha256"])
         else:
             db.execute(
                 """UPDATE painting_round SET status = 'incomplete'
@@ -427,15 +468,21 @@ class SQLiteRunStore:
         path = self.run_path(run_id)
         path.mkdir(exist_ok=True)
         rows = self.raw_events(run_id)
-        atomic_write(path / "events.jsonl", "".join(encode(e) + "\n" for e in rows).encode())
-        atomic_write(
+        self._project_file(path / "events.jsonl", "".join(encode(e) + "\n" for e in rows).encode())
+        self._project_file(
             path / "conversation.log",
             "".join(encode(e) + "\n" for e in rows if e["kind"] in CONVERSATION_KINDS).encode(),
         )
-        atomic_write(
+        self._project_file(
             path / "summary.json",
             (json.dumps(self.get_run(run_id)["summary"], indent=2, allow_nan=False) + "\n").encode(),
         )
+
+    @staticmethod
+    def _project_file(path, content):
+        if not path.is_symlink() and path.is_file() and path.read_bytes() == content:
+            return
+        atomic_write(path, content)
 
     def abort(self, run_id, status, reason):
         run = self.get_run(run_id)
@@ -443,13 +490,30 @@ class SQLiteRunStore:
             return
         rows = self.list_rounds(run_id)
         manifest = run["summary"]
+        raw = self.raw_events(run_id)
+        reviewed = [r for r in rows if r["status"] == "reviewed"]
+        previous_rounds = {r["round_number"]: r for r in manifest.get("rounds", [])}
+        recovered_rounds = []
+        for row in reviewed:
+            n = row["round_number"]
+            recovered_rounds.append(previous_rounds.get(n) or {
+                "round_number": n, "image": row["image_path"], "review": row["review_path"],
+                "image_sha256": row["image_sha256"],
+                "decision": row["critic_feedback"]["decision"], "score": row["critic_score"],
+                "painter": row["painter_metrics"],
+                "critic_model_requests": sum(
+                    e["kind"] == "model_request" and e.get("author") == "critic"
+                    and e["round_number"] == n for e in raw
+                ),
+            })
         manifest.update(
             status=status, stop_reason=reason,
             active_round=max((r["round_number"] for r in rows), default=0),
-            rounds_completed=sum(r["status"] == "reviewed" for r in rows),
+            rounds_completed=len(reviewed), rounds=recovered_rounds,
+            model_requests_prepared=sum(e["kind"] == "model_request" for e in raw),
         )
         entry = {
-            "sequence": len(self.raw_events(run_id)) + 1,
+            "sequence": len(raw) + 1,
             "timestamp": utc_now(), "kind": "run_end",
             "round_number": manifest["active_round"], "status": status, "reason": reason,
         }

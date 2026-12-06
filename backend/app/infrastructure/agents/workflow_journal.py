@@ -48,6 +48,9 @@ class WorkflowJournal:
             self.store.abort(self.path.name, status, reason)
             self.terminal = True
 
+    def flush(self):
+        self.store.project(self.path.name)
+
     def finish(self, summary):
         self._emit(
             "run_end", summary["active_round"],
@@ -75,6 +78,9 @@ class WorkflowJournal:
         self.sequence += 1
         self.terminal = terminal_summary is not None
         if self.terminal:
+            if terminal_summary["status"] == "completed":
+                (self.path / "partial.png").unlink(missing_ok=True)
+                sync_directory(self.path)
             self.store.project(self.path.name)
         else:
             self._append_projection(entry)

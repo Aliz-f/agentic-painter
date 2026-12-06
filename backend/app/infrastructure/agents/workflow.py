@@ -709,12 +709,12 @@ class AdkPaintingEngine:
                 reason = "max_rounds"
             else:
                 raise WorkflowError("Native workflow ended before STOP or the round cap.")
+            journal.flush()
             verify_run(
                 journal.path,
                 manifest=safe_trace(summary_data("completed", reason), self.settings.api_key),
                 pending_completion=True,
             )
-            (journal.path / "partial.png").unlink(missing_ok=True)
             journal.finish(summary_data("completed", reason))
             return RunResult(journal.path, number, reason)
         except (
