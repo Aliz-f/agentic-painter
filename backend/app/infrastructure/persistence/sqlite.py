@@ -320,6 +320,7 @@ class SQLiteRunStore:
         ]
 
     def raw_events(self, run_id):
+        self.get_run(run_id)
         with self.connection() as db:
             rows = db.execute(
                 "SELECT payload_json FROM execution_event WHERE run_id = ? ORDER BY sequence",
@@ -377,7 +378,7 @@ class SQLiteRunStore:
             self._insert_event(db, run_id, entry)
             if kind == "round_started":
                 previous = db.execute(
-                    "SELECT round_number, status FROM painting_round WHERE run_id = ? "
+                    "SELECT round_number, status, critic_feedback_json FROM painting_round WHERE run_id = ? "
                     "ORDER BY round_number DESC LIMIT 1",
                     (run_id,),
                 ).fetchone()
@@ -386,6 +387,11 @@ class SQLiteRunStore:
                     and (previous["status"] != "reviewed" or number != previous["round_number"] + 1)
                 ):
                     raise RuntimeError("Invalid next round.")
+                if previous is not None and (
+                    self._completion_count(db, run_id, previous["round_number"]) != 1
+                    or json.loads(previous["critic_feedback_json"])["decision"] != "CONTINUE"
+                ):
+                    raise RuntimeError("Next round requires a completed CONTINUE round.")
                 db.execute(
                     "INSERT INTO painting_round(run_id, round_number, status) VALUES (?, ?, 'pending')",
                     (run_id, number),
@@ -453,6 +459,10 @@ class SQLiteRunStore:
                 ).fetchone()
                 if row is None or row["status"] != "reviewed":
                     raise RuntimeError("Round completion requires a review.")
+                # The event has been inserted in this transaction. Reject a duplicate
+                # by rolling back both the event and any associated metadata changes.
+                if self._completion_count(db, run_id, number) != 1:
+                    raise RuntimeError("Round completion event already exists.")
             if kind == "run_end":
                 if terminal_summary is None:
                     raise RuntimeError("Terminal event requires a final manifest.")
@@ -483,6 +493,14 @@ class SQLiteRunStore:
             ),
         )
 
+    @staticmethod
+    def _completion_count(db, run_id, number):
+        return db.execute(
+            """SELECT COUNT(*) FROM execution_event
+               WHERE run_id = ? AND round_number = ? AND event_type = 'round.completed'""",
+            (run_id, number),
+        ).fetchone()[0]
+
     def _round_update(self, db, run_id, number, expected, assignments, values):
         changed = db.execute(
             f"""UPDATE painting_round SET {assignments}
@@ -511,6 +529,14 @@ class SQLiteRunStore:
                 "SELECT * FROM painting_round WHERE run_id = ? ORDER BY round_number",
                 (run_id,),
             ).fetchall()
+            if entry["round_number"] != count or manifest["active_round"] != count:
+                raise RuntimeError("Terminal round does not match reviewed rounds.")
+            if any(self._completion_count(db, run_id, row["round_number"]) != 1 for row in rows):
+                raise RuntimeError("Successful run requires one completion event per round.")
+            if any(
+                json.loads(row["critic_feedback_json"])["decision"] != "CONTINUE" for row in rows[:-1]
+            ):
+                raise RuntimeError("Only the final round may approve completion.")
             decision = json.loads(rows[-1]["critic_feedback_json"])["decision"]
             if not (
                 (reason == "critic_approved" and decision == "STOP")
@@ -641,10 +667,31 @@ class SQLiteRunStore:
                     except (OSError, ValueError):
                         if row["status"] != "error":
                             bad.append(row["round_number"])
-        if bad:
+        affected = {row["round_number"] for row in rows if row["status"] == "error"} | set(bad)
+        if affected:
             run = self.get_run(run_id)
             manifest = run["summary"]
-            manifest.update(status="failed", stop_reason="artifact_integrity")
+            integrity = {
+                "status": "failed",
+                "affected_rounds": sorted(affected),
+                "valid_reviewed_rounds": sum(
+                    row["status"] == "reviewed" and row["round_number"] not in affected
+                    for row in rows
+                ),
+            }
+            previous_integrity = manifest.get("artifact_integrity")
+            manifest.update(
+                status="failed", stop_reason="artifact_integrity", artifact_integrity=integrity
+            )
+            # Older v1 records may already be flagged error without the summary field.
+            # Backfill metadata without duplicating their historical storage error event.
+            if not bad and previous_integrity != integrity:
+                with self.connection(write=True) as db:
+                    db.execute(
+                        "UPDATE painting_run SET summary_json = ? WHERE id = ?",
+                        (encode(manifest), run_id),
+                    )
+        if bad:
             entry = {
                 "sequence": len(self.raw_events(run_id)) + 1,
                 "timestamp": utc_now(),
@@ -653,6 +700,7 @@ class SQLiteRunStore:
                 "status": "failed",
                 "reason": "artifact_integrity",
                 "affected_rounds": sorted(set(bad)),
+                "artifact_integrity": integrity,
             }
             with self.connection(write=True) as db:
                 self._insert_event(db, run_id, entry)

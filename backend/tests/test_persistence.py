@@ -402,3 +402,162 @@ def test_first_read_rejects_unsupported_schema_version(tmp_path):
         db.execute("PRAGMA user_version = 999")
     with pytest.raises(RuntimeError, match="Unsupported database schema version"):
         store.list_runs()
+
+
+def make_reviewed_round(store, decision="CONTINUE"):
+    journal = store.create(uuid4().hex, RunRequest("Lifecycle"))
+    journal.start()
+    journal.emit("message", 0, author="user", subject="Lifecycle", style="")
+    journal.emit("round_started", 1)
+    journal.emit("turn_start", 1, author="painter")
+    png = Canvas().png_bytes()
+    digest = sha256(png).hexdigest()
+    journal.png_file("round_001.png", png, immutable=True)
+    journal.emit("snapshot", 1, author="painter", image_sha256=digest, painter_summary="Drawn")
+    journal.emit("turn_end", 1, author="painter", model_requests=1)
+    journal.emit("turn_start", 1, author="critic")
+    review = {**assessment(decision), "image_sha256": digest}
+    journal.json_file("review_001.json", review, immutable=True)
+    journal.emit("review", 1, author="critic", review=review, duration_ms=10)
+    journal.emit("turn_end", 1, author="critic")
+    return journal
+
+
+def test_round_completion_is_unique_and_required_before_next_round(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    with store.exclusive():
+        journal = make_reviewed_round(store)
+        run_id = journal.path.name
+        before = store.raw_events(run_id)
+        with pytest.raises(RuntimeError, match="completed CONTINUE"):
+            journal.emit("round_started", 2)
+        assert store.raw_events(run_id) == before
+        assert len(store.list_rounds(run_id)) == 1
+        journal.emit("round_completed", 1)
+        committed = store.raw_events(run_id)
+        with pytest.raises(RuntimeError, match="already exists"):
+            journal.emit("round_completed", 1)
+        assert store.raw_events(run_id) == committed
+        journal.emit("round_started", 2)
+        assert store.raw_events(run_id)[-1]["sequence"] == len(committed) + 1
+        assert [r["status"] for r in store.list_rounds(run_id)] == ["reviewed", "pending"]
+    store.reconcile()
+
+
+def test_stop_review_prevents_starting_another_round(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    with store.exclusive():
+        journal = make_reviewed_round(store, "STOP")
+        journal.emit("round_completed", 1)
+        trace = store.raw_events(journal.path.name)
+        with pytest.raises(RuntimeError, match="completed CONTINUE"):
+            journal.emit("round_started", 2)
+        assert store.raw_events(journal.path.name) == trace
+    store.reconcile()
+
+
+def test_terminal_completion_requires_round_completed_event(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    with store.exclusive():
+        journal = make_reviewed_round(store, "STOP")
+        run_id = journal.path.name
+        manifest = store.get_run(run_id)["summary"]
+        manifest.update(
+            status="completed", stop_reason="critic_approved", rounds_completed=1, active_round=1
+        )
+        trace = store.raw_events(run_id)
+        with pytest.raises(RuntimeError, match="one completion event per round"):
+            journal.finish(manifest)
+        assert store.get_run(run_id)["status"] == "running"
+        assert store.raw_events(run_id) == trace
+        assert not journal.terminal
+        journal.emit("round_completed", 1)
+        journal.finish(manifest)
+        assert store.get_run(run_id)["status"] == "completed"
+        assert store.raw_events(run_id)[-1]["sequence"] == len(trace) + 2
+
+
+def test_round_completion_before_review_rolls_back(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("Incomplete"))
+        journal.start()
+        journal.emit("round_started", 1)
+        trace = store.raw_events(journal.path.name)
+        with pytest.raises(RuntimeError, match="requires a review"):
+            journal.emit("round_completed", 1)
+        assert store.raw_events(journal.path.name) == trace
+    store.reconcile()
+
+
+def test_integrity_summary_preserves_history_and_accumulates_affected_rounds(
+    monkeypatch, settings, tmp_path
+):
+    store = make_store(tmp_path, settings)
+    result = completed_run(monkeypatch, settings, store)
+    run_id = result.path.name
+    original = store.get_run(run_id)["summary"]
+    (result.path / "round_001.png").unlink()
+    store.reconcile()
+    first = store.get_run(run_id)["summary"]
+    assert first["rounds_completed"] == original["rounds_completed"] == 2
+    assert first["rounds"] == original["rounds"]
+    assert first["artifact_integrity"] == {
+        "status": "failed",
+        "affected_rounds": [1],
+        "valid_reviewed_rounds": 1,
+    }
+    cursor = store.events_after(run_id)[-1]["id"]
+    (result.path / "review_002.json").write_text("{}")
+    store.reconcile()
+    second = store.get_run(run_id)["summary"]
+    assert second["rounds"] == original["rounds"]
+    assert second["rounds_completed"] == 2
+    assert second["artifact_integrity"] == {
+        "status": "failed",
+        "affected_rounds": [1, 2],
+        "valid_reviewed_rounds": 0,
+    }
+    replay = store.events_after(run_id, cursor)
+    assert len(replay) == 1
+    assert replay[0]["type"] == "run.failed"
+    assert replay[0]["payload"]["artifact_integrity"] == second["artifact_integrity"]
+    assert summary(result.path) == second
+    trace = store.raw_events(run_id)
+    store.reconcile()
+    assert store.raw_events(run_id) == trace
+
+
+def test_integrity_summary_backfills_existing_v1_error_without_duplicate_event(
+    monkeypatch, settings, tmp_path
+):
+    store = make_store(tmp_path, settings)
+    result = completed_run(monkeypatch, settings, store)
+    run_id = result.path.name
+    (result.path / "round_001.png").unlink()
+    store.reconcile()
+    manifest = store.get_run(run_id)["summary"]
+    integrity = manifest.pop("artifact_integrity")
+    with store.connection(write=True) as db:
+        db.execute(
+            "UPDATE painting_run SET summary_json = ? WHERE id = ?",
+            (json.dumps(manifest), run_id),
+        )
+    trace = store.raw_events(run_id)
+    store.reconcile()
+    assert store.get_run(run_id)["summary"]["artifact_integrity"] == integrity
+    assert store.raw_events(run_id) == trace
+
+
+def test_unknown_run_event_reads_match_detail_contract(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    unknown = uuid4().hex
+    for read in (store.get_run, store.raw_events, store.events_after, store.list_rounds):
+        with pytest.raises(KeyError, match="Unknown run"):
+            read(unknown)
+        with pytest.raises(ValueError, match="Invalid run ID"):
+            read("../outside")
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("Empty"))
+        assert store.raw_events(journal.path.name) == store.events_after(journal.path.name) == []
+    store.reconcile()

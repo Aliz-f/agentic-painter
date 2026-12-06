@@ -97,4 +97,6 @@ flowchart LR
 - Added documentation checker, PR template, repository AGENTS.md and ignore rules.
 - [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427).
 
-Phase 08 fresh-history follow-up: initialize an absent/empty database before repository reads, validate layout/schema on every connection and keep ordinary reads independent of the run lock and restart reconciliation. Five regression cases; prior 446-test CI passed, follow-up CI pending.
+Phase 08 fresh-history follow-up: initialize an absent/empty database before repository reads, validate layout/schema on every connection and keep ordinary reads independent of the run lock and restart reconciliation. Five regression cases; prior 446-test CI passed, [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passed all jobs.
+
+Final Phase 08 review: [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passed both uv versions (451 tests, 79 warnings each, historical evidence verified). Owner reported successful local validation; no original new bundle or database was supplied for independent inspection. Review fixes round completion ordering/uniqueness and terminal validation, cumulative artifact-integrity summary (including v1 backfill), consistent unknown-run reads and future terminal SSE replay documentation. Seven additional regression tests; final-head CI pending. No new model requests, schema migration, dependency changes or Phase 09 implementation.

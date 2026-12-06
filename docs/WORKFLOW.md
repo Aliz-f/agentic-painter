@@ -1,6 +1,6 @@
 # Phase 07 — Native Painter–Critic workflow
 
-Scope: FR-01–11, T02–06 and T12, run-local parts of NFR-01/02/05/06/07. Phase 07 implementation in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Initial live runs exposed efficiency, preservation and Critic-quality weaknesses; subsequent completed multi-round runs and safeguards are recorded below. Owner authorized closure after final review and green CI; final-revision live verification remains a delivery task. No new dependencies or changes to frozen architecture. SQLite, restart recovery, REST/SSE and UI remain later phases.
+Scope: FR-01–11, T02–06 and T12, run-local parts of NFR-01/02/05/06/07. Phase 07 implementation in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Initial live runs exposed efficiency, preservation and Critic-quality weaknesses; subsequent completed multi-round runs and safeguards are recorded below. Owner authorized closure after final review and green CI; final-revision live verification remains a delivery task. No new dependencies or changes to frozen architecture. Phase 08 adds SQLite and restart recovery; REST/SSE and UI remain later phases.
 
 ```mermaid
 sequenceDiagram
@@ -50,7 +50,7 @@ Five consecutive tool errors, three repeated/unchanged request-boundary image ha
 
 At most two initial full-canvas base operations may precede all local drawing in round 1. Subsequent fills and near-opaque full-size rectangle/gradient resets are rejected before mutation, including in an atomic batch. During refinements, a forked canvas previews normalized operations with the same renderer; reject the whole operation/batch if the cumulative fraction of pixels with any RGB channel changed by more than 20 from the start-of-round image exceeds the configured limit. This protects broad areas, not semantic quality, and can reject a legitimate major repair; set --refinement-change 1 to disable the pixel budget for an intentional experiment (restart protection remains). The initial canvas is not subject to this pixel cap. Painter guidance now prioritizes recognizable features, small ordered batches and one or two local repairs per refinement. Critic checks requested features and relationships against actual pixels, including reflections, object legibility and scale; does not reward effort or a runtime handoff. No forced minimum rounds or score gate.
 
-One active web run enforcement and restart reconciliation belong to Phase 08.
+Phase 08 implements shared CLI/future API run ownership, single-active-run enforcement and restart reconciliation; see [data model](DATA_MODEL.md).
 
 ## Execute locally
 
@@ -150,7 +150,7 @@ Before reporting success, verify exact PNG bytes, numbered artifact set, summary
 
     uv run --locked python -m app.verify_run ../data/runs/RUN_ID --require-current-source
 
-With --require-current-source, exit 0 also requires matching source; without that flag, exit 0 means internal consistency. Exit 1 means incomplete/inconsistent evidence or a failed requested gate. Older bundles containing the required fields can also be inspected. This is not a cryptographic signature, proof of provider authenticity, artistic evaluation, or crash-safe transactional persistence. Hard-kill/disk failure recovery and SQLite belong to Phase 08. Keep original PNGs rather than chat-transcoded WebP previews. At that historical closure checkpoint CI and local validation remained merge gates; current readiness and delivery gates are defined below.
+With --require-current-source, exit 0 also requires matching source; without that flag, exit 0 means internal consistency. Exit 1 means incomplete/inconsistent evidence or a failed requested gate. Older bundles containing the required fields can also be inspected. This is not a cryptographic signature, proof of provider authenticity, artistic evaluation, or crash-safe transactional persistence. Phase 08 implements SQLite-backed hard-kill recovery and artifact-integrity reconciliation; the independent file verifier does not itself perform those operations or guarantee recovery from disk loss. Keep original PNGs rather than chat-transcoded WebP previews. At that historical closure checkpoint CI and local validation remained merge gates; current readiness and delivery gates are defined below.
 
 ## Refinement budget recovery follow-up
 
@@ -227,3 +227,7 @@ Normalized follow-up test reconciliation: owner pytest and CI reproduced 428 pas
 Owner-provided running checkpoint 22da558be13345c689cea8dcbe545ea7: 28 prepared requests, six valid CONTINUE reviews, 17 successful and four rejected outer drawing calls (three coordinate-range errors and one malformed JSON). Round 5 recovered on its next request; round 7 handed off for stagnant canvas after three rejected calls. Batch remained available. The excerpt ends at the round 7 Critic request, so terminal status, actual use of the normalized envelope, exact PNG integrity and visual improvement are unverified.
 
 [PR #10](https://github.com/Aliz-f/agentic-painter/pull/10) is owner-authorized for squash merge after final consistency review and green CI. [431-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47642298440) passed both uv versions with 431 tests and 72 warnings per job, plus historical robot evidence verification. The final closure change is documentation-only; GitHub final-head CI and merge status are authoritative. Engineering readiness is satisfied by the existing verified historical robot evidence, regression coverage and observed live recovery; final-current-source live completion, strict assignment verification and manual image inspection remain delivery requirements. No new provider calls or Phase 08 implementation.
+
+## Phase 08 persistence boundary
+
+The native loop, exact image binding, prompts and termination rules remain unchanged. The application service owns queued allocation and exclusive execution; the injected durable journal registers snapshots, reviews and lifecycle events in SQLite, then publishes the original file-based evidence projections. Round completion is unique and must precede the next CONTINUE round or successful terminal commit. Recovery retains committed reviews even if interrupted before round.completed; it never invents success. Reconciliation records detected artifact failure separately from historically reviewed rounds. See [DATA_MODEL.md](DATA_MODEL.md) and [API.md](API.md).
