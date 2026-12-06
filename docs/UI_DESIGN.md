@@ -1,6 +1,6 @@
 # UI design — Phase 11 wireframe and high-fidelity review
 
-Status: owner-approved specification, wireframes and high-fidelity designs; Phase 11.4 freeze candidate, pending artwork resolution or explicit waiver and final-head CI. Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
+Status: owner-approved and frozen design handoff, Phase 11.4; final-head CI and separate merge approval pending. Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
 
 [Figma file](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f) in verified Education workspace. Creation accepted supplied folder ID; folder placement not independently confirmed.
 
@@ -76,7 +76,7 @@ Owner explicitly approved Phase 11.3 high-fidelity designs and authorized final 
 
 Reopened Figma and inspected the final state of all 15 high-fidelity frames using actual Figma screenshots, including all seven desktop screens after fixture corrections and all eight responsive/recovery frames. No further layout defect observed in this review at screenshot scale. The Phase 11.3 final geometry audit found zero overflowing direct children, 215 instances and a 320px reference; no visual nodes mutated in Phase 11.4, so that geometry evidence remains applicable. Historical PNG placeholders are intentionally still visible. Prior revised-color checks and selected contrast calculations remain applicable, not a full WCAG certification. Real interactions, browser reflow, full keyboard/focus and chart semantics require Phase 12. Figma folder placement remains unverified. No new Figma pages or paid generation.
 
-### Original artwork integrity and manual import gate
+### Original artwork integrity and prior import option
 
 Retrieved exact file bytes using GitHub base64 file retrieval at verified main, decoded without modifying the source, calculated SHA-256 and checked PNG signature/IHDR (200x200, 8-bit, RGB color type 2). Both hashes matched the existing historical review digests.
 
@@ -101,10 +101,17 @@ When the images are in Figma, verify source identity to the extent supported (im
 - [x] Owner approved frontend scope, wireframes, and high-fidelity layout.
 - [x] Design hierarchy, responsive references, comparison/chart and states reviewed.
 - [x] Original source PNG hashes verified.
-- [ ] PNGs embedded and verified, or explicit owner acceptance of slot-only handoff.
+- [x] Owner explicitly accepts slot-only handoff (2026-12-06); no embedded sample images required.
 - [ ] CI successful at exact final documentation/design handoff commit.
-- [ ] Final freeze recorded and owner separately authorizes squash merge.
+- [x] Final design freeze recorded.
+- [ ] Owner separately authorizes squash merge.
 - [ ] Verify post-merge main CI before closing Phase 11.
 - [ ] Phase 12 separately authorized; do not start now.
 
-The layout is an approved freeze candidate, not an unconditional final freeze. Do not mark the artwork gate or final-head CI as complete without evidence. Figma remains editable; documentation freeze means agreed handoff, not disabling owner editing.
+The layout is approved and frozen for handoff; Phase 11 repository closure remains conditional on final-head CI, explicit merge approval and post-merge CI. Figma remains editable; documentation freeze means agreed handoff, not disabling owner editing.
+
+### Final freeze decision (2026-12-06)
+
+Owner explicitly approved keeping the existing labeled image placeholders, without embedding sample images. This supersedes the manual import option above and closes the cosmetic artwork gate. No further Figma changes or manual import are required. The exact existing six-page Figma file and 15 high-fidelity review frame IDs above constitute the approved design reference, with the original 12 artwork slots retained. No claim of embedded artwork or browser functionality. Historical source images remain unchanged in the repository. Phase 12 must load actual immutable PNGs through the existing API, with explicit missing/pending/error states; do not hardcode the historical samples as runtime outputs. No change to frozen architecture or P0/P1 priority. Figma Make export is a later separately authorized task.
+
+Predecessor `aa4819550b5b7990badcc90f2f65930303f5911b` passed [CI run 47671865241](https://github.com/Aliz-f/agentic-painter/actions/runs/47671865241), all three jobs. Final freeze commit requires its own CI result; no merge without separate owner approval. Main unchanged. Phase 12 not started.

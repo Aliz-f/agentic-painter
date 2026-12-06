@@ -1,6 +1,6 @@
 # Frontend specification — Phase 11.1
 
-Status: owner-approved scope, 2026-12-06; Phase 11.2 wireframes and Phase 11.3 high-fidelity designs owner-approved; Phase 11.4 freeze candidate pending artwork gate and final CI. No frontend implementation. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
+Status: owner-approved scope, 2026-12-06; Phase 11.2 wireframes and Phase 11.3 high-fidelity designs owner-approved; Phase 11.4 design frozen with owner-approved preview slots; final CI and separate merge approval pending. No frontend implementation. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
 
 ## Purpose and scope
 
@@ -140,8 +140,10 @@ Design approval checklist: 4 view/action groups, core components, 1440 desktop a
 4. Basic observed counters, plus score charts and same-run image comparison as approved P2 enhancements after required functionality. GIF remains deferred.
 5. Native Figma Design first, Figma Make only after approval and export review; no backend changes or public exposure.
 
-No open architectural change is proposed. See [UI design](UI_DESIGN.md) for wireframe links, token revisions and actual validation scope. Final visual freeze and implementation dependencies remain later decisions.
+No open architectural change is proposed. See [UI design](UI_DESIGN.md) for wireframe links, token revisions and actual validation scope. Final visual design is frozen; implementation dependencies remain later decisions.
 
 ## Approved P2 behavior
 
 Score chart uses persisted reviewed-round scores from the existing round records and metrics; actual round numbers, 0–10 scale, accessible numeric labels/table, no interpolation or zero substitution for missing or invalid scores. Scores are subjective and may decrease. Selecting a score selects the corresponding available round without changing backend state. Compare any two intact saved snapshots of the same run using original image URLs; equal aspect ratio, explicit round identities, actual score/decision when present, pending/unavailable states, stacked mobile layout. Never generate, modify or infer pixels; no additional model call or endpoint. Implement after P1 acceptance; GIF and cross-run comparison remain out of scope.
+
+Owner accepted the existing Figma preview slots without embedded sample paintings on 2026-12-06. Actual UI uses backend image URLs; no historical example is a runtime default. See [final design freeze](UI_DESIGN.md). No Phase 12 implementation authorized yet.
