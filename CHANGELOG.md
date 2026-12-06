@@ -14,6 +14,13 @@ flowchart LR
   H --> I[Pre-Phase 08 assignment readiness]
 ```
 
+## Phase 08 — SQLite persistence and events (pending PR)
+
+- Application-owned queued run reservation and shared CLI run service; one active run per store via POSIX flock and partial unique SQLite index.
+- Versioned SQLite metadata, ordered canonical events and cursor read contract; preserve independent file evidence and native ADK loop.
+- Durable fsync/rename artifacts before metadata/event commit, exact file hashes, terminal manifest/event transaction, explicit interruption and integrity reconciliation, quarantine and projection regeneration.
+- Regression tests for lifecycle, process death, concurrency, atomicity, replay and redaction. Existing historical evidence remains untouched; no model/dependency/REST/frontend changes. CI pending.
+
 ## Pre-Phase 08 assignment readiness
 
 - Reconcile Phase 07 with merged PR #8 and post-merge main CI (378 tests, 56 expected warnings per uv version); correct stale state, roadmap, testing and ADR status text.

@@ -20,3 +20,5 @@ flowchart LR
 ```
 
 See [ADR index](README.md) and [architecture](../ARCHITECTURE.md).
+
+Phase 08 implementation note: use standard-library sqlite3 with WAL/FULL and POSIX flock for the approved Linux/local Compose target; lock ownership includes queued allocation and native execution. Record store layout, version the schema, make SQLite events canonical and regenerate evidence projections. Reconcile under lock, quarantine orphans, mark missing/corrupt references explicitly failed, and preserve legacy file-only evidence without import. This implements the accepted decision rather than superseding it. See [data model](../DATA_MODEL.md).
