@@ -310,9 +310,7 @@ def test_reconcile_review_committed_before_summary_checkpoint(settings, tmp_path
         png = Canvas().png_bytes()
         digest = sha256(png).hexdigest()
         journal.png_file("round_001.png", png, immutable=True)
-        journal.emit(
-            "snapshot", 1, author="painter", image_sha256=digest, painter_summary="Drawn"
-        )
+        journal.emit("snapshot", 1, author="painter", image_sha256=digest, painter_summary="Drawn")
         journal.emit("turn_end", 1, author="painter", model_requests=1)
         journal.emit("model_request", 1, author="critic", number=1, turn_request=1)
         review = {**assessment(), "image_sha256": digest}
