@@ -1,24 +1,26 @@
-"""Phase 07 local evidence journal; transactional persistence follows in Phase 08."""
+"""Durable workflow journal with SQLite canonical records and file projections."""
 
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
 
 from app.infrastructure.agents.trace import safe_trace
-
-CONVERSATION_KINDS = frozenset(
-    {"message", "tool_call", "tool_result", "review", "painter_handoff", "run_end"}
-)
+from app.infrastructure.persistence.files import atomic_write, sync_directory
+from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS
 
 
 class WorkflowJournal:
-    def __init__(self, root: Path, secret: str, *, progress: bool = False):
-        root.mkdir(parents=True, exist_ok=True)
-        self.path = root / uuid4().hex
+    def __init__(
+        self, root: Path, secret: str, *, progress: bool, run_id: str, created_at: str, store
+    ):
+        self.path = store.run_path(run_id)
         self.path.mkdir()
+        sync_directory(root)
         self.secret = secret
         self.progress = progress
+        self.created_at = created_at
+        self.store = store
+        self.terminal = False
         self.sequence = 0
         for name in ("events.jsonl", "conversation.log"):
             (self.path / name).touch(exist_ok=False)
@@ -26,29 +28,42 @@ class WorkflowJournal:
             print(f"Output directory: {self.path}", flush=True)
 
     def json_file(self, name: str, data: dict, *, immutable: bool = False):
-        target = self.path / name
-        if immutable and target.exists():
-            raise RuntimeError("Attempt to overwrite round evidence.")
-        temporary = self.path / f".{name}.tmp"
-        temporary.write_text(
-            json.dumps(safe_trace(data, self.secret), indent=2, allow_nan=False) + "\n",
-            encoding="utf-8",
+        data = safe_trace(data, self.secret)
+        if name == "summary.json":
+            self.store.checkpoint(self.path.name, data)
+        atomic_write(
+            self.path / name,
+            (json.dumps(data, indent=2, allow_nan=False) + "\n").encode(),
+            immutable=immutable,
         )
-        temporary.replace(target)
 
     def png_file(self, name: str, png: bytes, *, immutable: bool = False):
-        target = self.path / name
-        if immutable and target.exists():
-            raise RuntimeError("Attempt to overwrite round image.")
-        temporary = self.path / f".{name}.tmp"
-        temporary.write_bytes(png)
-        temporary.replace(target)
+        atomic_write(self.path / name, png, immutable=immutable)
+
+    def start(self):
+        self.store.start(self.path.name)
+
+    def abort_if_active(self, status, reason):
+        if not self.terminal:
+            self.store.abort(self.path.name, status, reason)
+            self.terminal = True
+
+    def finish(self, summary):
+        self._emit(
+            "run_end", summary["active_round"],
+            terminal_summary=safe_trace(summary, self.secret),
+            status=summary["status"], reason=summary["stop_reason"],
+        )
 
     def emit(self, kind: str, round_number: int, **payload):
-        self.sequence += 1
+        self._emit(kind, round_number, **payload)
+
+    def _emit(self, kind: str, round_number: int, *, terminal_summary=None, **payload):
+        if self.terminal:
+            raise RuntimeError("Run journal is terminal.")
         entry = safe_trace(
             {
-                "sequence": self.sequence,
+                "sequence": self.sequence + 1,
                 "timestamp": datetime.now(UTC).isoformat(),
                 "kind": kind,
                 "round_number": round_number,
@@ -56,11 +71,13 @@ class WorkflowJournal:
             },
             self.secret,
         )
-        with (self.path / "events.jsonl").open("a", encoding="utf-8") as file:
-            file.write(json.dumps(entry, allow_nan=False) + "\n")
-        if kind in CONVERSATION_KINDS:
-            with (self.path / "conversation.log").open("a", encoding="utf-8") as file:
-                file.write(json.dumps(entry, allow_nan=False) + "\n")
+        self.store.append(self.path.name, entry, terminal_summary)
+        self.sequence += 1
+        self.terminal = terminal_summary is not None
+        if self.terminal:
+            self.store.project(self.path.name)
+        else:
+            self._append_projection(entry)
         if self.progress and kind in {
             "turn_start",
             "painter_handoff",
@@ -84,3 +101,10 @@ class WorkflowJournal:
             elif kind in {"run_end", "painter_handoff"}:
                 detail = entry["reason"]
             print(f"[round {round_number:02d}] {label} {kind}: {detail}", flush=True)
+
+    def _append_projection(self, entry):
+        with (self.path / "events.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(entry, allow_nan=False) + "\n")
+        if entry["kind"] in CONVERSATION_KINDS:
+            with (self.path / "conversation.log").open("a", encoding="utf-8") as file:
+                file.write(json.dumps(entry, allow_nan=False) + "\n")

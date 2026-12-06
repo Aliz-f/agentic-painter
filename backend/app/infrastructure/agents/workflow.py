@@ -3,7 +3,6 @@
 import asyncio
 import json
 from contextlib import aclosing
-from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 
@@ -15,6 +14,7 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
+from app.application.runs import RunJournal, RunService
 from app.config import Settings
 from app.domain.painting import MAX_ROUNDS, RunRequest, RunResult
 from app.infrastructure.agents.critic import (
@@ -35,8 +35,8 @@ from app.infrastructure.agents.painter import PAINTER_NAME, PainterRequest, buil
 from app.infrastructure.agents.trace import safe_trace
 from app.infrastructure.agents.turn_policy import PainterTurnPolicy
 from app.infrastructure.agents.vision import snapshot_sha256
-from app.infrastructure.agents.workflow_journal import WorkflowJournal
 from app.infrastructure.canvas import Canvas
+from app.infrastructure.persistence.sqlite import SQLiteRunStore
 
 APP_NAME = "agentic_painter"
 USER_ID = "local_painter"
@@ -125,7 +125,10 @@ class AdkPaintingEngine:
         self.progress = progress
 
     async def run(self, request: RunRequest) -> RunResult:
-        journal = WorkflowJournal(self.output_root, self.settings.api_key, progress=self.progress)
+        store = SQLiteRunStore(self.output_root, self.settings.api_key, progress=self.progress)
+        return await RunService(self, store).run(request)
+
+    async def execute(self, request: RunRequest, journal: RunJournal) -> RunResult:
         canvas = Canvas()
         started = monotonic()
         loop = asyncio.get_running_loop()
@@ -134,7 +137,7 @@ class AdkPaintingEngine:
         watchdog = None
         deadline_reason = "timeout"
         turn_deadline = global_deadline
-        created_at = datetime.now(UTC).isoformat()
+        created_at = journal.created_at
         number = 0
         requests = 0
         turn_requests = 0
@@ -311,6 +314,7 @@ class AdkPaintingEngine:
             context.state["painter_summary"] = ""
             context.state["previous_review"] = review
             context.state["latest_feedback"] = bounded_feedback(review)
+            emit("round_started")
             emit("turn_start", author=PAINTER_NAME)
             status("running", "in_progress")
 
@@ -335,7 +339,10 @@ class AdkPaintingEngine:
             if snapshot != png:
                 raise WorkflowError("Saved round bytes differ from canvas.")
             stage = "snapshot_saved"
-            emit("snapshot", author=PAINTER_NAME, image_sha256=snapshot_sha256(snapshot))
+            emit(
+                "snapshot", author=PAINTER_NAME, image_sha256=snapshot_sha256(snapshot),
+                painter_summary=painter_summary,
+            )
             painter_metrics = {
                 **painter_policy.metrics(),
                 "model_requests": turn_requests,
@@ -394,8 +401,12 @@ class AdkPaintingEngine:
             reviewed_hashes.add(digest)
             escalated = native_stop
             stage = "ready"
-            emit("review", author=CRITIC_NAME, review=review)
+            emit(
+                "review", author=CRITIC_NAME, review=review,
+                duration_ms=round((painter_metrics["elapsed_seconds"] + monotonic() - turn_started) * 1000),
+            )
             emit("turn_end", author=CRITIC_NAME)
+            emit("round_completed")
             status("running", "in_progress")
             if not native_stop and number < MAX_ROUNDS and unchanged_rounds >= 3:
                 raise WorkflowLimitError("stalled_refinement")
@@ -704,8 +715,7 @@ class AdkPaintingEngine:
                 pending_completion=True,
             )
             (journal.path / "partial.png").unlink(missing_ok=True)
-            emit("run_end", status="completed", reason=reason)
-            status("completed", reason)
+            journal.finish(summary_data("completed", reason))
             return RunResult(journal.path, number, reason)
         except (
             TimeoutError,
@@ -722,16 +732,15 @@ class AdkPaintingEngine:
             else:
                 reason = "model_call_limit"
             journal.png_file("partial.png", canvas.png_bytes())
-            emit("run_end", status="interrupted", reason=reason)
-            status("interrupted", reason)
+            journal.finish(summary_data("interrupted", reason))
             raise
         except Exception as exc:
+            if journal.terminal:
+                raise
             if watchdog is not None and watchdog.expired():
                 journal.png_file("partial.png", canvas.png_bytes())
-                emit("run_end", status="interrupted", reason=deadline_reason)
-                status("interrupted", deadline_reason)
+                journal.finish(summary_data("interrupted", deadline_reason))
                 raise TimeoutError(deadline_reason) from exc
             journal.png_file("partial.png", canvas.png_bytes())
-            emit("run_end", status="failed", reason=type(exc).__name__)
-            status("failed", type(exc).__name__)
+            journal.finish(summary_data("failed", type(exc).__name__))
             raise
