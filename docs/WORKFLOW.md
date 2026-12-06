@@ -50,7 +50,7 @@ Five consecutive tool errors, three repeated/unchanged request-boundary image ha
 
 At most two initial full-canvas base operations may precede all local drawing in round 1. Subsequent fills and near-opaque full-size rectangle/gradient resets are rejected before mutation, including in an atomic batch. During refinements, a forked canvas previews normalized operations with the same renderer; reject the whole operation/batch if the cumulative fraction of pixels with any RGB channel changed by more than 20 from the start-of-round image exceeds the configured limit. This protects broad areas, not semantic quality, and can reject a legitimate major repair; set --refinement-change 1 to disable the pixel budget for an intentional experiment (restart protection remains). The initial canvas is not subject to this pixel cap. Painter guidance now prioritizes recognizable features, small ordered batches and one or two local repairs per refinement. Critic checks requested features and relationships against actual pixels, including reflections, object legibility and scale; does not reward effort or a runtime handoff. No forced minimum rounds or score gate.
 
-Phase 08 implements shared CLI/future API run ownership, single-active-run enforcement and restart reconciliation; see [data model](DATA_MODEL.md).
+Phase 08 implements shared CLI/API run ownership, single-active-run enforcement and restart reconciliation; see [data model](DATA_MODEL.md).
 
 ## Execute locally
 

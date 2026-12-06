@@ -14,12 +14,14 @@ flowchart LR
   H --> I[Pre-Phase 08 assignment readiness]
 ```
 
-## Phase 09 — REST/SSE and export (pending PR #12)
+## Phase 09 — REST/SSE and export (closure PR #12)
 
 - [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs.
 - FastAPI local endpoints, independent run task with durable queued acknowledgment and shared exclusive lock, lifespan interruption/recovery.
 - Ordered durable SSE windows, cursor replay/heartbeats/terminal drain, exact PNG reads, metrics/conversation and allowlisted ZIP export.
 - Declare already-resolved FastAPI/Pydantic/Uvicorn runtime and HTTPX dev dependencies; course pins unchanged. Apply uv-generated export annotations and Ruff formatting. Native HTTP and async replay tests. Initial [476-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658036786) and documentation-head CI passed all jobs, with 476 tests and 87 warnings per uv version, 71 formatted Python files, dependency checks and historical evidence verification. Added four focused cases for multi-window event delivery during commits, shutdown before the task coroutine starts, ASGI live disconnect, and OpenAPI binary/SSE content types. The initial final test revision identified one Ruff formatting difference; corrected. Final-head CI required for owner review. No provider calls, frontend or Docker.
+
+- Final Phase 09 review: [480-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658732226) passed both uv versions (480 tests, 88 warnings each, 71 formatted Python files, locked dependencies/export and historical evidence verification). Owner reported satisfactory local validation and authorized merge after findings are fixed and checks pass. Review adds consistent SQLite read snapshots for metrics and export, terminal export change rejection coverage, local browser origin/fetch-metadata and Host guards, no-store responses, and corresponding regression tests. No agent, prompt, schema or dependency changes. Final review-head CI is the merge gate; GitHub records authoritative merge state. Local outputs were not independently inspected; final-source live assignment evidence and visual inspection remain delivery requirements.
 
 ## Phase 08 — SQLite persistence and events (merged)
 

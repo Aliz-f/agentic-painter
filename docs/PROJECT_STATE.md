@@ -22,11 +22,13 @@ flowchart LR
   V --> P[05 Painter merged]
   P --> F[06 Critic merged]
   F --> L[07 workflow merged]
-  L --> E[08 persistence next]
+  L --> E[08 persistence merged]
+  E --> J[09 REST/SSE closure]
+  J --> K[10 backend validation next]
   classDef done fill:#d1fae5,stroke:#15803d,color:#14532d
   classDef active fill:#fef3c7,stroke:#b45309,color:#78350f
-  class A,B,C,D,V,P,F,L done
-  class E active
+  class A,B,C,D,V,P,F,L,E done
+  class J active
 ```
 
 ## Phase 07 closure
@@ -37,14 +39,14 @@ Owner-authorized closure on 2026-12-06: completed real runs demonstrate autonomo
 
 ## Next action
 
-Readiness PR #9 was squash-merged at 4af5dc024bebf9f46689189ee23addef4d9cf847 after 419-test pre-merge CI. Owner authorized PR #10 closure on 2026-12-06. [431-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47642298440) passed before the final documentation review. PR #10 was verified merged; Phase 08 is the active branch. Before any further live requests replace the API key exposed outside Git. Phase 08 scope: SQLite/file persistence, event contract, one-active-run enforcement, isolation, restart reconciliation and explicit interrupted state. Preserve the existing native agent order, dependency pins, single-current-image Critic contract, and exact image contracts.
+Phase 08 was squash-merged at 111f833ac20e9a4571a6d17f95853bc2535de52f and its post-merge CI passed. Phase 09 [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) is owner-authorized for closure after final review and passing CI. Verify the exact review head and main merge status on GitHub, then start Phase 10 backend validation from the merged main. Cover local TCP/HTTP and SSE integration, failure paths and real-model evidence as scoped in the roadmap; preserve course pins, native loop, image contracts and independent CLI. Replace the exposed credential before further live requests. No frontend or Docker work until their planned phases.
 
 ## Standing decisions
 Local-only Docker Compose (two containers, React/Vite and FastAPI/Uvicorn), no Nginx or production services; modular monolith and lightweight Clean Architecture; ADK Generator–Critic loop; 200x200 real PNG input to both agents; Critic-only early stop or 30 rounds. REST/SSE, SQLite plus local files, Figma after backend. uv and Ruff; short-lived branches, reviewed PRs and CI; graphical diagrams in Markdown; minimize Codex usage; retain required requirements.txt. Full decisions: [ADR index](decisions/README.md).
 
 ## Blockers and pending validation
 
-Engineering readiness and final P0 delivery are distinct gates. The historical robot bundle plus deterministic tests can support progression to Phase 08 after green CI and owner-approved merge. Final-current-source live evidence on the delivery revision remains open. The curated run is internally verified, visibly improves and is source-matched to revision `8868b37`; later batch/coordinate compatibility deltas have deterministic replay coverage instead of another paid run. The new strict assignment metadata is absent from the historical bundle, so do not rewrite it or claim final acceptance. The final live run must pass both --require-current-source and --require-assignment and visual inspection. The exposed API key still requires replacement by its issuer/owner; no secret is tracked in Git. No model calls run in CI. SQLite storage and crash/restart reconciliation are implemented in the Phase 08 branch; web concurrency, SSE streaming and Docker networking remain later phases. Keep expected third-party warnings visible and course pins unchanged. Main branch protection remains disabled; manually enforce review and passing checks. Mermaid presence is checked, not rendered syntax.
+Engineering readiness and final P0 delivery are distinct gates. The historical robot bundle plus deterministic tests supported progression through Phase 08 and Phase 09 engineering work. Final-current-source live evidence on the delivery revision remains open. The curated run is internally verified, visibly improves and is source-matched to revision `8868b37`; later batch/coordinate compatibility deltas have deterministic replay coverage instead of another paid run. The new strict assignment metadata is absent from the historical bundle, so do not rewrite it or claim final acceptance. The final live run must pass both --require-current-source and --require-assignment and visual inspection. The exposed API key still requires replacement by its issuer/owner; no secret is tracked in Git. No model calls run in CI. SQLite storage, crash/restart reconciliation, web concurrency and SSE streaming are implemented; Phase 10 backend validation and Docker networking remain open. Keep expected third-party warnings visible and course pins unchanged. Main branch protection remains disabled; manually enforce review and passing checks. Mermaid presence is checked, not rendered syntax.
 
 ## New chat / agent recovery
 1. Open repository using connected GitHub access. Read root [AGENTS.md](../AGENTS.md) and this file.
@@ -71,7 +73,7 @@ Owner-provided running checkpoint 22da558be13345c689cea8dcbe545ea7: 28 prepared 
 
 [PR #10](https://github.com/Aliz-f/agentic-painter/pull/10) is owner-authorized for squash merge after final consistency review and green CI. [431-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47642298440) passed both uv versions with 431 tests and 72 warnings per job, plus historical robot evidence verification. The final closure change is documentation-only; GitHub final-head CI and merge status are authoritative. Engineering readiness is satisfied by the existing verified historical robot evidence, regression coverage and observed live recovery; final-current-source live completion, strict assignment verification and manual image inspection remain delivery requirements. No new provider calls or Phase 08 implementation.
 
-## Phase 08 — Persistence and events (active)
+## Phase 08 — Persistence and events (merged)
 
 [PR #10](https://github.com/Aliz-f/agentic-painter/pull/10) merged at `1a0d729f6da472d2091a9bb6bab6a61822f09d4a` after [431-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47645004268) (72 warnings on each uv version). Main-specific workflow runs were not returned by the connector at Phase 08 start; the tested pre-merge head is the verified baseline.
 
@@ -83,8 +85,10 @@ Final Phase 08 review: [451-test CI](https://github.com/Aliz-f/agentic-painter/a
 
 Final Phase 08 closure: [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250) passed all three jobs, with 458 tests and 81 warnings on each uv version, 63 formatted Python files, locked dependencies/export and historical evidence verification. The one formatting difference in the review fix was corrected. All 27 new Phase 08 regression cases pass. Owner reported satisfactory local validation and authorized merge after final review. No unresolved review threads or additional blocking implementation defects were identified. This last commit is documentation-only; verify its CI and merge status on GitHub before Phase 09. The new original live evidence bundle/database has not been independently inspected; final-current-source live acceptance and visual review remain delivery requirements. No new dependencies, schema migrations, model requests or Phase 09 implementation.
 
-## Phase 09 — REST/SSE and export (active)
+## Phase 09 — REST/SSE and export (closure)
 
 [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs.
 
 [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12), branch `feat/phase-09-api`: all documented REST endpoints, independent background RunTaskOwner, shared store and active-run conflict, lifespan startup reconciliation and shutdown interruption, durable cursor SSE windows/heartbeats/reconnect/terminal drain, exact PNG reads, canonical conversation/metrics and allowlisted ZIP export. FastAPI 0.165.1, Pydantic 2.14.4 and Uvicorn 0.55.0 are explicit runtime requirements; HTTPX 0.29.0 explicit dev dependency, all previously resolved. Existing course pins and other resolved versions unchanged; uv lock checks passed, generated requirements annotation diff applied. Initial Ruff differences corrected. API tests mock provider only, use native ADK and real store. Initial [476-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658036786) and documentation-head CI passed all jobs, with 476 tests and 87 warnings per uv version, 71 formatted Python files, dependency checks and historical evidence verification. Added four focused cases for multi-window event delivery during commits, shutdown before the task coroutine starts, ASGI live disconnect, and OpenAPI binary/SSE content types. The initial final test revision identified one Ruff formatting difference; corrected. Final-head CI required for owner review. No new provider requests, frontend, Docker or Phase 10 integration/live validation. Owner review/merge required. See [API](API.md) and [TESTING.md](TESTING.md).
+
+Final Phase 09 review: [480-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658732226) passed both uv versions (480 tests, 88 warnings each, 71 formatted Python files, locked dependencies/export and historical evidence verification). Owner reported satisfactory local validation and authorized merge after findings are fixed and checks pass. Review adds consistent SQLite read snapshots for metrics and export, terminal export change rejection coverage, local browser origin/fetch-metadata and Host guards, no-store responses, and corresponding regression tests. No agent, prompt, schema or dependency changes. Final review-head CI is the merge gate; GitHub records authoritative merge state. Local outputs were not independently inspected; final-source live assignment evidence and visual inspection remain delivery requirements.
