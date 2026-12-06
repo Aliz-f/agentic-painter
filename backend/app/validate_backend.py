@@ -166,6 +166,12 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
             and metrics["model_requests_prepared"] == verified["model_requests"],
             "API metrics disagree with verified evidence.",
         )
+        if run["summary"].get("transport_evidence_version"):
+            for key in ("provider_attempts", "provider_retries", "provider_errors"):
+                require(
+                    metrics[key] == run["summary"][key],
+                    "API transport counters disagree with verified evidence.",
+                )
         require(get_json(base) == run, "Run changed during validation.")
     return {"verified": True, "run_id": run_id, "events": len(events), **verified}
 

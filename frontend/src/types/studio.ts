@@ -39,7 +39,7 @@ export interface StartRunRequest {
 export type CriticDecision = "STOP" | "CONTINUE";
 
 export interface CriticFeedback {
-  score: number;
+  score: number | null;
   decision: CriticDecision;
   strengths: string[];
   issues: string[];

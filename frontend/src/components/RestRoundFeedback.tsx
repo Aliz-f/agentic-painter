@@ -23,7 +23,7 @@ export function RestRoundFeedback({ round, loading, error, projection, connectio
       <p className="eyebrow">{round ? `SELECTED ROUND · ${String(round.number).padStart(2,"0")}` : "SELECTED ROUND"}</p>
       {loading ? <p role="status">Loading selected round…</p> : error ? <p role="alert">{error}</p> :
       feedback ? <>
-        <div className={`score-decision ${feedback.decision === "STOP" ? "stop" : "continue"}`}><strong>{feedback.score} / 10</strong><span>{feedback.decision}</span></div>
+        <div className={`score-decision ${feedback.decision === "STOP" ? "stop" : "continue"}`}><strong>{feedback.score===null?"Not scored":`${feedback.score} / 10`}</strong><span>{feedback.decision}</span></div>
         <p className="subjective-note">Subjective Critic evaluation · recorded review</p>
         <div className="divider"/>
         {([["Strengths",feedback.strengths],["Issues",feedback.issues],["Suggestions",feedback.suggestions]] as const).map(([label,items]) =>

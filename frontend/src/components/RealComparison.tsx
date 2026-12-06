@@ -14,7 +14,7 @@ function CompareSnapshot({id,listed,revision,checks,onVerified}:{id:string;liste
   return <>
     {state.kind==="error"?<div className="comparison-preview"><p role="alert">{state.error.message}</p><button type="button" className="secondary-button" onClick={()=>void refresh()}>Retry metadata</button></div>:
       !round?<div className="comparison-preview"><p role="status">Loading round metadata…</p></div>:<SavedRoundImage round={round} onVerified={onVerified} blocked={checks[imageIdentity(round)]===false}/>}
-    <p className="comparison-summary">Score: {score===null?"Unavailable":`${score}/10`} · {score===null?(round?.status==="incomplete"?"Incomplete review":"Review unavailable or pending"):round?.feedback?.decision}</p>
+    <p className="comparison-summary">Score: {score===null?"Unavailable":`${score}/10`} · {round?.status==="reviewed"&&round.feedback&&checks[imageIdentity(round)]!==false?round.feedback.decision:round?.status==="incomplete"?"Incomplete review":"Review unavailable or pending"}</p>
   </>;
 }
 export function RealComparison({id,rounds,affected,pair,onPair,onClose,revision,checks,onVerified}:{id:string;rounds:SavedRound[];affected:readonly number[];pair:[number,number];onPair:(pair:[number,number])=>void;onClose:()=>void;revision:number;checks:Readonly<Record<string,boolean>>;onVerified:(identity:string,valid:boolean)=>void}){

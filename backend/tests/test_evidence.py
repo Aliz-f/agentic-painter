@@ -62,6 +62,8 @@ def test_evidence_verifier_cli(completed, capsys):
         "sequence",
         "decision",
         "extra_png",
+        "transport_counter",
+        "transport_attempt",
     ],
 )
 def test_reject_inconsistent_bundle(completed, corruption):
@@ -79,6 +81,11 @@ def test_reject_inconsistent_bundle(completed, corruption):
         data = json.loads(path.read_text())
         data["stop_reason"] = "max_rounds"
         path.write_text(json.dumps(data))
+    elif corruption == "transport_counter":
+        path = completed / "summary.json"
+        data = json.loads(path.read_text())
+        data["provider_attempts"] += 1
+        path.write_text(json.dumps(data))
     elif corruption == "extra_png":
         (completed / "round_003.png").write_bytes((completed / "round_001.png").read_bytes())
     else:
@@ -86,6 +93,9 @@ def test_reject_inconsistent_bundle(completed, corruption):
         events = [json.loads(line) for line in path.read_text().splitlines()]
         if corruption == "sequence":
             events[-1]["sequence"] += 1
+        elif corruption == "transport_attempt":
+            attempt = next(e for e in events if e["kind"] == "model_attempt")
+            attempt["attempt"] = 2
         else:
             critic = next(
                 e

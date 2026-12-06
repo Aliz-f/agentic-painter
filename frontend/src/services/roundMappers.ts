@@ -33,7 +33,7 @@ export const roundImagePath = (id: string, n: number) => `/api/v1/runs/${id}/rou
 function decodeReview(value: unknown): CriticReviewDto {
   const r = obj(value);
   if (!isRoundNumber(r.round_number) || (r.decision !== "STOP" && r.decision !== "CONTINUE")) throw protocolError();
-  return { round_number: r.round_number, decision: r.decision, score: score(r.score),
+  return { round_number: r.round_number, decision: r.decision, score: r.score === null ? null : score(r.score),
     strengths: strings(r.strengths), issues: strings(r.issues), suggestions: strings(r.suggestions),
     rationale: str(r.rationale), image_sha256: digest(r.image_sha256) };
 }
@@ -54,7 +54,7 @@ export function decodeRound(value: unknown): RoundDto {
       url !== (imagePath !== null && status !== "error" ? roundImagePath(r.run_id,r.round_number) : null)) throw protocolError();
   if (feedback !== null && (feedback.round_number !== r.round_number || feedback.image_sha256 !== imageHash ||
       feedback.score !== criticScore || reviewPath === null)) throw protocolError();
-  if ((feedback === null) !== (criticScore === null) || (feedback === null) !== (reviewPath === null)) throw protocolError();
+  if ((feedback === null && criticScore !== null) || (feedback === null) !== (reviewPath === null)) throw protocolError();
   if (status === "reviewed" && (feedback === null || url === null)) throw protocolError();
   if (status === "snapshot_saved" && (url === null || feedback !== null)) throw protocolError();
   if (status === "pending" && (imagePath !== null || feedback !== null)) throw protocolError();
@@ -99,7 +99,7 @@ export function chooseRound(rounds: SavedRound[], manual: number | null): number
 }
 export function roundLabel(r: SavedRound): string {
   if (r.status === "error") return "Artifact unavailable";
-  if (r.feedback) return `${r.feedback.score}/10 · ${r.feedback.decision}`;
+  if (r.feedback) return `${r.feedback.score === null ? "Not scored" : r.feedback.score + "/10"} · ${r.feedback.decision}`;
   if (r.status === "incomplete") return r.imageUrl ? "Saved · incomplete" : "Incomplete · no image";
   if (r.status === "snapshot_saved") return "Saved · review pending";
   return "Pending";

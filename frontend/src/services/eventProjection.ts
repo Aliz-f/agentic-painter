@@ -31,8 +31,12 @@ const terminalLabels:Record<string,string>={
  stalled_refinement:"Repeated reviewed image hashes without Critic approval.",
  cancelled_by_user:"User interruption; existing evidence is retained.",
  cancelled:"Execution cancelled; check local server or shutdown.",
+ model_malformed_function_call:"Model returned malformed tool-call JSON.",
+ model_token_limit:"Model response reached its output token limit.",
+ model_response_error:"ADK could not process the model response.",
  process_restart:"Execution interrupted by process restart."
 };
+const retryLabels:Record<string,string>={not_retryable:"Not retryable.",retry_limit:"Retry limit exhausted.",attempt_budget:"Run attempt budget exhausted.",deadline_budget:"Insufficient remaining deadline.",streaming_not_retried:"Streaming responses are not retried."};
 const knownFailure=(v:unknown)=>typeof v==="string"&&Object.prototype.hasOwnProperty.call(failureLabels,v)?failureLabels[v]:"Model transport failed.";
 export function applyEvent(previous:EventProjection,e:RunEvent):EventProjection{
   const next={...previous,cursor:e.id};let message=Object.prototype.hasOwnProperty.call(labels,e.type)?labels[e.type]:"Unrecognized recorded event";
@@ -67,7 +71,7 @@ export function applyEvent(previous:EventProjection,e:RunEvent):EventProjection{
         const retry=p.retrying===true&&validSeconds(p.retry_delay_seconds);
         next.lastModelError=reason;
         next.activeModel=retry?{...active,backoff:true}:null;
-        message=reason+(retry?` Retry in ${p.retry_delay_seconds}s.`:" No further retry.");
+        message=reason+(retry?` Retry in ${p.retry_delay_seconds}s.`:typeof p.retry_decision==="string"&&Object.prototype.hasOwnProperty.call(retryLabels,p.retry_decision)?` ${retryLabels[p.retry_decision]}`:" No further retry.");
         if(typeof p.http_status==="number"&&Number.isInteger(p.http_status)&&p.http_status>=400&&p.http_status<=599)message+=` HTTP ${p.http_status}.`;
       }
       if(validSeconds(p.elapsed_seconds))message+=` Attempt duration: ${p.elapsed_seconds}s.`;

@@ -9,7 +9,7 @@ def run_metrics(run, rounds, events):
     attempts = [e for e in events if e["kind"] == "model_attempt"]
     responses = [e for e in events if e["kind"] == "model_result"]
     # Old evidence predates attempt instrumentation. Do not invent historical counts.
-    measured = bool(attempts) or not requests
+    measured = bool(summary.get("transport_evidence_version")) or bool(attempts) or not requests
     usage = [e for e in events if e["kind"] == "usage"]
     painter_turns = [e for e in events if e["kind"] == "turn_end" and e.get("author") == "painter"]
     return {

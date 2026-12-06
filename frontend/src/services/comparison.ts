@@ -19,7 +19,7 @@ export interface ScorePoint {number:number;score:number|null;decision:"STOP"|"CO
 export function scorePoints(id:string,rounds:readonly SavedRound[],affected:readonly number[]=[]):ScorePoint[]{
   return rounds.filter(r=>r.runId===id&&isRoundNumber(r.number)).slice().sort((a,b)=>a.number-b.number).map(r=>{
     const score=scoreFor(id,r,affected);
-    return {number:r.number,score,decision:score===null?null:r.feedback!.decision,
+    return {number:r.number,score,decision:comparable(id,r,affected)&&r.status==="reviewed"&&r.reviewSha256&&/^[a-f0-9]{64}$/.test(r.reviewSha256)&&(score!==null||r.feedback?.score===null)?r.feedback!.decision:null,
       label:score!==null?"Reviewed":r.status==="error"||affected.includes(r.number)?"Artifact unavailable":
         r.status==="incomplete"?"Incomplete":r.status==="pending"?"Pending":r.status==="snapshot_saved"?"Review pending":"Score unavailable"};
   });

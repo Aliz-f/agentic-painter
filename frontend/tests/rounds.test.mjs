@@ -96,3 +96,10 @@ test("STOP and zero scores are preserved as recorded, not inferred run success",
  const r=map({...reviewed(),critic_feedback:{...review,decision:"STOP",score:0},critic_score:0});
  assert.equal(r.feedback.score,0);assert.equal(r.feedback.decision,"STOP");assert.equal(roundLabel(r),"0/10 · STOP");
 });
+
+test("scoreless reviewed round keeps valid feedback and STOP decision",()=>{
+  const r=map({...reviewed(),critic_feedback:{...review,decision:"STOP",score:null},critic_score:null});
+  assert.equal(r.feedback.score,null);
+  assert.equal(r.feedback.decision,"STOP");
+  assert.equal(roundLabel(r),"Not scored · STOP");
+});
