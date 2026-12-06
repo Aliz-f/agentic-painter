@@ -26,4 +26,9 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - name: Build default REST application
+        run: npm run build
+      - name: Build explicit mock preview
+        env:
+          VITE_STUDIO_MODE: mock
+        run: npm run build -- --outDir dist/mock-preview

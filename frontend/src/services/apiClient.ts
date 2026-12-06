@@ -61,7 +61,12 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
       if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
       if (!response.ok) throw await httpError(response, start);
       if (response.status !== expected || !response.headers.get("content-type")?.toLowerCase().includes("application/json")) throw protocolError();
-      const value: unknown = await response.json();
+      let value: unknown;
+      try { value = await response.json(); }
+      catch (error) {
+        if (controller.signal.aborted) throw error;
+        throw protocolError();
+      }
       if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
       return decode(value);
     } catch (error) {

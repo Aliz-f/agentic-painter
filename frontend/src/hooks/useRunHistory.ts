@@ -6,6 +6,7 @@ import type { HistoryRun } from "../types/studio";
 
 const PAGE_SIZE = 50;
 interface HistoryState {
+  key: string;
   items: HistoryRun[];
   nextOffset: number;
   hasMore: boolean;
@@ -13,7 +14,7 @@ interface HistoryState {
   loaded: boolean;
   error: ApiError | null;
 }
-const initial: HistoryState = { items: [], nextOffset: 0, hasMore: false, loading: true, loaded: false, error: null };
+const initial: HistoryState = { key: "", items: [], nextOffset: 0, hasMore: false, loading: true, loaded: false, error: null };
 
 export function useRunHistory(refreshKey: string) {
   const [state, setState] = useState<HistoryState>(initial);
@@ -24,25 +25,26 @@ export function useRunHistory(refreshKey: string) {
     const controller = new AbortController();
     request.current = controller;
     const seq = ++generation.current;
-    setState(old => ({ ...old, loading: true, error: null }));
+    setState(old => ({ ...old, key: refreshKey, loaded: old.key === refreshKey && old.loaded, loading: true, error: null }));
     try {
       const page = await runService.getRuns({ limit: PAGE_SIZE, offset }, controller.signal);
       if (controller.signal.aborted || seq !== generation.current) return false;
-      setState(old => ({ ...mergeHistory(old.items, page, replace), loading: false, loaded: true, error: null }));
+      setState(old => ({ key: refreshKey, ...mergeHistory(old.items, page, replace), loading: false, loaded: true, error: null }));
       return true;
     } catch (error) {
       if (controller.signal.aborted || seq !== generation.current) return false;
       setState(old => ({ ...old, loading: false, error: error instanceof ApiError ? error : new ApiError("network", "Unable to read history.") }));
       return false;
     }
-  }, []);
+  }, [refreshKey]);
   const refresh = useCallback(() => load(0, true), [load]);
   useEffect(() => {
     void refresh();
     return () => { request.current?.abort(); generation.current++; };
   }, [refresh, refreshKey]);
   const loadMore = () => {
-    if (!state.loading && state.hasMore) void load(state.nextOffset, false);
+    if (state.key === refreshKey && !state.loading && state.hasMore) void load(state.nextOffset, false);
   };
-  return { ...state, refresh, loadMore };
+  const current = state.key === refreshKey ? state : { ...state, loaded: false, loading: true, error: null };
+  return { ...current, refresh, loadMore };
 }

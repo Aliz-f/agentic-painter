@@ -73,8 +73,14 @@ export function stopReasonLabel(reason: string | null): string | null {
     critic_approved: "Critic approved", max_rounds: "Round cap reached (not approval)",
     process_restart: "Process restart", artifact_integrity: "Artifact integrity failure",
     execution_error: "Execution error", shutdown: "Server shutdown",
+    cancelled: "Canceled by server shutdown or interruption", reservation_abandoned: "Reservation abandoned",
+    timeout: "Run time limit reached", provider_timeout: "Provider request timed out",
+    model_call_limit: "Model request limit reached", painter_request_timeout: "Painter request timed out",
+    critic_request_timeout: "Critic request timed out", painter_turn_timeout: "Painter turn timed out",
+    critic_turn_timeout: "Critic turn timed out",
   };
-  return Object.prototype.hasOwnProperty.call(labels, reason) ? labels[reason] : "Other recorded stop reason";
+  return Object.prototype.hasOwnProperty.call(labels, reason) ? labels[reason] :
+    /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(reason) ? `Recorded reason: ${reason}` : "Other recorded stop reason";
 }
 export function mapRunRow(dto: RunRowDto): HistoryRun {
   return {

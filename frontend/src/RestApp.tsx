@@ -94,6 +94,7 @@ export default function RestApp() {
     } catch (error) {
       const failure = error instanceof ApiError ? error : new ApiError("network", "Unable to confirm run creation.", null, true);
       if (failure.uncertainStart) {
+        writeStartMarker(markerStorage(), true);
         setUncertain(true);
         setRecoveryRead(false);
         setNotice("The start outcome is unknown. A run may have been allocated. Do not retry until you refresh and inspect history.");
