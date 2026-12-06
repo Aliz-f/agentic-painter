@@ -1,6 +1,6 @@
 # UI design — Phase 11 wireframe and high-fidelity review
 
-Status: owner-approved specification and wireframes; Phase 11.3 high-fidelity designs prepared for owner review. Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
+Status: owner-approved specification, wireframes and high-fidelity designs; Phase 11.4 freeze candidate, pending artwork resolution or explicit waiver and final-head CI. Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
 
 [Figma file](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f) in verified Education workspace. Creation accepted supplied folder ID; folder placement not independently confirmed.
 
@@ -67,3 +67,44 @@ Owner approved Phase 11.2 wireframes. Prior revision CI passed ([run 47670210099
 Design choices: restrained dark application shell, typographic AP mark, centered square snapshot viewport, separate status/connection labels, full-width mobile actions, dedicated inspector views and contextual terminal export. History and live events include explicitly illustrative fixtures. Historical example metadata is sourced from [curated robot portrait](../examples/robot-portrait/README.md), review_001.json, review_002.json and summary.json (6/CONTINUE, 10/STOP, 89.582s, 9 prepared requests, 2 reviewed rounds, 18 and 2 primitives). Historical run is not final-current-source evidence. Artwork transfer from repository via network was blocked by DNS resolution in the execution environment; actual PNGs remain in repository and design slots are explicitly labeled not embedded. No fabricated artwork or substitute model-generated art. Before freeze owner may insert original PNGs into preview slots or explicitly accept slot-only handoff. No new provider or Figma AI calls.
 
 Verification: rendered all 15 high-fidelity frames with Figma screenshots; corrected inconsistent illustrative history statuses/round counts and shortened round labels; corrected a score chart label overflow and re-rendered comparison. Final structural audit: 15 frames, 215 component instances, zero overflowing direct children of frames (1px tolerance); no image-filled nodes in these frames and fonts Inter/Roboto Mono. Screenshot checks were before final fixture-only text corrections on some desktop frames; comparison and responsive screens rendered after correction. Full final visual polish/asset review remains Phase 11.4. State board covers 12 key states, with additional specific HTTP states retained in Phase 11.2 board and specification. Runtime keyboard/focus, all tab interactions, accessibility and responsive behavior need Phase 12 verification. No functional prototype or code generated. Final design not frozen; await owner approval and Phase 11.4 checks before merge. No Phase 12 work started.
+
+## Phase 11.4 — Final review and freeze candidate (2026-12-06)
+
+Owner explicitly approved Phase 11.3 high-fidelity designs and authorized final review, but prohibited merge without separate authorization and prohibited Phase 12. Exact predecessor commit `54da0e0980a42de8b74d243eb80ebf6f37ef30e4` passed [CI run 47671172934](https://github.com/Aliz-f/agentic-painter/actions/runs/47671172934): Documentation, Backend (uv 0.10.0) and Backend (uv 0.13.13) all successful. Main remains `cbc217fa0e24b436b8209f951b7bf834ff545bc5`.
+
+### Visual review
+
+Reopened Figma and inspected the final state of all 15 high-fidelity frames using actual Figma screenshots, including all seven desktop screens after fixture corrections and all eight responsive/recovery frames. No further layout defect observed in this review at screenshot scale. The Phase 11.3 final geometry audit found zero overflowing direct children, 215 instances and a 320px reference; no visual nodes mutated in Phase 11.4, so that geometry evidence remains applicable. Historical PNG placeholders are intentionally still visible. Prior revised-color checks and selected contrast calculations remain applicable, not a full WCAG certification. Real interactions, browser reflow, full keyboard/focus and chart semantics require Phase 12. Figma folder placement remains unverified. No new Figma pages or paid generation.
+
+### Original artwork integrity and manual import gate
+
+Retrieved exact file bytes using GitHub base64 file retrieval at verified main, decoded without modifying the source, calculated SHA-256 and checked PNG signature/IHDR (200x200, 8-bit, RGB color type 2). Both hashes matched the existing historical review digests.
+
+| Source | Bytes | SHA-256 |
+|---|---:|---|
+| [round_001.png](https://github.com/Aliz-f/agentic-painter/blob/cbc217fa0e24b436b8209f951b7bf834ff545bc5/examples/robot-portrait/round_001.png) | 7157 | `0fea98f06e6205828efc7b6425ad1620a4e6c208cebefa95070ead61c9976331` |
+| [round_002.png](https://github.com/Aliz-f/agentic-painter/blob/cbc217fa0e24b436b8209f951b7bf834ff545bc5/examples/robot-portrait/round_002.png) | 7675 | `a26b479c753898f1ad611d716c8a1dd00b5f1b84a5f1f66bdf403e7112ceccbc` |
+
+Network retry failed: direct download of raw.githubusercontent.com returned curl exit 6 (could not resolve host); the execution environment also could not resolve www.figma.com. The Figma MCP asset-upload workflow requires HTTP POST of raw bytes to a supplied upload URL; no supported direct transfer path was available. No substitute artwork was generated. Inspected 12 target frames; all retain SOLID fills, not IMAGE fills.
+
+Minimal owner-assisted import: download the two original files using the pinned GitHub links above. In Figma select the exact [Round 01 desktop comparison slot](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-726) and [Round 02 desktop comparison slot](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-736), set each frame's Fill to Image and choose the matching PNG, using Fit. Keep the existing frame and its children; the assistant can check the image fills, reuse their Figma image hashes for the other slots, and hide the placeholder text after verifying the images. Do not alter source evidence or add these files to runtime defaults.
+
+| Round | All high-fidelity image targets |
+|---|---|
+| 01 | 13:726 (desktop compare), 15:376 (mobile compare) |
+| 02 | 13:224, 13:330, 13:434, 13:536, 13:736, 15:227, 15:279, 15:331, 15:384, 15:460 |
+
+When the images are in Figma, verify source identity to the extent supported (image metadata/bytes if exposed, visual comparison otherwise); apply identical square-aspect image fills without cropping, hide placeholder text, retain accessible round labels outside the image, update comparison footer and re-render all affected screens. If owner explicitly accepts slot-only handoff, document that waiver instead. Historical paintings are design examples, not current-source delivery evidence. The UI implementation must retrieve actual saved snapshots from the backend, never ship these sample images as runtime outputs.
+
+### Freeze and merge gate
+
+- [x] Owner approved frontend scope, wireframes, and high-fidelity layout.
+- [x] Design hierarchy, responsive references, comparison/chart and states reviewed.
+- [x] Original source PNG hashes verified.
+- [ ] PNGs embedded and verified, or explicit owner acceptance of slot-only handoff.
+- [ ] CI successful at exact final documentation/design handoff commit.
+- [ ] Final freeze recorded and owner separately authorizes squash merge.
+- [ ] Verify post-merge main CI before closing Phase 11.
+- [ ] Phase 12 separately authorized; do not start now.
+
+The layout is an approved freeze candidate, not an unconditional final freeze. Do not mark the artwork gate or final-head CI as complete without evidence. Figma remains editable; documentation freeze means agreed handoff, not disabling owner editing.
