@@ -17,6 +17,7 @@ export function LiveActivity({projection,connection,runActive}:{projection:Event
   },[active?.number,active?.agent,connection.status]);
   const elapsed=active?Math.max(0,Math.floor((now-Date.parse(active.startedAt))/1000)):0;
   const left=active?Math.max(0,Math.ceil(active.timeout-elapsed)):0;
+  const attemptElapsed=active?.attemptStartedAt?Math.max(0,Math.floor((now-Date.parse(active.attemptStartedAt))/1000)):0;
   const page=useRecordPage(projection.records,15);
   const rows=page.rows;
   return <div className="activity-panel">
@@ -28,6 +29,7 @@ export function LiveActivity({projection,connection,runActive}:{projection:Event
       <p>{connection.status!=="connected"?"Last recorded request — connection not live":active.backoff?"Retry backoff":active.attempt?"Waiting for provider response":"Request prepared"}</p>
       <p>Attempt {active.attempt||"not started"} / {active.maxAttempts} · Effective request budget {Math.ceil(active.timeout)}s</p>
       {connection.status==="connected"&&<><p>Elapsed ≈ {elapsed}s · Remaining ≈ {left}s</p><progress aria-label="Estimated request time used" max={Math.max(1,active.timeout)} value={Math.min(elapsed,active.timeout)}/></>}
+      {!active.backoff&&active.attemptTimeout!==undefined&&connection.status==="connected"&&<p>Current attempt ≈ {attemptElapsed}s / {Math.ceil(active.attemptTimeout)}s</p>}
       <p className="journal-note">Estimate from recorded event time, including retry delays. The backend enforces the deadline.</p>
     </section>}
     {projection.lastModelResponseSeconds!==null&&<p className="journal-note">Last recorded provider response: {projection.lastModelResponseSeconds}s.</p>}

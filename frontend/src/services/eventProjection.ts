@@ -1,7 +1,7 @@
 import type {RunEvent} from "./eventStream.ts";
 import {isRoundNumber} from "./roundMappers.ts";
 export interface ActivityRecord {id:string;type:string;roundNumber:number|null;timestamp:string;agent:"painter"|"critic"|"system";message:string}
-export interface ActiveModelRequest {number:number;agent:"painter"|"critic";roundNumber:number|null;startedAt:string;timeout:number;attempt:number;maxAttempts:number;backoff:boolean}
+export interface ActiveModelRequest {number:number;agent:"painter"|"critic";roundNumber:number|null;startedAt:string;timeout:number;attempt:number;maxAttempts:number;backoff:boolean;attemptStartedAt?:string;attemptTimeout?:number}
 export interface EventProjection {activeModel:ActiveModelRequest|null;lastModelResponseSeconds:number|null;lastModelError:string|null;terminalDiagnostic:string|null;records:ActivityRecord[];cursor:string;painter:string;critic:string;affectedRounds:number[];terminal:"completed"|"failed"|"interrupted"|null}
 export const emptyProjection=():EventProjection=>({activeModel:null,lastModelResponseSeconds:null,lastModelError:null,terminalDiagnostic:null,records:[],cursor:"0",painter:"No recorded stage",critic:"No recorded stage",affectedRounds:[],terminal:null});
 const labels:Record<string,string>={"run.started":"Run started","round.started":"Round started","painter.started":"Painter started","tool.called":"Tool called","tool.completed":"Tool completed","canvas.updated":"Saved PNG committed","painter.completed":"Painter turn completed","critic.started":"Critic started","critic.feedback":"Critic feedback committed","critic.completed":"Critic turn completed","round.completed":"Round completed","run.completed":"Run completed","run.failed":"Run failed","run.interrupted":"Run interrupted","model.requested":"Model request prepared","model.attempt":"Provider attempt started","model.result":"Provider attempt ended","agent.message":"Visible agent message recorded","painter.handoff":"Painter handoff recorded","model.usage":"Model usage report recorded"};
@@ -58,7 +58,7 @@ export function applyEvent(previous:EventProjection,e:RunEvent):EventProjection{
   if(active&&e.agent===active.agent&&e.payload.number===active.number){
     const p=e.payload;
     if(e.type==="model.attempt"&&validCount(p.attempt,active.maxAttempts)){
-      next.activeModel={...active,attempt:p.attempt,backoff:false};
+      next.activeModel={...active,attempt:p.attempt,backoff:false,attemptStartedAt:e.timestamp,attemptTimeout:validSeconds(p.attempt_timeout_seconds)?p.attempt_timeout_seconds:undefined};
       message+=` · request #${active.number} · attempt ${p.attempt}/${active.maxAttempts}`;
     }
     if(e.type==="model.result"&&p.attempt===active.attempt&&validCount(p.attempt,active.maxAttempts)){

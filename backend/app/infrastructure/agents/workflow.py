@@ -333,7 +333,7 @@ class AdkPaintingEngine:
             emit(kind, author=author, number=requests, **payload)
 
         def prepare(llm_request, author, png, *, prior_history_chars=None):
-            nonlocal requests, turn_requests, last_model_started, critic_requests
+            nonlocal requests, turn_requests, last_model_started, critic_requests, active_attempt
             if provider_attempts >= request.max_llm_calls:
                 raise WorkflowLimitError("model_call_limit")
             before_chars = history_text_chars(llm_request.contents)
@@ -356,6 +356,7 @@ class AdkPaintingEngine:
             if author == CRITIC_NAME:
                 critic_requests += 1
             last_model_started = monotonic()
+            active_attempt = None
             arm_watchdog(author)
             emit(
                 "model_request",

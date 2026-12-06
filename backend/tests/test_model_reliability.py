@@ -205,3 +205,25 @@ def test_slow_first_attempt_is_retried_with_remaining_logical_budget(monkeypatch
     assert calls[0]["timeout"] == 1
     assert events[1][1]["failure_kind"] == "provider_timeout"
     assert events[1][1]["retrying"]
+
+
+def test_painter_retry_preserves_final_attempt_for_critic(monkeypatch):
+    calls = []
+    events = []
+
+    async def fail(self, **kwargs):
+        calls.append(kwargs)
+        raise TimeoutError("PRIVATE")
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", fail)
+    client = ReliableLiteLLMClient(
+        RunRequest(),
+        lambda: 60,
+        lambda: 2 - len(calls),
+        lambda kind, **payload: events.append((kind, payload)),
+        reserve_attempts=1,
+    )
+    with pytest.raises(TimeoutError):
+        asyncio.run(client.acompletion("model", [], []))
+    assert len(calls) == 1
+    assert events[-1][1]["retry_decision"] == "attempt_budget"
