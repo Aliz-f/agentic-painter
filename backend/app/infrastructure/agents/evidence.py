@@ -156,6 +156,18 @@ def _verify_run(path, manifest, pending_completion, require_current_source, requ
         conversation == [event for event in events if event["kind"] in CONVERSATION_KINDS],
         "Conversation does not match the visible event trace.",
     )
+    # Bind the reported task to the original visible request, not just the reviews.
+    user_messages = [
+        event for event in events if event["kind"] == "message" and event["author"] == "user"
+    ]
+    require(
+        len(user_messages) == 1
+        and user_messages[0] == events[0]
+        and user_messages[0]["round_number"] == 0
+        and user_messages[0]["subject"] == manifest["subject"]
+        and user_messages[0]["style"] == manifest["style"],
+        "Original user task disagrees with summary.",
+    )
     starts = [event for event in events if event["kind"] == "turn_start"]
     require(
         [(event["round_number"], event["author"]) for event in starts]
@@ -246,6 +258,11 @@ def _verify_run(path, manifest, pending_completion, require_current_source, requ
             and len(critic_requests) == item["critic_model_requests"] > 0,
             f"Round {n}: model request counts do not match.",
         )
+        if previous_hash is not None:
+            require(
+                painter_requests[0]["image_sha256"] == previous_hash,
+                f"Round {n}: Painter did not start from the previous reviewed image.",
+            )
         require(
             all(
                 painter_start["sequence"] < event["sequence"] < snapshot_event["sequence"]

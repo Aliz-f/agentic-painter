@@ -193,3 +193,30 @@ def test_provenance_does_not_record_arbitrary_endpoint_secrets():
     assert recorded["api_base"] is None
     assert "private" not in json.dumps(recorded)
     assert "secret" not in json.dumps(recorded)
+
+
+@pytest.mark.parametrize("field", ["subject", "style"])
+def test_verifier_rejects_task_changed_in_summary(completed, field):
+    path = completed / "summary.json"
+    manifest = json.loads(path.read_text())
+    manifest[field] = "Different task"
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(EvidenceError, match="Original user task"):
+        verify_run(completed)
+
+
+def test_verifier_rejects_refinement_starting_from_wrong_image(completed):
+    path = completed / "events.jsonl"
+    entries = [json.loads(line) for line in path.read_text().splitlines()]
+    first_refinement = next(
+        entry
+        for entry in entries
+        if entry["kind"] == "model_request"
+        and entry["author"] == "painter"
+        and entry["round_number"] == 2
+        and entry["turn_request"] == 1
+    )
+    first_refinement["image_sha256"] = "0" * 64
+    path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+    with pytest.raises(EvidenceError, match="Painter did not start from the previous reviewed image"):
+        verify_run(completed)
