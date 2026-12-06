@@ -16,19 +16,22 @@ class RunRequest:
     subject: str = DEFAULT_SUBJECT
     style: str = ""
     max_llm_calls: int = 900
-    timeout_seconds: int = 3600
+    timeout_seconds: int = 7200
     enable_batch: bool = True
     max_painter_calls: int = 12
     max_refinement_calls: int = 8
     max_critic_calls: int = 5
-    painter_turn_seconds: int = 300
-    refinement_turn_seconds: int = 180
-    critic_turn_seconds: int = 150
-    model_request_seconds: int = 150
+    painter_turn_seconds: int = 600
+    refinement_turn_seconds: int = 480
+    critic_turn_seconds: int = 360
+    model_request_seconds: int = 300
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50
     max_refinement_change: float = 0.35
+    max_model_retries: int = 2
+    model_retry_backoff_seconds: int = 2
+    model_attempt_seconds: int = 300
 
     def __post_init__(self):
         if not isinstance(self.subject, str) or not self.subject.strip():
@@ -58,6 +61,18 @@ class RunRequest:
             or not 0 < self.max_refinement_change <= 1
         ):
             raise ValueError("Invalid refinement pixel change fraction.")
+        if type(self.max_model_retries) is not int or not 0 <= self.max_model_retries <= 2:
+            raise ValueError("Invalid model retry count (0..2).")
+        if (
+            type(self.model_retry_backoff_seconds) is not int
+            or not 1 <= self.model_retry_backoff_seconds <= 30
+        ):
+            raise ValueError("Invalid retry backoff (1..30 seconds).")
+        if (
+            type(self.model_attempt_seconds) is not int
+            or not 1 <= self.model_attempt_seconds <= 600
+        ):
+            raise ValueError("Invalid model attempt timeout (1..600 seconds).")
         if type(self.enable_batch) is not bool:
             raise ValueError("enable_batch must be boolean.")
 

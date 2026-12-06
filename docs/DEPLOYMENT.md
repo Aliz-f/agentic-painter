@@ -73,3 +73,29 @@ If these fail with VPN active, compare host DNS/routing with container routing; 
 ## Validation
 
 CI runs [Compose smoke test](../scripts/compose_smoke.py) on a fresh empty isolated temporary store. After container startup, a separate local test-only backend seeds the shared store using offline model responses. The Compose proxy must deliver the first live Critic review before the test releases the next model turn, then replay identical durable events after completion. It checks container health, exact host exposure, runtime dependency pins, source provenance, REST/SSE, original artifact downloads, no-key behavior and persistence across down/up. Do not run the smoke test against your own data directory. The test harness assumes a free local port 5173 and Linux Docker Engine. No live model call is made; real VPN/model connectivity and final assignment evidence remain owner-side delivery requirements. Base images use explicit major/minor OS tags and pinned uv; dependency locks are exact, but base image tags may receive security updates rather than being digest-pinned.
+
+## Execution settings (Phase 13.1)
+
+The root `.env` and exported environment configure the CLI and web API. Explicit CLI flags override their matching settings; exported variables override the file; unset values use domain defaults. Compose forwards every setting below to the backend only. Recreate the backend after changes; the API takes a configuration snapshot at startup, and invalid settings disable starts without removing read-only access. The 30-round cap, course model and image requirements remain unchanged. The run-wide and per-turn budgets still interrupt or hand off according to existing policy.
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `MAX_LLM_CALLS` | 900 | max llm calls |
+| `RUN_TIMEOUT_SECONDS` | 7200 | timeout seconds |
+| `ENABLE_BATCH` | true | enable batch |
+| `MAX_PAINTER_CALLS` | 12 | max painter calls |
+| `MAX_REFINEMENT_CALLS` | 8 | max refinement calls |
+| `MAX_CRITIC_CALLS` | 5 | max critic calls |
+| `PAINTER_TURN_SECONDS` | 600 | painter turn seconds |
+| `REFINEMENT_TURN_SECONDS` | 480 | refinement turn seconds |
+| `CRITIC_TURN_SECONDS` | 360 | critic turn seconds |
+| `MODEL_REQUEST_SECONDS` | 300 | model request seconds |
+| `MAX_PAINTER_TOOLS` | 80 | max painter tools |
+| `MAX_PAINTER_PRIMITIVES` | 100 | max painter primitives |
+| `MAX_REFINEMENT_PRIMITIVES` | 50 | max refinement primitives |
+| `MAX_REFINEMENT_CHANGE` | 0.35 | max refinement change |
+| `MAX_MODEL_RETRIES` | 2 | max model retries |
+| `MODEL_RETRY_BACKOFF_SECONDS` | 2 | model retry backoff seconds |
+| `MODEL_ATTEMPT_SECONDS` | 300 | model attempt seconds |
+
+Timeouts are seconds. Retry settings bound the transport work, not the native agent loop. See the Phase 13.1 specification for retry semantics and validation.
