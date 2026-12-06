@@ -21,6 +21,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.13"
+      - name: Test startup console message and failure propagation
+        run: python scripts/test_startup.py
       - name: Locked offline test harness
         working-directory: backend
         run: uv sync --locked

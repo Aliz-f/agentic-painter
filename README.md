@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose provides a local two-container deployment.
 
-**Status:** Phases 00–12 merged and closed. Phase 13 Docker Compose deployment is in final verification on [PR #16](https://github.com/Aliz-f/agentic-painter/pull/16). Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–13 merged and closed. Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -26,11 +26,10 @@ From the repository root, stop old native processes and run:
 ```sh
 mkdir -p data
 test -f .env || cp .env.example .env
-export PAINTER_UID="$(id -u)" PAINTER_GID="$(id -g)"
-docker compose up --build -d --wait
+sh scripts/start.sh
 ```
 
-Open http://127.0.0.1:5173. The backend is internal; existing `./data` history persists. Leave the key blank for read-only history or configure a valid replacement in the ignored `.env` and connect to university VPN before generating. `docker compose down` stops the app without deleting host data. See [deployment guide](docs/DEPLOYMENT.md) for CLI, health checks, ownership, VPN diagnostics and evidence validation.
+The startup command prints the browser and API addresses after both containers are healthy. Open http://127.0.0.1:5173. The backend is internal; existing `./data` history persists. Leave the key blank for read-only history or configure a valid replacement in the ignored `.env` and connect to university VPN before generating. `docker compose down` stops the app without deleting host data. See [deployment guide](docs/DEPLOYMENT.md) for CLI, health checks, ownership, VPN diagnostics and evidence validation.
 
 ## Local web interface (without Docker)
 

@@ -55,7 +55,19 @@ def main():
         assert not services["backend"]["environment"]["LEHMUS_API_KEY"]
         assert services["backend"]["volumes"][0]["source"] == str(data)
         try:
-            compose("up", "--build", "-d", "--wait", "--wait-timeout", "120")
+            startup = subprocess.run(
+                ["sh", str(ROOT / "scripts/start.sh")],
+                cwd=ROOT,
+                env=dict(env, COMPOSE_PROJECT_NAME="painter-phase13-smoke",
+                         COMPOSE_ENV_FILES="/dev/null"),
+                check=True,
+                text=True,
+                stdout=subprocess.PIPE,
+            ).stdout
+            assert "Both containers are healthy." in startup
+            assert "http://127.0.0.1:5173/api/health" in startup
+            assert "http://backend:8000 (not published to host)" in startup
+            print(startup, end="")
             for service in ("backend", "frontend"):
                 container = compose("ps", "-q", service, capture=True).strip()
                 info = json.loads(subprocess.check_output(

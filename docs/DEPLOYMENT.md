@@ -20,15 +20,13 @@ From repository root:
 mkdir -p data
 # Only create .env if it does not exist. Never overwrite an existing secret.
 test -f .env || cp .env.example .env
-export PAINTER_UID="$(id -u)"
-export PAINTER_GID="$(id -g)"
-docker compose up --build -d --wait
+sh scripts/start.sh
 docker compose ps
 ```
 
-Open http://127.0.0.1:5173. For reading history no API key is required; leave the key blank for read-only mode. To generate actual artwork, configure a valid replacement credential in the ignored root .env, connect to the campus network/VPN, and recreate the backend. Model defaults are the pinned course model and API base. Never paste secrets into commands or share docker inspect/config output containing them. Compose interpolation uses exported environment variables first. Only the backend gets these settings; no key is baked into images or passed to frontend. The frontend is served as a built application by Vite preview, used only for local deployment.
+The startup script sets host UID/GID defaults (export explicit overrides if needed), starts Compose with `--wait`, and prints browser/API addresses only on success. Direct `docker compose up --build -d --wait` remains available with the usual Compose output, but does not print the custom banner. Open http://127.0.0.1:5173. For reading history no API key is required; leave the key blank for read-only mode. To generate actual artwork, configure a valid replacement credential in the ignored root .env, connect to the campus network/VPN, and recreate the backend. Model defaults are the pinned course model and API base. Never paste secrets into commands or share docker inspect/config output containing them. Compose interpolation uses exported environment variables first. Only the backend gets these settings; no key is baked into images or passed to frontend. The frontend is served as a built application by Vite preview, used only for local deployment.
 
-The UID/GID override defaults to 1000:1000. On Linux set these to your host IDs as above; you may persist the non-secret values in .env. Do not run as root to bypass permission issues; fix ownership of your own data directory deliberately. The bind mount refuses to create a missing host path, preventing Docker from silently creating a root-owned data directory. On Docker Desktop check file-sharing permissions. Existing history is not migrated or copied: the default bind maps the same ./data directory to /app/data (database and runs). Optional PAINTER_DATA_DIR changes the complete store location, not only the PNG path.
+The UID/GID override defaults to 1000:1000. The startup script defaults to your current user IDs; for direct Compose use, export `PAINTER_UID` and `PAINTER_GID` to match your host IDs; you may persist the non-secret values in .env. Do not run as root to bypass permission issues; fix ownership of your own data directory deliberately. The bind mount refuses to create a missing host path, preventing Docker from silently creating a root-owned data directory. On Docker Desktop check file-sharing permissions. Existing history is not migrated or copied: the default bind maps the same ./data directory to /app/data (database and runs). Optional PAINTER_DATA_DIR changes the complete store location, not only the PNG path.
 
 ## Operations
 
