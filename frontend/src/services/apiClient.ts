@@ -50,18 +50,20 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
     options.signal?.addEventListener("abort", cancel, { once: true });
     if (options.signal?.aborted) controller.abort();
     const timer = setTimeout(cancel, timeoutMs);
+    const cancellationError = () => new ApiError(options.signal?.aborted ? "aborted" : "network",
+      options.signal?.aborted ? "Request canceled." : "Local request timed out.", null, start);
     try {
-      if (controller.signal.aborted) throw new ApiError(options.signal?.aborted ? "aborted" : "network", options.signal?.aborted ? "Request canceled." : "Local request timed out.", null, start);
+      if (controller.signal.aborted) throw cancellationError();
       const response = await fetcher(path, {
         method: start ? "POST" : "GET",
         headers: start ? { Accept: accept, "Content-Type": "application/json" } : { Accept: accept },
         ...(start ? { body: JSON.stringify(options.body) } : {}),
         credentials: "same-origin", cache: "no-store", redirect: "error", signal: controller.signal,
       });
-      if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
+      if (controller.signal.aborted) throw cancellationError();
       if (!response.ok) {
         const failure=await httpError(response,start);
-        if(controller.signal.aborted)throw new ApiError(options.signal?.aborted?"aborted":"network",options.signal?.aborted?"Request canceled.":"Local request timed out.",null,start);
+        if(controller.signal.aborted)throw cancellationError();
         throw failure;
       }
       if (response.status !== expected || response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== accept) throw protocolError();
@@ -71,7 +73,7 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
         if (controller.signal.aborted) throw error;
         throw protocolError();
       }
-      if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
+      if (controller.signal.aborted) throw cancellationError();
       return value;
     } catch (error) {
       if (error instanceof ApiError) {
@@ -82,8 +84,7 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
         throw error;
       }
       if (controller.signal.aborted) {
-        throw new ApiError(options.signal?.aborted ? "aborted" : "network",
-          options.signal?.aborted ? "Request canceled." : "Local request timed out.", null, start);
+        throw cancellationError();
       }
       throw new ApiError("network", "Unable to complete the local backend request.", null, start);
     } finally {
