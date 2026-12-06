@@ -34,8 +34,15 @@ def sse_frame(event):
     return f"id: {event['id']}\nevent: {event['type']}\ndata: {data}\n\n"
 
 
-async def stream_events(store, run_id, after, disconnected, *, poll_seconds=POLL_SECONDS,
-                        heartbeat_seconds=HEARTBEAT_SECONDS):
+async def stream_events(
+    store,
+    run_id,
+    after,
+    disconnected,
+    *,
+    poll_seconds=POLL_SECONDS,
+    heartbeat_seconds=HEARTBEAT_SECONDS,
+):
     """Read an atomic status/high-water window, then drain only that window.
 
     A terminal event in historical replay is not a reason to stop early: a later

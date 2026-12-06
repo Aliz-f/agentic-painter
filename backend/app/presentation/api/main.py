@@ -52,7 +52,9 @@ class SafeRoute(APIRoute):
                 return JSONResponse({"detail": "Run or export is not available."}, status_code=409)
             except Exception:
                 logger.warning("Local API operation failed.")
-                return JSONResponse({"detail": "Internal storage or execution error."}, status_code=500)
+                return JSONResponse(
+                    {"detail": "Internal storage or execution error."}, status_code=500
+                )
 
         return route
 
@@ -61,7 +63,8 @@ def public_round(row):
     return {
         **row,
         "image_url": image_url(row["run_id"], row["round_number"])
-        if row["image_path"] and row["status"] != "error" else None,
+        if row["image_path"] and row["status"] != "error"
+        else None,
     }
 
 
@@ -95,7 +98,8 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
         app.state.store = store
         app.state.owner = (
             RunTaskOwner(RunService(AdkPaintingEngine(configured, store.root), store))
-            if configured else None
+            if configured
+            else None
         )
         try:
             yield
@@ -117,7 +121,10 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
 
     @app.post("/api/v1/runs", status_code=202)
     async def start_run(body: StartRun, request: Request):
-        if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        if (
+            request.headers.get("content-type", "").split(";")[0].strip().lower()
+            != "application/json"
+        ):
             raise HTTPException(415, "Use application/json.")
         try:
             run_request = RunRequest(subject=body.subject)
@@ -129,10 +136,15 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
         return {"run_id": run_id, "status": "queued", "max_rounds": MAX_ROUNDS}
 
     @app.get("/api/v1/runs")
-    def list_runs(limit: Annotated[int, Query(ge=1, le=100)] = 50,
-                  offset: Annotated[int, Query(ge=0, le=MAX_CURSOR)] = 0):
-        return {"items": app.state.store.list_runs(limit=limit, offset=offset),
-                "limit": limit, "offset": offset}
+    def list_runs(
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        offset: Annotated[int, Query(ge=0, le=MAX_CURSOR)] = 0,
+    ):
+        return {
+            "items": app.state.store.list_runs(limit=limit, offset=offset),
+            "limit": limit,
+            "offset": offset,
+        }
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: RunId):
@@ -155,9 +167,12 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
         return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v1/runs/{run_id}/events")
-    async def events(run_id: RunId, request: Request,
-                     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
-                     after: Annotated[str | None, Query()] = None):
+    async def events(
+        run_id: RunId,
+        request: Request,
+        last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+        after: Annotated[str | None, Query()] = None,
+    ):
         store = app.state.store
         status, high_water = store.event_window(run_id)
         cursor = parse_cursor(last_event_id, after, high_water)
@@ -172,21 +187,29 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
 
     @app.get("/api/v1/runs/{run_id}/conversation")
     def conversation(run_id: RunId):
-        return [event for event in app.state.store.raw_events(run_id)
-                if event["kind"] in CONVERSATION_KINDS]
+        return [
+            event
+            for event in app.state.store.raw_events(run_id)
+            if event["kind"] in CONVERSATION_KINDS
+        ]
 
     @app.get("/api/v1/runs/{run_id}/metrics")
     def metrics(run_id: RunId):
         store = app.state.store
-        return run_metrics(store.get_run(run_id), store.list_rounds(run_id), store.raw_events(run_id))
+        return run_metrics(
+            store.get_run(run_id), store.list_rounds(run_id), store.raw_events(run_id)
+        )
 
     @app.get("/api/v1/runs/{run_id}/export")
     def export(run_id: RunId):
         data = build_export(app.state.store, run_id)
         return Response(
-            data, media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="painting-{run_id}.zip"',
-                     "Cache-Control": "no-store"},
+            data,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="painting-{run_id}.zip"',
+                "Cache-Control": "no-store",
+            },
         )
 
     return app

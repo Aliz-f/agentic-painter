@@ -59,7 +59,9 @@ cryptography==51.0.1
 distro==1.9.0
     # via google-genai
 fastapi==0.165.1
-    # via google-adk
+    # via
+    #   agentic-painter
+    #   google-adk
 fastuuid==0.14.0 ; python_full_version < '3.15'
     # via litellm
 filelock==4.3.3
@@ -177,6 +179,7 @@ pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementati
     # via cffi
 pydantic==2.14.4
     # via
+    #   agentic-painter
     #   fastapi
     #   google-adk
     #   google-genai
@@ -275,7 +278,9 @@ urllib3==2.8.0
     #   botocore
     #   requests
 uvicorn==0.55.0
-    # via google-adk
+    # via
+    #   agentic-painter
+    #   google-adk
 watchdog==6.0.0
     # via google-adk
 websockets==15.0.1

@@ -63,8 +63,14 @@ def test_native_http_run_artifacts_metrics_conversation_export_and_replay(
 ):
     fake_provider(
         monkeypatch,
-        [drawing(), response("Blue " + settings.api_key), submit(), circle(),
-         response("Red circle"), submit("STOP", 2, call_id="review2")],
+        [
+            drawing(),
+            response("Blue " + settings.api_key),
+            submit(),
+            circle(),
+            response("Red circle"),
+            submit("STOP", 2, call_id="review2"),
+        ],
     )
     root = tmp_path / "runs"
     with TestClient(create_app(settings=settings, output_root=root)) as client:
@@ -119,8 +125,13 @@ def test_native_http_run_artifacts_metrics_conversation_export_and_replay(
         assert exported.headers["content-type"] == "application/zip"
         with ZipFile(BytesIO(exported.content)) as archive:
             assert set(archive.namelist()) == {
-                "round_001.png", "round_002.png", "review_001.json", "review_002.json",
-                "summary.json", "events.jsonl", "conversation.log",
+                "round_001.png",
+                "round_002.png",
+                "review_001.json",
+                "review_002.json",
+                "summary.json",
+                "events.jsonl",
+                "conversation.log",
             }
             for name in archive.namelist():
                 assert settings.api_key.encode() not in archive.read(name)
@@ -132,15 +143,24 @@ def test_native_http_run_artifacts_metrics_conversation_export_and_replay(
             assert settings.api_key not in json.dumps(data)
 
 
-@pytest.mark.parametrize("body", [
-    {}, {"subject": ""}, {"subject": "   "}, {"subject": "x" * 2001},
-    {"subject": 12}, {"subject": "ok", "style": "not accepted"},
-    {"subject": "ok", "max_rounds": 1}, {"subject": "\ud800"},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"subject": ""},
+        {"subject": "   "},
+        {"subject": "x" * 2001},
+        {"subject": 12},
+        {"subject": "ok", "style": "not accepted"},
+        {"subject": "ok", "max_rounds": 1},
+        {"subject": "\ud800"},
+    ],
+)
 def test_bad_post_input_is_rejected_without_allocation(settings, tmp_path, body):
     with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
-        reply = client.post("/api/v1/runs", content=json.dumps(body),
-                            headers={"Content-Type": "application/json"})
+        reply = client.post(
+            "/api/v1/runs", content=json.dumps(body), headers={"Content-Type": "application/json"}
+        )
         assert reply.status_code == 422
         assert client.get("/api/v1/runs").json()["items"] == []
 
@@ -159,11 +179,24 @@ def test_missing_configuration_allows_history_but_not_start(monkeypatch, tmp_pat
 def test_unknown_ids_rounds_and_invalid_queries(settings, tmp_path):
     with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         base = f"/api/v1/runs/{uuid4().hex}"
-        for suffix in ("", "/rounds", "/rounds/1", "/rounds/1/image", "/events",
-                       "/conversation", "/metrics", "/export"):
+        for suffix in (
+            "",
+            "/rounds",
+            "/rounds/1",
+            "/rounds/1/image",
+            "/events",
+            "/conversation",
+            "/metrics",
+            "/export",
+        ):
             assert client.get(base + suffix).status_code == 404
-        for path in ("/api/v1/runs/invalid", base + "/rounds/0", base + "/rounds/31/image",
-                     "/api/v1/runs?limit=101", "/api/v1/runs?offset=-1"):
+        for path in (
+            "/api/v1/runs/invalid",
+            base + "/rounds/0",
+            base + "/rounds/31/image",
+            "/api/v1/runs?limit=101",
+            "/api/v1/runs?offset=-1",
+        ):
             assert client.get(path).status_code == 422
 
 
@@ -188,7 +221,10 @@ def test_active_run_rejects_competing_start_and_export_and_shutdown_interrupts(
         assert client.get(base + "/rounds/1/image").status_code == 404
         assert client.get(base + "/events?after=-1").status_code == 422
         assert client.get(base + "/events?after=99999999").status_code == 422
-        assert client.get(base + "/events", headers={"Last-Event-ID": "secret text"}).status_code == 422
+        assert (
+            client.get(base + "/events", headers={"Last-Event-ID": "secret text"}).status_code
+            == 422
+        )
         assert len(client.get("/api/v1/runs").json()["items"]) == 1
     store = SQLiteRunStore(root)
     assert store.get_run(run_id)["status"] == "interrupted"
@@ -255,9 +291,14 @@ def test_integrity_failure_replay_and_export_rejection(monkeypatch, settings, tm
         replay = parse_sse(client.get(base + "/events").text)
         assert replay[:-1] == previous
         assert replay[-2]["type"] == "run.completed" and replay[-1]["type"] == "run.failed"
-        assert parse_sse(client.get(
-            base + "/events", headers={"Last-Event-ID": str(previous[-1]["id"])}
-        ).text) == replay[-1:]
+        assert (
+            parse_sse(
+                client.get(
+                    base + "/events", headers={"Last-Event-ID": str(previous[-1]["id"])}
+                ).text
+            )
+            == replay[-1:]
+        )
         assert client.get(base + "/rounds/1").json()["image_url"] is None
         assert client.get(base + "/export").status_code == 500
 
@@ -283,8 +324,7 @@ def test_live_sse_cursor_disconnect_heartbeat_and_no_gap(monkeypatch, settings, 
         run_id = await owner.start(RunRequest("Circle"))
         await asyncio.wait_for(entered.wait(), 5)
         initial = store.event_window(run_id)[1]
-        stream = stream_events(store, run_id, 0, connected, poll_seconds=0.001,
-                               heartbeat_seconds=0)
+        stream = stream_events(store, run_id, 0, connected, poll_seconds=0.001, heartbeat_seconds=0)
         first = []
         for _ in range(initial):
             first += parse_sse(await asyncio.wait_for(anext(stream), 5))

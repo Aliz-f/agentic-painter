@@ -7,9 +7,7 @@ def run_metrics(run, rounds, events):
     results = [e for e in events if e["kind"] == "tool_result"]
     requests = [e for e in events if e["kind"] == "model_request"]
     usage = [e for e in events if e["kind"] == "usage"]
-    painter_turns = [
-        e for e in events if e["kind"] == "turn_end" and e.get("author") == "painter"
-    ]
+    painter_turns = [e for e in events if e["kind"] == "turn_end" and e.get("author") == "painter"]
     return {
         "run_id": run["id"],
         "status": run["status"],
@@ -22,8 +20,7 @@ def run_metrics(run, rounds, events):
         "tool_calls": len(calls),
         "tool_results": len(results),
         "tool_errors": sum(
-            e.get("result", {}).get("status") == "error"
-            or "error" in e.get("result", {})
+            e.get("result", {}).get("status") == "error" or "error" in e.get("result", {})
             for e in results
         ),
         "reported_successful_primitives": (

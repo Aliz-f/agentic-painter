@@ -39,7 +39,9 @@ def build_export(store, run_id):
         archive.writestr("events.jsonl", "".join(encode(event) + "\n" for event in events))
         archive.writestr(
             "conversation.log",
-            "".join(encode(event) + "\n" for event in events if event["kind"] in CONVERSATION_KINDS),
+            "".join(
+                encode(event) + "\n" for event in events if event["kind"] in CONVERSATION_KINDS
+            ),
         )
     # Terminal metadata can change only through reconciliation. Reject a mixed
     # snapshot rather than returning an archive inconsistent with its summary.
