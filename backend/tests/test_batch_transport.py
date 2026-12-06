@@ -4,9 +4,17 @@ import json
 import pytest
 from test_painter import fake_provider, image_in, response
 
+from app.infrastructure.agents.batch import normalize_batch
 from app.infrastructure.agents.painter import PainterRequest, drawing_tools
-from app.infrastructure.canvas import Canvas
+from app.infrastructure.canvas import Canvas, CanvasTools
 from app.painter_demo import run_painter
+
+MISSING_QUOTE_PAYLOAD = (
+    '[{"tool":"draw_line","arguments":{"color":"#0D141A","width":2,'
+    'x1":15,"y1":150,"x2":15,"y2":120}},'
+    '{"tool":"draw_line","arguments":{"color":"#0D141A","width":2,'
+    'x1":175,"y1":150,"x2":175,"y2":120}}]'
+)
 
 
 @pytest.mark.parametrize(
@@ -64,6 +72,52 @@ def test_serialized_operation_and_arguments_recovery_through_runner(monkeypatch,
     returned = next(item["result"] for item in result.trace if item["kind"] == "tool_result")
     assert returned["batch_operations"] == 2
     assert "decoded JSON object" in returned["correction_details"]
+
+
+def test_missing_opening_quotes_on_known_fields_are_repaired_atomically():
+    canvas = Canvas()
+    tools = CanvasTools(canvas)
+    corrections = []
+    operations = normalize_batch(MISSING_QUOTE_PAYLOAD, tools, corrections=corrections)
+    assert len(operations) == 2
+    assert corrections == ["operations: restored 2 missing opening field quote(s)"]
+    result = tools.draw_batch(operations)
+    assert result["status"] == "ok"
+    assert canvas.revision == 1
+
+
+def test_missing_field_quote_repair_saves_retry_request(monkeypatch, settings):
+    captured = fake_provider(
+        monkeypatch,
+        [
+            response(tool="draw_batch", arguments={"operations": MISSING_QUOTE_PAYLOAD}),
+            response("Added both lines."),
+        ],
+    )
+    result = asyncio.run(run_painter(settings, PainterRequest("Two dark lines")))
+    assert len(captured) == 2
+    assert result.successful_tools == 1
+    returned = next(item["result"] for item in result.trace if item["kind"] == "tool_result")
+    assert returned["status"] == "ok"
+    assert returned["batch_operations"] == 2
+    assert "restored 2 missing opening field quote(s)" in returned["correction_details"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '[{"tool":"draw_line","arguments":{"width":2,unknown":15}}]',
+        '[{"tool":"draw_line","arguments":{"width":2,x1":15}}',
+        '[{"tool":"draw_line","arguments":{"width":2,x1":15,"x1":16}}]',
+    ],
+)
+def test_key_quote_repair_does_not_accept_unknown_incomplete_or_duplicate_json(payload):
+    canvas = Canvas()
+    before = canvas.png_bytes()
+    result = drawing_tools(canvas)[-1].func(payload)
+    assert result["status"] == "error"
+    assert canvas.revision == 0
+    assert canvas.png_bytes() == before
 
 
 @pytest.mark.parametrize(

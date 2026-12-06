@@ -1,11 +1,11 @@
 # Verification strategy and acceptance gates
 
-Phases 02–07 provide deterministic tests for the pinned dependencies, canvas, image transport, both LlmAgents, native loop order, feedback transfer, Critic-only STOP, 30-round cap, evidence integrity, failure handling and CLI validation. Historical live runs demonstrate real provider tool/vision use and multi-round collaboration, but final-current-source visual acceptance remains the pre-Phase 08 gate. Deterministic CI replaces only the external completion with fixtures; it never receives Lehmus credentials or performs inference. Consult [project state](PROJECT_STATE.md) and [workflow evidence](WORKFLOW.md) for exact live limitations.
+Phases 02–07 provide deterministic tests for the pinned dependencies, canvas, image transport, both LlmAgents, native loop order, feedback transfer, Critic-only STOP, 30-round cap, evidence integrity, failure handling and CLI validation. Historical live runs demonstrate real provider tool/vision use and multi-round collaboration. The curated acceptance run matched readiness source revision `8868b37`; a subsequent batch compatibility delta is verified offline to conserve provider credit. Deterministic CI replaces only the external completion with fixtures; it never receives Lehmus credentials or performs inference. Consult [project state](PROJECT_STATE.md) and [workflow evidence](WORKFLOW.md) for exact live limitations.
 
 ```mermaid
 flowchart TD
   U[Unit: canvas validation and state] --> I[Integration: native ADK workflow]
-  I --> R[Real Lehmus current-source run]
+  I --> R[Real Lehmus acceptance run]
   R --> V[Verify original evidence]
   V --> E[Inspect first middle final PNGs]
   E --> S[Curated submission bundle]
@@ -33,7 +33,7 @@ Run `python3 scripts/check_docs.py` from the repository root. From `backend/`, r
 
 [Post-merge Phase 07 main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed documentation, lock/export verification, Ruff and 378 tests with 56 expected LoopAgent deprecation warnings on each supported uv version. Offline tests verify native ordering, immediate STOP, two-round refinement, exact PNG identity, 30-round cap, review validation, failure/timeout/limit evidence, isolation, redaction, runtime provenance, persisted review schema and bundle tamper detection.
 
-Pre-Phase 08 local verification passes 380 tests with 57 expected warnings and 58 formatted Python files. The added coverage checks actionable invalid-request output, opt-in current-source rejection for historical bundles, and single-current-image Critic requests in multi-round workflow execution.
+Pre-Phase 08 local verification passes 385 tests with 57 expected warnings and 58 formatted Python files. The added coverage checks actionable invalid-request output, opt-in current-source rejection for historical bundles, single-current-image Critic requests in multi-round workflow execution, and allowlisted missing-key-quote repair without an extra model retry. Unknown, incomplete and duplicate-key JSON remains rejected without canvas mutation.
 
 ## Real-model acceptance
 

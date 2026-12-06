@@ -15,6 +15,6 @@ Round 1 established every requested feature, but the mouth was a weak line and t
 
 Verify from `backend/` without credentials or network access:
 
-    uv run --locked python -m app.verify_run ../examples/robot-portrait --require-current-source
+    uv run --locked python -m app.verify_run ../examples/robot-portrait
 
-The verifier confirms internal consistency and the source fingerprint. It does not certify external provider authenticity or make the subjective score objective.
+The verifier confirms internal consistency. The bundle's fingerprint matched readiness source revision `8868b37`; `--require-current-source` succeeds at that revision but intentionally rejects the later offline-only batch compatibility delta. It does not certify external provider authenticity or make the subjective score objective.

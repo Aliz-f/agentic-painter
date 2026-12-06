@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 00–07 are merged. Phase 07 [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) delivered the native loop and CLI; [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed 378 tests on both uv versions. The P0 delivery gate now has a current-source, two-round, visibly improving and internally verified bundle under `examples/robot-portrait`. Replace the exposed credential and merge the readiness branch before Phase 08. Phases 08–14 have not started. See [PROJECT_STATE.md](PROJECT_STATE.md).
+Phases 00–07 are merged. Phase 07 [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) delivered the native loop and CLI; [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed 378 tests on both uv versions. The P0 delivery gate has a two-round, visibly improving and internally verified bundle under `examples/robot-portrait`, source-matched at readiness revision `8868b37`. A later batch key-quote compatibility fix is verified offline to avoid consuming more provider credit. Replace the exposed credential and merge the readiness branch before Phase 08. Phases 08–14 have not started. See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Each phase is a small PR from current main, reviewed before squash merge. Phase 00 establishes proposed requirements and architecture; Phase 01 reviews/freezes v1.0 and resolves design questions. Do not start coding until scope is agreed.
 
@@ -13,7 +13,7 @@ flowchart TD
   E --> F[05 Painter]
   F --> G[06 Critic]
   G --> H[07 ADK loop and CLI]
-  H --> P[P0 current-source evidence]
+  H --> P[P0 verified evidence]
   P --> I[08 Persistence and events]
   I --> J[09 REST and SSE]
   J --> K[10 Backend validation]

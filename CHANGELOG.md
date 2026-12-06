@@ -21,6 +21,7 @@ flowchart LR
 - Add an explicit current-source evidence gate before Phase 08, clarify README design rationale and official run settings, and document the application run-service, filesystem/SQLite consistency and SSE replay/live boundaries required by later phases.
 - Live acceptance found that optional two-image Critic context could make the provider judge the previous image. Production workflow now supplies one exact current PNG plus textual prior feedback; prompt and regression tests reinforce preservation checks.
 - Curate final current-source robot portrait evidence: two rounds, nine requests, localized antenna/smile improvement, genuine CONTINUE then STOP, full PNG/review/conversation/event bundle, and passing current-source verifier. Historical landscape failures remain documented. Credential replacement remains an external owner/issuer action.
+- Repair the exact observed `"width":2,x1":...` batch typo only for allowlisted drawing fields, then retain strict JSON/schema/atomic canvas validation. Native offline replay proves the successful batch no longer needs a paid recovery request; malformed unknown, incomplete and duplicate-key payloads remain rejected. No Lehmus call was made, so curated live evidence remains tied honestly to source revision `8868b37`.
 
 ## Phase 07 — Native workflow and CLI (closure PR #8, 2026-12-06)
 

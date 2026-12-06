@@ -20,6 +20,21 @@ INTEGER = re.compile(r"[+-]?[0-9]{1,20}")
 DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
+def _known_json_fields() -> tuple[str, ...]:
+    fields = {"tool", "arguments", "operations"}
+    for name in DRAWING_NAMES:
+        fields.update(inspect.signature(getattr(CanvasTools, name)).parameters)
+    fields.discard("self")
+    return tuple(sorted(fields, key=lambda field: (-len(field), field)))
+
+
+_MISSING_FIELD_OPEN_QUOTE = re.compile(
+    r"(?P<prefix>[{,]\s*)(?P<key>"
+    + "|".join(re.escape(field) for field in _known_json_fields())
+    + r')(?P<suffix>"\s*:)'
+)
+
+
 def normalize_value(
     value: Any,
     annotation: Any,
@@ -132,8 +147,10 @@ class EmptyBatchError(ValueError):
     """An explicitly empty array cannot draw anything."""
 
 
-def decode_json(value: str) -> Any:
-    """Parse bounded, strict JSON only; never evaluate code or guess missing fields."""
+def decode_json(
+    value: str, *, corrections: list[str] | None = None, label: str = "operations"
+) -> Any:
+    """Parse bounded JSON with one allowlisted, unambiguous key-quote repair."""
     try:
         size = len(value.encode("utf-8"))
     except UnicodeError as exc:
@@ -143,6 +160,23 @@ def decode_json(value: str) -> Any:
     try:
         return json.loads(value, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     except json.JSONDecodeError as exc:
+        if exc.msg == "Expecting property name enclosed in double quotes":
+            repaired, count = _MISSING_FIELD_OPEN_QUOTE.subn(r'\g<prefix>"\g<key>\g<suffix>', value)
+            if count:
+                try:
+                    result = json.loads(
+                        repaired,
+                        object_pairs_hook=_unique_object,
+                        parse_constant=_reject_constant,
+                    )
+                except (json.JSONDecodeError, ValueError, RecursionError, UnicodeError):
+                    pass
+                else:
+                    if corrections is not None:
+                        corrections.append(
+                            f"{label}: restored {count} missing opening field quote(s)"
+                        )
+                    return result
         raise ValueError(
             f"Invalid batch JSON at line {exc.lineno}, column {exc.colno}; "
             "use a short JSON array of operation objects or an individual drawing tool."
@@ -163,7 +197,7 @@ def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
             value = fenced.group(1)
             if corrections is not None:
                 corrections.append("operations: removed complete JSON code fence")
-        value = decode_json(value)
+        value = decode_json(value, corrections=corrections)
     if isinstance(value, dict):
         if set(value) == {"operations"} and isinstance(value["operations"], list):
             value = value["operations"]
@@ -203,7 +237,11 @@ def normalize_batch(
     for index, operation in enumerate(operations, start=1):
         try:
             if isinstance(operation, str):
-                operation = decode_json(operation)
+                operation = decode_json(
+                    operation,
+                    corrections=corrections,
+                    label=f"operations[{index - 1}]",
+                )
                 if corrections is not None:
                     corrections.append(f"operations[{index - 1}]: decoded JSON object")
             if isinstance(operation, Mapping):
@@ -230,7 +268,11 @@ def normalize_batch(
                 if corrections is not None:
                     corrections.append(f"operations[{index - 1}]: restored arguments object")
             if isinstance(arguments, str):
-                arguments = decode_json(arguments)
+                arguments = decode_json(
+                    arguments,
+                    corrections=corrections,
+                    label=f"operations[{index - 1}].arguments",
+                )
                 if corrections is not None:
                     corrections.append(f"operations[{index - 1}].arguments: decoded JSON object")
             if isinstance(arguments, Mapping):

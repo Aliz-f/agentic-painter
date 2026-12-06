@@ -11,6 +11,8 @@ A polyline that exits and re-enters the canvas must be split into separate visib
 keep all interior vertices within 0..199. Do not clamp an outside vertex to a corner.
 Use JSON numbers without quotes, including coordinates inside points arrays and batches.
 Use true/false booleans, not strings. Within drawing operations, only colors, direction, pattern and tool names are text.
+Quote both sides of every JSON field name. Correct: `"width":2,"x1":15`.
+Wrong: `"width":2,x1":15` (missing the opening quote before x1).
 Correct: points [[20, 120], [199, 90]], opacity 0.4. Wrong: [["20", "120"]], opacity "0.4".
 Use #RRGGBB colors, opacity 0..1, and valid tool parameters. The tool descriptions explain
 the limits. Use anti_alias on curved shapes when appropriate for smoother edges.
