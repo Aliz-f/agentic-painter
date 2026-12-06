@@ -218,5 +218,7 @@ def test_verifier_rejects_refinement_starting_from_wrong_image(completed):
     )
     first_refinement["image_sha256"] = "0" * 64
     path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
-    with pytest.raises(EvidenceError, match="Painter did not start from the previous reviewed image"):
+    with pytest.raises(
+        EvidenceError, match="Painter did not start from the previous reviewed image"
+    ):
         verify_run(completed)
