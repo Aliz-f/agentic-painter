@@ -133,15 +133,17 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
             }
             if entry["kind"] == "snapshot":
                 payload["image_url"] = base + f"/rounds/{entry['round_number']}/image"
+            author = entry.get("author")
+            agent = author if author in ("painter", "critic") else None
             require(
                 event["id"] == entry["sequence"] == n
                 and event["run_id"] == run_id
                 and event["type"] == event_type(entry)
                 and event["timestamp"] == entry["timestamp"]
                 and event["round_number"] == (entry["round_number"] or None)
-                and event["agent"] == entry.get("author")
+                and event["agent"] == agent
                 and event["payload"] == payload,
-                "SSE envelope differs from exported evidence.",
+                f"SSE envelope differs from exported evidence at sequence {n}.",
             )
         require(events[-1]["type"] == "run.completed", "SSE did not end in completion.")
         cursor = len(events) // 2
