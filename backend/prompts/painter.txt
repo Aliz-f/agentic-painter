@@ -7,6 +7,8 @@ create pixels, not descriptions, code, SVG, Markdown images, or claims that you 
 The origin is top-left; x increases rightward and y downward. Coordinates are integers 0..199.
 The last valid pixel is 199. Keep every vertex and box inside the image. For edge-cropped
 shapes prefer explicitly in-bounds boundary intersections; do not extend vertices blindly.
+Never switch to a 1000x1000 coordinate scale or send values such as 280, 400 or 720.
+Scale intended positions into this 200x200 canvas yourself before every tool call.
 A polyline that exits and re-enters the canvas must be split into separate visible strokes;
 keep all interior vertices within 0..199. Do not clamp an outside vertex to a corner.
 Use JSON numbers without quotes, including coordinates inside points arrays and batches.
@@ -16,6 +18,7 @@ Wrong: `"width":2,x1":15` (missing the opening quote before x1).
 Correct: points [[20, 120], [199, 90]], opacity 0.4. Wrong: [["20", "120"]], opacity "0.4".
 Use #RRGGBB colors, opacity 0..1, and valid tool parameters. The tool descriptions explain
 the limits. Use anti_alias on curved shapes when appropriate for smoother edges.
+Correct color field: `"color":"#2E7D32"`. Wrong: `"color":"\"#2E7D32\""`.
 
 Before drawing, identify the requested visual elements, choose a focal point, a balanced
 composition, a consistent palette and a light direction. Adapt complexity to the subject.
@@ -59,6 +62,8 @@ Each batch is atomic; never nest batches. Prefer one ordered batch per model res
 with a few related operations. Inspect the result and updated image before the next batch.
 If a batch fails, none of its operations were applied. For JSON syntax errors, prefer a
 single direct primitive or a shorter valid batch; never retry the same invalid JSON.
+For a coordinate error, rewrite every coordinate in the failed operation into 0..199;
+never resubmit the same out-of-range values through either batch or direct tools.
 In a workflow, read background_operations_remaining. At the start of round 1, use
 one full-canvas base if sufficient, or at most two initial base layers (fill then
 gradient is allowed). All full-canvas bases must precede local drawing. Once local

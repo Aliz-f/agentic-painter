@@ -11,13 +11,17 @@ from typing import Any, get_args, get_origin
 from app.infrastructure.agents.clipping import clip_polygon, clip_polyline
 from app.infrastructure.canvas.engine import DRAWING_NAMES
 from app.infrastructure.canvas.tools import CanvasTools, ToolResult
-from app.infrastructure.canvas.validation import CANVAS_WIDTH, MAX_BATCH_OPERATIONS
+from app.infrastructure.canvas.validation import CANVAS_HEIGHT, CANVAS_WIDTH, MAX_BATCH_OPERATIONS
 
 MAX_BATCH_FAILURES = 2
 MAX_BATCH_JSON_BYTES = 100_000
 COORDINATE_FIELDS = frozenset({"x", "y", "x1", "y1", "x2", "y2", "points"})
+X_COORDINATE_FIELDS = ("x", "x1", "x2")
+Y_COORDINATE_FIELDS = ("y", "y1", "y2")
+COLOR_FIELDS = frozenset({"color", "start_color", "end_color", "outline_color"})
 INTEGER = re.compile(r"[+-]?[0-9]{1,20}")
 DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+QUOTED_HEX_COLOR = re.compile(r'"#[0-9a-fA-F]{6}"')
 
 
 def _known_json_fields() -> tuple[str, ...]:
@@ -79,6 +83,11 @@ def normalize_value(
         raise ValueError(f"{name} must be a JSON boolean (true or false).")
     if annotation is str:
         if isinstance(value, str):
+            field = name.rsplit(".", 1)[-1]
+            if field in COLOR_FIELDS and QUOTED_HEX_COLOR.fullmatch(value):
+                if corrections is not None:
+                    corrections.append(f"{name}: removed redundant color quotes")
+                return value[1:-1]
             return value
         raise ValueError(f"{name} must be a string.")
     if get_origin(annotation) is list:
@@ -123,6 +132,20 @@ def normalize_arguments(
         )
         for key, value in arguments.items()
     }
+    for fields, maximum in (
+        (X_COORDINATE_FIELDS, CANVAS_WIDTH - 1),
+        (Y_COORDINATE_FIELDS, CANVAS_HEIGHT - 1),
+    ):
+        for key in fields:
+            if key not in normalized:
+                continue
+            value = normalized[key]
+            if not 0 <= value <= maximum:
+                raise ValueError(
+                    f"{prefix}{key} must be in 0..{maximum}; received {value}. "
+                    "The canvas is 200x200; scale intended positions into 0..199 "
+                    "before calling the tool."
+                )
     if function.__name__ == "draw_polygon":
         return clip_polygon(normalized, prefix=prefix, corrections=corrections)
     if function.__name__ == "draw_polyline":

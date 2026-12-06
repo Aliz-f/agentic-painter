@@ -568,6 +568,44 @@ def test_invalid_batch_then_direct_recovery_preserves_art(monkeypatch, settings,
     assert pixel((result.path / "round_001.png").read_bytes(), (100, 100)) == (255, 0, 0)
 
 
+def test_thousand_scale_batch_gets_precise_direct_recovery(monkeypatch, settings, tmp_path):
+    invalid = json.dumps(
+        [
+            {
+                "tool": "draw_rectangle",
+                "arguments": {
+                    "color": "#40E0D0",
+                    "x1": 280,
+                    "y1": 500,
+                    "x2": 720,
+                    "y2": 710,
+                },
+            }
+        ]
+    )
+    captured = fake_provider(
+        monkeypatch,
+        [
+            drawing(),
+            response("Background"),
+            submit(),
+            response(tool="draw_batch", arguments={"operations": invalid}, call_id="scaled"),
+            circle("direct_recovery"),
+            response("Used in-bounds coordinates"),
+            submit("STOP", 2, call_id="review2"),
+        ],
+    )
+    result = asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
+    recovery = captured[4]
+    assert "draw_batch" not in {tool["function"]["name"] for tool in recovery["tools"]}
+    context = json.dumps(recovery["messages"])
+    assert "operations[0].arguments.x1 must be in 0..199; received 280" in context
+    assert '\\"canvas\\": {\\"width\\": 200, \\"height\\": 200' in context
+    assert image_in(captured[3]) == image_in(recovery)
+    assert summary(result.path)["rounds"][1]["painter"]["tool_errors"] == 1
+    assert result.stop_reason == "critic_approved"
+
+
 def test_malformed_critic_review_recovers_with_flat_fields(monkeypatch, settings, tmp_path):
     captured = fake_provider(
         monkeypatch,

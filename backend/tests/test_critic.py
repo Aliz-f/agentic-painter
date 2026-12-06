@@ -229,6 +229,7 @@ def test_tuned_prompt_and_prior_feedback_are_delivered(monkeypatch, settings):
     assert "Never determine CONTINUE or STOP from a numeric cutoff" in agent.instruction
     assert "perform a preservation gate" in agent.instruction
     assert "only visible in the previous comparison image" in agent.instruction
+    assert '"issues":[],"suggestions":[],"decision":"STOP"' in agent.instruction
     captured = fake_provider(monkeypatch, [submit("STOP", 2)])
     result = asyncio.run(run_critic(settings, supplied))
     assert result.escalated

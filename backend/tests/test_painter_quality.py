@@ -32,6 +32,8 @@ def test_visual_guidance_and_gradient_contract(settings):
     assert "previously visible strength" in agent.instruction
     assert "do not redraw or cover the sky" in agent.instruction
     assert 'Correct: `"width":2,"x1":15`' in agent.instruction
+    assert "Never switch to a 1000x1000 coordinate scale" in agent.instruction
+    assert 'Correct color field: `"color":"#2E7D32"`' in agent.instruction
     gradient = next(t for t in agent.tools if t.name == "draw_radial_gradient")
     assert "opaque edge" in gradient.description
 

@@ -102,6 +102,42 @@ def test_bad_coordinate_never_clamps_or_rounds(value):
     assert canvas.png_bytes() == initial
 
 
+def test_scalar_coordinate_error_reports_exact_field_value_and_canvas_scale():
+    canvas = Canvas()
+    initial = canvas.png_bytes()
+    result = batch(canvas)(
+        [
+            op(
+                "draw_rectangle",
+                color="#40E0D0",
+                x1=280,
+                y1=500,
+                x2=720,
+                y2=710,
+            )
+        ]
+    )
+    assert result["status"] == "error"
+    assert "Operation 1: operations[0].arguments.x1 must be in 0..199" in result["message"]
+    assert "received 280" in result["message"]
+    assert "canvas is 200x200" in result["message"]
+    assert canvas.revision == 0
+    assert canvas.png_bytes() == initial
+
+
+def test_redundantly_quoted_hex_color_is_repaired_narrowly():
+    canvas = Canvas()
+    corrections = []
+    operations = normalize_batch(
+        [op("draw_line", x1=10, y1=10, x2=20, y2=20, color='"#2E7D32"')],
+        CanvasTools(canvas),
+        corrections=corrections,
+    )
+    assert operations[0]["arguments"]["color"] == "#2E7D32"
+    assert corrections == ["operations[0].arguments.color: removed redundant color quotes"]
+    assert CanvasTools(canvas).draw_batch(operations)["status"] == "ok"
+
+
 @pytest.mark.parametrize("opacity", ["NaN", "Infinity", "1e999", "1.1", True, "-0.1"])
 def test_invalid_opacity_is_rejected(opacity):
     canvas = Canvas()

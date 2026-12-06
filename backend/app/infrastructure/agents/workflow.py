@@ -458,6 +458,12 @@ class AdkPaintingEngine:
                 context_data = {
                     "subject": request.subject,
                     "style": request.style,
+                    "canvas": {
+                        "width": 200,
+                        "height": 200,
+                        "coordinate_min": 0,
+                        "coordinate_max": 199,
+                    },
                     "round_number": number,
                     "feedback": bounded_feedback(review),
                     "recent_review_history": [

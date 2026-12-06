@@ -124,20 +124,39 @@ def clip_polyline(arguments, *, prefix="", corrections=None):
         raise ValueError(f"{prefix}points requires 2..100 [x,y] pairs.")
     if all(_inside(p) for p in points):
         return arguments
-    if any(
-        not -MAX_EDGE_OVERRUN <= x <= CANVAS_WIDTH - 1 + MAX_EDGE_OVERRUN
-        or not -MAX_EDGE_OVERRUN <= y <= CANVAS_HEIGHT - 1 + MAX_EDGE_OVERRUN
-        for x, y in points
-    ):
-        raise ValueError(f"{prefix}points exceeds the 32-pixel polyline clipping allowance.")
     outside = [i for i in range(1, len(points) - 1) if not _inside(points[i])]
     if outside:
         indices = ", ".join(str(i) for i in outside[:8])
+        values = ", ".join(f"{i}={points[i]}" for i in outside[:4])
         raise ValueError(
             f"{prefix}points: only outside endpoints of a polyline can be clipped. "
             f"Outside interior vertex indices (zero-based): {indices}. "
+            f"Offending vertices: {values}. "
             "Keep every vertex in 0..199; split re-entering paths into separate visible "
             "strokes with in-bounds boundary intersections."
+        )
+    far_outside = [
+        i
+        for i, (x, y) in enumerate(points)
+        if not -MAX_EDGE_OVERRUN <= x <= CANVAS_WIDTH - 1 + MAX_EDGE_OVERRUN
+        or not -MAX_EDGE_OVERRUN <= y <= CANVAS_HEIGHT - 1 + MAX_EDGE_OVERRUN
+    ]
+    if far_outside:
+        values = ", ".join(f"{i}={points[i]}" for i in far_outside[:4])
+        intersections = []
+        if 0 in far_outside and len(points) > 1 and _inside(points[1]):
+            intersections.append(f"0={_terminal_intersection(points[1], points[0])}")
+        last = len(points) - 1
+        if last in far_outside and len(points) > 1 and _inside(points[-2]):
+            intersections.append(f"{last}={_terminal_intersection(points[-2], points[-1])}")
+        suggestion = (
+            f" Use the actual boundary intersection instead: {', '.join(intersections)}."
+            if intersections
+            else ""
+        )
+        raise ValueError(
+            f"{prefix}points exceeds the 32-pixel polyline clipping allowance. "
+            f"Offending vertices: {values}.{suggestion} Keep every coordinate in 0..199."
         )
     if not any(_inside(p) for p in points):
         raise ValueError(

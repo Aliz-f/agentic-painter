@@ -85,6 +85,8 @@ no worthwhile repairs; never omit the keys. Do not use null instead of an array.
 Use plain short sentences; include a nonblank rationale and optional numeric score.
 Example arguments (illustrative only):
 {"round_number":1,"strengths":["Clear focal point"],"issues":["Main object lacks contrast"],"suggestions":["Darken the background immediately behind the object"],"decision":"CONTINUE","rationale":"A targeted contrast adjustment would improve readability.","score":6}
+STOP example with mandatory empty arrays:
+{"round_number":1,"strengths":["All requested elements are clear"],"issues":[],"suggestions":[],"decision":"STOP","rationale":"No worthwhile visual repair remains.","score":9}
 Use your own assessment, not the example. If a submission fails, read the current error
 and submit a shorter review using the separate declared fields. Do not retry malformed
 nested JSON, add Markdown or invent feedback to satisfy the schema.
