@@ -1,6 +1,6 @@
 # Phase 10 backend validation
 
-Status: automated integration implementation in [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13); live owner acceptance pending. [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs.
+Status: automated integration implementation in [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13); owner live acceptance passed; final documentation-head CI and owner merge authorization pending. [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs.
 
 ## Automated gates
 
@@ -76,7 +76,7 @@ The new CLI reads only an existing completed run at 127.0.0.1 (optional --port),
 
 The existing strict verifier is still the authoritative completed bundle check. Mechanical consistency and recorded configuration are not cryptographic proof of external provider authenticity. The CLI does not prove that the visual improvements are good or sufficient. It checks an already completed run; the live TCP tests separately exercise in-progress stream delivery.
 
-## Acceptance record (to complete from actual results)
+## Acceptance record — 2026-12-06
 
 - Record exact branch/commit and CI link.
 - Record run ID, terminal state, round count, prepared request count, elapsed time and both verifier results.
@@ -85,4 +85,16 @@ The existing strict verifier is still the authoritative completed bundle check. 
 - If an interrupted/failed run occurs, record its actual reason and do not claim completed acceptance.
 - Owner review and merge require the appropriate observed validation evidence, not merely a prepared test plan. Final delivery still needs fresh final-source evidence, even if Phase 10 live acceptance succeeds.
 
-No new live evidence is claimed here. Historical two-round robot evidence remains available as a separately identified earlier-source experiment.
+[504-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47662996924) passed all three jobs at `d02f90b3c78a89d304baaa019a4ca37bbe4997c3`: 504 tests and 89 warnings per uv version, 75 formatted Python files, locked dependencies/export and offline historical evidence verification. Owner supplied successful strict HTTP and assignment verifier outputs and the original evidence ZIP for run `fa5b99811f0f4b00b6432d21a11333d9`: completed, `critic_approved`, one round, five prepared model requests, 29 events, 155.636 s, three successful outer drawing calls (two batches), nine committed primitives, no tool errors or rejected reviews, Critic STOP/10. Both local validators reported current-source and assignment-configuration matches. Independent inspection of the supplied ZIP confirmed exact RGB 200×200 PNG hash, ordered journal, conversation projection, persisted review and visible requested features. One-round execution does not demonstrate iterative repair; historical two-round robot evidence remains separately identified. No additional inference was requested. Credential rotation is not confirmed. Focused review of the four Phase 10 Python files identified no blocking defect. Documentation-only closure update; verify its final-head CI, obtain owner merge authorization, squash merge and check main CI before Phase 11. Final-source live acceptance and visual review remain Phase 14 requirements.
+
+### Supplied evidence details
+
+- Branch under review: `test/phase-10-backend`; CI-tested implementation head: `d02f90b3c78a89d304baaa019a4ca37bbe4997c3`. The owner did not supply a separate local Git HEAD; the strict validators matched the local source and recorded assignment configuration. The GitHub runtime fingerprint was not independently recomputed.
+- Source SHA-256: `ce7c6de16985d8e8206e32b7ff454600541b0753c1315dd507a3280c5d6b5983`.
+- Final PNG SHA-256: `b274a0330315415c7c2340df6c2f49c24d919f0c84b61a0025a14d3edfed9dee`.
+- Original owner-supplied export ZIP SHA-256: `5282e8b46108dcab3b7e48fe1b9f90d86bb99e692df7edf1b089f5e24f363663`. Five allowlisted files; ZIP CRC checks passed. The archive is retained by the owner, not added to Git by this documentation change.
+- Python 3.11.5, google-adk 2.14.1, litellm 1.109.1, Pillow 13.0.0; recorded course endpoint and model match the specification.
+- Painter: four requests, 142.328 s; Critic: one request, 12.995 s. The last Painter request, saved PNG, Critic request and submitted review reference the same image hash. The terminal journal event records completed/critic_approved.
+- Visual inspection: round blue head, yellow eyes, red curved smile, thin dark antenna with gray tip, four gray bolt-like marks and translucent shadow on light-gray background. All requested elements recognizable, clean contrast and balanced simple composition. Critic score is subjective; no CONTINUE was needed and no later-round visual improvement can be inferred.
+- Local HTTP/SSE checks and source/configuration matching are supported by the owner-supplied validator reports, not a second independently executed live HTTP session. No paid inference or local test rerun by the assistant.
+
