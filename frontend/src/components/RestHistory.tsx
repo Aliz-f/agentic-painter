@@ -1,3 +1,4 @@
+import {shortTitle} from "../services/presentation";
 import type { useRunHistory } from "../hooks/useRunHistory";
 import type { HistoryRun } from "../types/studio";
 
@@ -15,7 +16,7 @@ export function RestHistory({ history, onOpenRun }: { history: ReturnType<typeof
       </div>
       <div className="history-records" role="rowgroup">
         {items.map((run: HistoryRun) => <div className="history-record" role="row" key={run.id}>
-          <div className="history-subject-cell" role="cell"><span>{run.subject}</span><small><time dateTime={run.createdAt}>{new Date(run.createdAt).toLocaleString()}</time></small></div>
+          <div className="history-subject-cell" role="cell"><span className="short-run-title" title={run.subject}>{shortTitle(run.subject, 76)}</span><small><time dateTime={run.createdAt}>{new Date(run.createdAt).toLocaleString()}</time></small></div>
           <div className="history-status-cell" role="cell"><span className="mobile-cell-label">STATUS</span><span className={`history-status ${run.status}`}>{run.status}</span></div>
           <div className="history-reason-cell" role="cell"><span className="mobile-cell-label">STOP REASON</span><span>{run.stopReason ?? "Unavailable"}</span></div>
           <div className="history-action-cell" role="cell"><button className="secondary-button" type="button" onClick={() => onOpenRun(run.id)}>Open run</button></div>

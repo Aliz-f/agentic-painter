@@ -23,6 +23,14 @@ export function createRunService(client = createApiClient()) {
       if (row.id !== id) throw protocolError();
       return mapDetail(row);
     },
+    cancelRun: async (id:string) => {
+      if(!isRunId(id))throw new ApiError("input","Invalid run identifier.");
+      return client.json(`/api/v1/runs/${id}/cancel`,202,value=>{
+        if(typeof value!=="object"||value===null||!("run_id" in value)||value.run_id!==id||
+          !("cancellation_requested" in value)||value.cancellation_requested!==true)throw protocolError();
+        return {runId:id,cancellationRequested:true as const};
+      },{cancel:true});
+    },
     startRun: async ({ subject }: StartRunRequest) => {
       if (typeof subject !== "string" || !validSubject(subject)) throw new ApiError("input", "Enter a nonblank painting subject of at most 2000 characters.");
       // Explicitly construct the body; never forward extra caller fields.

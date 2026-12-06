@@ -21,7 +21,7 @@ export function protocolError(): ApiError {
 
 type Fetcher = typeof fetch;
 type Decoder<T> = (value: unknown) => T;
-type Options = { signal?: AbortSignal; body?: { subject: string } };
+type Options = { signal?: AbortSignal; body?: { subject: string }; cancel?: boolean };
 
 async function httpError(response: Response, start: boolean): Promise<ApiError> {
   const s = response.status;
@@ -55,7 +55,7 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
     try {
       if (controller.signal.aborted) throw cancellationError();
       const response = await fetcher(path, {
-        method: start ? "POST" : "GET",
+        method: start || options.cancel ? "POST" : "GET",
         headers: start ? { Accept: accept, "Content-Type": "application/json" } : { Accept: accept },
         ...(start ? { body: JSON.stringify(options.body) } : {}),
         credentials: "same-origin", cache: "no-store", redirect: "error", signal: controller.signal,

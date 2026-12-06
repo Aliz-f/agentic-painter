@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {RecordPager,useRecordPage} from "./RecordPager";
 import type {ReadState} from "../hooks/useRead";
 import type {JournalEntry,ObservedMetrics} from "../services/inspectorService";
 import {formatObserved,maskMetricRounds} from "../services/inspectorService";
@@ -15,21 +15,20 @@ function JsonDetails({label,value}:{label:string;value:Record<string,unknown>}){
   return <details className="tool-details"><summary>{label}</summary><div className="tool-detail-content"><pre>{JSON.stringify(value,null,2)}</pre></div></details>;
 }
 export function RealConversation({state,refreshing,onRefresh,affected,unverified}:{state:ReadState<JournalEntry[]>;refreshing:boolean;onRefresh:()=>void;affected:readonly number[];unverified:readonly number[]}){
-  const [limit,setLimit]=useState(200);
-  const rows=state.data??[],visible=rows.slice(-limit);
+  const rows=state.data??[],page=useRecordPage(rows,12),visible=page.rows;
   return <div className="conversation-panel">
     <div className="conversation-heading"><h3>Visible conversation</h3><span>Sequence order</span></div>
     <ReadNotice state={state} refreshing={refreshing} onRefresh={onRefresh}/>
     {state.kind==="available"&&!rows.length&&<p>No visible journal entries yet.</p>}
-    {rows.length>visible.length&&<button type="button" className="secondary-button" onClick={()=>setLimit(n=>n+200)}>Show earlier entries</button>}
+    <RecordPager {...page} label="Conversation"/>
     <div className="conversation-list" aria-label="Visible messages and tool history">
       {visible.map(e=>{
         const invalid=e.kind==="review"&&e.roundNumber!==null&&affected.includes(e.roundNumber);
         const local=e.kind==="review"&&e.roundNumber!==null&&unverified.includes(e.roundNumber);
         return <article className={`conversation-entry ${e.author}`} key={e.sequence}>
-          <p className="conversation-author">{e.author.toUpperCase()} · {e.kind.replace(/_/g," ")}{e.roundNumber!==null?` · Round ${e.roundNumber}`:""}</p>
-          <small>#{e.sequence} · <time dateTime={e.timestamp}>{new Date(e.timestamp).toLocaleString()}</time></small>
-          <p>{e.text}{e.name!==null?` · ${e.name}`:""}</p>
+          <div className="journal-entry-header"><p className="conversation-author">{e.author.toUpperCase()} · {e.kind.replace(/_/g," ")}{e.roundNumber!==null?` · Round ${e.roundNumber}`:""}</p>
+          <small>#{e.sequence} · <time dateTime={e.timestamp}>{new Date(e.timestamp).toLocaleTimeString()}</time></small></div>
+          <p className="journal-message">{e.text}{e.name!==null?` · ${e.name}`:""}</p>
           {e.source!==null&&<p className="journal-note">Recorded source / reason: {e.source}</p>}
           {e.callId!==null&&<code>Call ID: {e.callId}</code>}
           {invalid?<p role="status">Historical review flagged by artifact integrity failure; not valid evidence.</p>:
@@ -42,6 +41,7 @@ export function RealConversation({state,refreshing,onRefresh,affected,unverified
 }
 export function RealMetrics({state,refreshing,onRefresh,affected,unverified}:{state:ReadState<ObservedMetrics>;refreshing:boolean;onRefresh:()=>void;affected:readonly number[];unverified:readonly number[]}){
   const m=state.data;
+  const usagePage=useRecordPage(m?.usageReports??[],10);
   return <div className="metrics-panel">
     <p className="eyebrow">OBSERVED EXECUTION COUNTERS</p>
     <ReadNotice state={state} refreshing={refreshing} onRefresh={onRefresh}/>
@@ -63,7 +63,8 @@ export function RealMetrics({state,refreshing,onRefresh,affected,unverified}:{st
         <div><span>Billing data</span><strong>Unavailable</strong></div>
       </div>
       <h3 className="metrics-heading">Raw usage reports ({m.usageReports.length})</h3>
-      {m.usageReports.map(r=><JsonDetails key={r.eventId} label={`#${r.eventId} · ${r.agent}${r.roundNumber!==null?` · Round ${r.roundNumber}`:""}`} value={r.usage}/>)}
+      <RecordPager {...usagePage} label="Usage reports"/>
+      {usagePage.rows.map(r=><JsonDetails key={r.eventId} label={`#${r.eventId} · ${r.agent}${r.roundNumber!==null?` · Round ${r.roundNumber}`:""}`} value={r.usage}/>)}
       {!m.usageReports.length&&<p>No usage reports recorded.</p>}
       <p className="metrics-disclaimer">Observed checkpoint counters, not billing data. Raw usage reports may overlap; never sum them. Scores are subjective.</p>
     </>}

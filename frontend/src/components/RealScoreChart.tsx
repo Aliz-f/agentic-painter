@@ -8,17 +8,18 @@ export function RealScoreChart({id,rounds,affected,unverified,selected,onSelect}
     <h2 id="real-score-title">Critic score trend</h2>
     <p className="score-disclaimer">Recorded subjective scores · 0–10. Scores may decrease; missing or invalid values are not zero.</p>
     {!points.length?<p>No persisted round scores yet.</p>:<>
+      <div className="chart-legend"><span><i aria-hidden="true"/> Critic score / 10</span><span>R = painting round</span><span>— = unavailable</span></div>
       <div className="real-score-scroll">
-        <div className="real-score-plot" style={{minWidth:Math.max(240,48*max+34)}}>
+        <div className="real-score-plot" style={{minWidth:Math.max(240,64*max+34)}}>
           <div className="real-score-axis" aria-hidden="true"><span>10</span><span>5</span><span>0</span></div>
-          <div className="real-score-columns" style={{gridTemplateColumns:`repeat(${max},minmax(44px,1fr))`}}>
+          <div className="real-score-columns" style={{gridTemplateColumns:`repeat(${max},minmax(60px,1fr))`}}>
             {points.map(p=><button type="button" className="real-score-column" key={p.number} style={{gridColumn:p.number}}
               aria-label={`Round ${p.number}: ${p.score===null?p.label:p.score+" out of 10, "+p.decision}`}
               aria-pressed={selected===p.number} disabled={p.score===null} onClick={()=>onSelect(p.number)}>
               <span className="real-score-track" aria-hidden="true">
-                {p.score!==null&&<span className="real-score-bar" style={{height:`${p.score*10}%`}}><span className="real-score-dot"/></span>}
-              </span><span className="real-score-number">{p.number}</span>
-              <span className="real-score-value">{p.score===null?"—":p.score}</span>
+                {p.score!==null&&<span className="real-score-bar" style={{height:`${p.score*10}%`}}><span className="real-score-dot"/><span className="score-bar-label">{p.score}</span></span>}
+              </span><span className="real-score-number">R{p.number}</span>
+              {p.score===null&&<span className="real-score-value">—</span>}
             </button>)}
           </div>
         </div>

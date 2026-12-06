@@ -73,7 +73,7 @@ export function stopReasonLabel(reason: string | null): string | null {
     critic_approved: "Critic approved", max_rounds: "Round cap reached (not approval)",
     process_restart: "Process restart", artifact_integrity: "Artifact integrity failure",
     execution_error: "Execution error", shutdown: "Server shutdown",
-    cancelled: "Canceled by server shutdown or interruption", reservation_abandoned: "Reservation abandoned",
+    cancelled: "Canceled by server shutdown or interruption", cancelled_by_user: "Cancelled by user", reservation_abandoned: "Reservation abandoned",
     timeout: "Run time limit reached", provider_timeout: "Provider request timed out",
     model_call_limit: "Model request limit reached", painter_request_timeout: "Painter request timed out",
     critic_request_timeout: "Critic request timed out", painter_turn_timeout: "Painter turn timed out",

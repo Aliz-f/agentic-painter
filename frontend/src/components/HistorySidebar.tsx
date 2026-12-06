@@ -1,3 +1,4 @@
+import {shortTitle} from "../services/presentation";
 import type { RunSummary } from "../types/studio";
 
 interface HistorySidebarProps {
@@ -43,7 +44,7 @@ export function HistorySidebar({ runs, activeRunId, activeView }: HistorySidebar
             key={run.id}
             aria-current={run.id === activeRunId ? "page" : undefined}
           >
-            <span>{run.subject}</span>
+            <span className="short-run-title" title={run.subject}>{shortTitle(run.subject, 48)}</span>
             <small>{statusLabel(run)}</small>
           </a>
         ))}

@@ -1,3 +1,4 @@
+import {shortTitle} from "../services/presentation";
 import { useEffect, useState } from "react";
 import type { HistoryQuery, HistoryResponse } from "../types/studio";
 import type { HistoryRun } from "../types/studio";
@@ -67,7 +68,7 @@ export function RunHistory({ onOpenRun, getRuns }: RunHistoryProps) {
           {runs.map((run) => (
             <div className="history-record" role="row" key={run.id}>
               <div className="history-subject-cell" role="cell">
-                <span>{run.subject}</span>
+                <span className="short-run-title" title={run.subject}>{shortTitle(run.subject, 76)}</span>
                 <small>
                   {formatCreatedAt(run.createdAt)} · {run.roundLabel}
                 </small>

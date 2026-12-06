@@ -1,3 +1,5 @@
+import {shortTitle} from "../services/presentation";
+import {StopRun} from "./StopRun";
 import { useCallback, useState } from "react";
 import type { useLiveRun } from "../hooks/useLiveRun";
 import { useRead } from "../hooks/useRead";
@@ -53,13 +55,13 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
     <section className="painting-workspace real-run-workspace" aria-labelledby="run-subject">
       <div className="run-heading">
         <div className="subject-status">
-          <h2 id="run-subject">{run?.subject ?? (state.kind === "error" && state.error.kind === "not-found" ? "Run not found" : "Run details")}</h2>
+          <h2 id="run-subject">{run?shortTitle(run.subject,76):(state.kind === "error" && state.error.kind === "not-found" ? "Run not found" : "Run details")}</h2>
           {run && <span className={`run-status ${failureRecorded?"failed":run.status}`}>{visibleStatus}</span>}
         </div>
-        {run && <><p className="mobile-run-summary">{visibleStatus}{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : run.roundLabel ? ` · ${run.roundLabel}` : ""}</p><code>{run.id}</code></>}
+        {run && <><p className="mobile-run-summary">{visibleStatus}{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : run.roundLabel ? ` · ${run.roundLabel}` : ""}</p><code>{run.id}</code><details className="full-prompt"><summary>Full painting prompt</summary><p>{run.subject}</p></details></>}
       </div>
       <div className="divider"/>
-      <button className="secondary-button" type="button" onClick={refresh} disabled={refreshing}>Refresh details</button>
+      <div className="run-controls"><button className="secondary-button" type="button" onClick={refresh} disabled={refreshing}>Refresh details</button>{run&&<StopRun run={run} fresh={state.kind==="available"} onReconcile={request}/>}</div>
       {(state.kind === "loading"||refreshing) && <p role="status">{run ? "Reconciling saved metadata…" : "Loading saved run…"}</p>}
       {state.kind === "error" && <p role="alert" className="validation-message">{state.error.message}{run ? " Displaying last known metadata." : ""}</p>}
       {run && <>
@@ -70,7 +72,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
           <dt>Stop reason</dt><dd>{failureRecorded&&run.status!=="failed"?"Failure recorded — awaiting updated reason":run.stopReason ?? "Unavailable"}</dd>
           <dt>Reviewed rounds (checkpoint)</dt><dd>{run.roundsReviewed ?? "Unavailable"}</dd>
         </dl>
-        {(run.status === "failed" || run.status === "interrupted") && <p role="status">Incomplete execution — not a successful painting.</p>}
+        {(run.status === "failed" || run.status === "interrupted") && <div className="incomplete-notice" role="status"><strong>{run.stopReasonCode==="cancelled_by_user"?"Cancelled by user":"Incomplete execution"}</strong><p>Reason: {run.stopReason??"No stop reason recorded."}</p><p>Saved evidence remains available; this is not a successful painting.</p></div>}
         {run.hasRecordedError && <p role="alert">The backend recorded an execution error.</p>}
         {(run.integrityFailed||affected.length>0||observedMetrics?.integrityFailed) && <p role="alert">Artifact integrity failure. Affected rounds are unavailable.</p>}
       </>}
