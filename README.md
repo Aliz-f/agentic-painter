@@ -19,6 +19,18 @@ The assignment implementation uses Python, Google ADK 2.14.1, LiteLLM 1.109.1, t
 
 Default CLI subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake. The curated assignment evidence uses a friendly blue robot portrait so feedback can be applied through safe local edits rather than destructive scene repainting.
 
+## Assignment checklist
+
+| Requirement | Implementation / evidence |
+|---|---|
+| Two ADK agents and native orchestration | Painter and Critic are distinct `LlmAgent` instances inside one `LoopAgent(max_iterations=30)` invocation. |
+| Actual multimodal input | Both agents receive an inline `image/png`; Critic is bound to the exact immutable saved round bytes. |
+| 200×200 drawing and tools | One persistent RGB canvas, fourteen generic pixel primitives plus atomic batch, and one numbered PNG per completed Painter turn. |
+| Iterative feedback | [Robot portrait evidence](examples/robot-portrait) records two rounds, both reviews, all events and the full visible conversation. |
+| Reproducible submission | [Locked backend requirements](backend/requirements.txt), CLI instructions below, offline verifier, README observations and exported run ZIP support. |
+
+The committed robot bundle demonstrates real feedback-driven improvement but predates the latest source/configuration fingerprint. Before final submission, generate one replacement-key run from the final revision and pass both strict verifier flags as described under [offline evidence verification](#offline-evidence-verification). Do not alter historical evidence to make it appear current.
+
 ## Run with Docker Compose (recommended)
 
 From the repository root, stop old native processes and run:
@@ -134,7 +146,7 @@ The verifier checks original PNG bytes and hashes, numbered reviews and their sc
 
 ## Durable local run history (Phase 08)
 
-The existing CLI now uses the application run service and a local SQLite store. Default artifacts remain in `data/runs/<uuid>/`; metadata and canonical ordered events live in `data/painter.sqlite3`. A nonstandard `--output-dir` has its own store (`painter.sqlite3` inside that directory, or beside it when its basename is `runs`). One active owner per store is enforced by an exclusive POSIX file lock plus a database constraint; separate stores may run independently. A later CLI start reconciles abandoned queued/running runs as interrupted, never resumes them, quarantines unreferenced numbered artifacts and flags missing/corrupt references. JSONL, conversation and summary files remain independently verifiable evidence projections. Earlier file-only run directories are left intact and are not automatically imported into SQLite. Phase 08 introduced storage; Phase 09 adds the API described below. UI remains future work. See [persistence contract](docs/DATA_MODEL.md).
+The existing CLI now uses the application run service and a local SQLite store. Default artifacts remain in `data/runs/<uuid>/`; metadata and canonical ordered events live in `data/painter.sqlite3`. A nonstandard `--output-dir` has its own store (`painter.sqlite3` inside that directory, or beside it when its basename is `runs`). One active owner per store is enforced by an exclusive POSIX file lock plus a database constraint; separate stores may run independently. A later CLI start reconciles abandoned queued/running runs as interrupted, never resumes them, quarantines unreferenced numbered artifacts and flags missing/corrupt references. JSONL, conversation and summary files remain independently verifiable evidence projections. Earlier file-only run directories are left intact and are not automatically imported into SQLite. Phase 08 introduced storage and Phase 09 added the API described below; the current browser UI and Compose deployment use that same persisted backend. See [persistence contract](docs/DATA_MODEL.md).
 
 History queries initialize an absent/empty database automatically. Reconciliation keeps historical review counts even when an artifact later becomes invalid; inspect the run's summary.artifact_integrity field for detected affected rounds and valid reviewed count. Read queries do not reconcile active or abandoned runs implicitly. See [data model](docs/DATA_MODEL.md).
 

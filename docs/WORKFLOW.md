@@ -1,6 +1,6 @@
 # Phase 07 — Native Painter–Critic workflow
 
-Scope: FR-01–11, T02–06 and T12, run-local parts of NFR-01/02/05/06/07. Phase 07 implementation in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Initial live runs exposed efficiency, preservation and Critic-quality weaknesses; subsequent completed multi-round runs and safeguards are recorded below. Owner authorized closure after final review and green CI; final-revision live verification remains a delivery task. No new dependencies or changes to frozen architecture. Phase 08 adds SQLite and restart recovery; Phase 09 adds REST/SSE on the same workflow. UI remains a later phase.
+Scope: FR-01–11, T02–06 and T12, run-local parts of NFR-01/02/05/06/07. Phase 07 implementation in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Initial live runs exposed efficiency, preservation and Critic-quality weaknesses; subsequent completed multi-round runs and safeguards are recorded below. Owner authorized closure after final review and green CI; final-revision live verification remains a delivery task. No new dependencies or changes to frozen architecture. Phase 08 added SQLite and restart recovery, Phase 09 added REST/SSE on the same workflow, and the later UI and Compose phases reuse this engine without replacing its orchestration.
 
 ```mermaid
 sequenceDiagram
@@ -28,17 +28,21 @@ RunRequest and RunResult are framework-independent domain contracts. The applica
 
 Each Painter completion saves one numbered PNG, re-reads those exact bytes and binds them to CriticInput. The complete review is validated against the current round and image hash and recorded before observing native loop exit. Latest review and bounded feedback remain in ADK state; all full reviews are saved in round artifacts. No binary image data enters textual session state. The bounded feedback copy prioritizes suggestions, then issues and strengths, then rationale, with a 4000-character maximum; full reviews are retained (subject to configured-secret redaction in artifacts). Production Painter requests are rebuilt from the original task, current-turn native tool exchanges, fresh PNG, latest bounded feedback and progress. Production Critic requests are rebuilt from the exact current PNG, task and textual feedback; neither agent replays earlier-round tool history. Request-only matched-tool-pair compaction targets 6000 Painter / 4000 Critic text characters, retaining at least two/one most recent eligible exchanges respectively. These are soft history targets, not hard provider token bounds; pre-isolation, original and sent history sizes are recorded. Complete native session history and visible journal are not compacted.
 
-The native cap is always 30, with no minimum and no score-based approval. Default run-wide model request budget is 900 and timeout is 3600 seconds; configurable limits protect against unbounded model work and are interruptions, not successful cap completion. Per-turn policy now bounds native execution. When a Painter reaches a limit with existing artwork, before_model_callback returns an explicitly runtime-authored final summary through native ADK, without another external model call. The regular after-agent callback saves the current PNG and the genuine Critic evaluates it. Forced handoff with an untouched white canvas instead interrupts as painter_no_artwork. A natural summary remains possible at any time. The Critic must produce a valid review; no runtime-generated approval or replacement review is permitted.
+The native cap is always 30, with no minimum and no score-based approval. The default run-wide model request/transport-attempt budget is 900 and the run timeout is 7200 seconds. Configurable limits protect against unbounded model work and are interruptions, not successful cap completion. Per-turn policy now bounds native execution. When a Painter reaches a limit with existing artwork, before_model_callback returns an explicitly runtime-authored final summary through native ADK, without another external model call. The regular after-agent callback saves the current PNG and the genuine Critic evaluates it. Forced handoff with an untouched white canvas instead interrupts as painter_no_artwork. A natural summary remains possible at any time. The Critic must produce a valid review; no runtime-generated approval or replacement review is permitted.
 
 | Guard | Default | CLI override |
 |---|---:|---|
+| Whole run | 7200 s | --timeout |
 | First Painter model requests | 12 | --painter-calls |
 | Refinement Painter model requests | 8 | --refinement-calls |
 | Critic model requests | 5 | --critic-calls |
-| First Painter time target | 300 s | --painter-seconds |
-| Refinement Painter time target | 180 s | --refinement-seconds |
-| Critic time target | 150 s | --critic-seconds |
-| In-flight model request / turn activity deadline | 150 s | --model-request-seconds |
+| First Painter time target | 600 s | --painter-seconds |
+| Refinement Painter time target | 480 s | --refinement-seconds |
+| Critic time target | 360 s | --critic-seconds |
+| Logical model request deadline | 300 s | --model-request-seconds |
+| Additional transport attempts | 2 | --model-retries |
+| Initial retry backoff | 2 s | --retry-backoff-seconds |
+| Individual transport attempt timeout | 300 s | --model-attempt-seconds |
 | Outer drawing tool attempts per turn | 80 | --painter-tools |
 | First Painter committed primitives | 100 | --painter-primitives |
 | Refinement committed primitives | 50 | --refinement-primitives |
@@ -239,6 +243,6 @@ Phase 09 exposes the shared application service through the local REST/SSE backe
 
 Owner authorized this phase after PR #17 was merged at `e3a22012ec51c5c40766df9464ff89aeb64b27f6`. Preserve the two actual-image ADK agents, immutable evidence, Critic-only successful early exit, 30 rounds, original course pins and local deployment. Scope: centralized validated environment/CLI limits, bounded transport retries before response dispatch, safe actionable failure classification and durable timing events with live inspector, deterministic regression tests and Compose verification. The logical request deadline is total across all retries, never reset by backoff; the existing turn/run watchdog remains authoritative. Retries must never replay a tool call or a whole agent turn. No retry on authentication, invalid request, user cancellation or exhausted budget. No model calls in CI. Final live evidence remains Phase 14.
 
-New defaults are 7200 seconds per run, 600/480/360 seconds for initial/refinement/Critic turns, and 300 seconds per logical model request. The historical defaults above describe previous experiments. All existing execution budgets are configurable through validated environment settings, but the fixed 30-round cap is not.
+Phase 13.1 raised the defaults to 7200 seconds per run, 600/480/360 seconds for initial/refinement/Critic turns, and 300 seconds per logical model request; the primary policy table above reflects these current values. Earlier evidence sections retain the limits actually used by those historical experiments. All execution budgets are configurable through validated environment settings, but the fixed 30-round cap is not.
 
 Implementation: [reliability transport](../backend/app/infrastructure/agents/reliability.py) wraps only the run-local ADK LiteLLM client before response dispatch. The logical request timer is not restarted for retries. Each actual application transport attempt consumes the shared attempt budget, while native ADK counts logical calls separately. Successful tool operations remain committed exactly once and are not replayed by transport recovery. Both provider error classification and terminal reasons remain distinct; provider cancellation/billing and remote completion cannot be guaranteed. See [settings](DEPLOYMENT.md#execution-settings-phase-131) and [API diagnostics](API.md#phase-131-additive-execution-diagnostics).

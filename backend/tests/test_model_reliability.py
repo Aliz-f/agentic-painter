@@ -50,6 +50,21 @@ def test_retry_after_parses_seconds_and_ignores_invalid():
 
 
 @pytest.mark.parametrize(
+    "error,code",
+    [
+        (TimeoutError("private timeout"), "provider_timeout"),
+        (httpx.ConnectError("private connection"), "provider_connection"),
+        (RuntimeError("private unknown"), "provider_unclassified"),
+    ],
+)
+def test_safe_non_status_provider_classification(error, code):
+    failure = classify_failure(error)
+    assert failure.code == code
+    assert failure.retryable is (code != "provider_unclassified")
+    assert "private" not in str(failure.payload())
+
+
+@pytest.mark.parametrize(
     "error,remaining,budget,decision",
     [
         (http_failure(401), 60, 10, "not_retryable"),
@@ -101,3 +116,45 @@ def test_user_cancellation_never_retries(monkeypatch):
         asyncio.run(client.acompletion("model", [], []))
     assert len(calls) == 1
     assert [kind for kind, _ in events] == ["model_attempt"]
+
+
+def test_transient_failure_retries_transport_once_then_returns_response(monkeypatch):
+    events = []
+    calls = []
+    sleeps = []
+    expected = object()
+
+    async def transient(self, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise httpx.ConnectError("PRIVATE_PROVIDER_TEXT")
+        return expected
+
+    async def no_wait(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", transient)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
+    client = ReliableLiteLLMClient(
+        RunRequest(model_retry_backoff_seconds=1),
+        lambda: 60,
+        lambda: 10 - len(calls),
+        lambda kind, **payload: events.append((kind, payload)),
+    )
+
+    result = asyncio.run(client.acompletion("model", [], []))
+
+    assert result is expected
+    assert len(calls) == 2
+    assert sleeps == [1]
+    assert all(call["num_retries"] == call["max_retries"] == 0 for call in calls)
+    assert [kind for kind, _ in events] == [
+        "model_attempt",
+        "model_result",
+        "model_attempt",
+        "model_result",
+    ]
+    assert events[1][1]["retry_decision"] == "retry_scheduled"
+    assert events[1][1]["retrying"] is True
+    assert events[-1][1]["outcome"] == "response_received"
+    assert "PRIVATE_PROVIDER_TEXT" not in str(events)
