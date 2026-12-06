@@ -42,7 +42,7 @@ async function httpError(response: Response, start: boolean): Promise<ApiError> 
 }
 
 export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
-  async function json<T>(path: string, expected: 200 | 202, decode: Decoder<T>, options: Options = {}): Promise<T> {
+  async function request<T>(path: string, expected: 200 | 202, accept: string, read: (response: Response) => Promise<T>, options: Options = {}): Promise<T> {
     const start = options.body !== undefined;
     if (!path.startsWith("/api/") || path.startsWith("//")) throw protocolError();
     const controller = new AbortController();
@@ -54,21 +54,21 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
       if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
       const response = await fetcher(path, {
         method: start ? "POST" : "GET",
-        headers: start ? { Accept: "application/json", "Content-Type": "application/json" } : { Accept: "application/json" },
+        headers: start ? { Accept: accept, "Content-Type": "application/json" } : { Accept: accept },
         ...(start ? { body: JSON.stringify(options.body) } : {}),
         credentials: "same-origin", cache: "no-store", redirect: "error", signal: controller.signal,
       });
       if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
       if (!response.ok) throw await httpError(response, start);
-      if (response.status !== expected || !response.headers.get("content-type")?.toLowerCase().includes("application/json")) throw protocolError();
-      let value: unknown;
-      try { value = await response.json(); }
+      if (response.status !== expected || response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== accept) throw protocolError();
+      let value: T;
+      try { value = await read(response); }
       catch (error) {
         if (controller.signal.aborted) throw error;
         throw protocolError();
       }
       if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
-      return decode(value);
+      return value;
     } catch (error) {
       if (error instanceof ApiError) {
         // A bad success body, timeout or transport failure after POST may hide a reservation.
@@ -87,5 +87,11 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
       options.signal?.removeEventListener("abort", cancel);
     }
   }
-  return { json };
+  function json<T>(path: string, expected: 200 | 202, decode: Decoder<T>, options: Options = {}) {
+    return request(path, expected, "application/json", async response => decode(await response.json()), options);
+  }
+  function png(path: string, signal?: AbortSignal) {
+    return request(path, 200, "image/png", response => response.arrayBuffer(), { signal });
+  }
+  return { json, png };
 }

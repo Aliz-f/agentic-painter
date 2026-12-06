@@ -1930,3 +1930,8 @@ code {
 @media (max-width: 767px) { .rest-mode-label { font-size: 11px; } .rest-run-meta { grid-template-columns: 1fr; gap: 4px; } }
 
 @media (max-width: 767px) { .rest-mode-label { white-space: normal; } .rest-studio { order: 2; } }
+
+/* Saved original PNG, scaled only for display. */
+.saved-round-image { display: block; width: min(356px, calc(100% - 32px)); height: auto; aspect-ratio: 1; object-fit: contain; }
+.canvas-placeholder { overflow-wrap: anywhere; text-align: center; padding: 12px; }
+@media (max-width: 767px) { .saved-round-image { width: 100%; } }

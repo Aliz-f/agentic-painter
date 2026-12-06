@@ -25,7 +25,7 @@ function RunRoute({ id, onStatus }: { id: string; onStatus: (id: string, active:
   useEffect(() => {
     if (state.kind === "available") onStatus(state.data.id, isActive(state.data));
   }, [state, onStatus]);
-  return <RestRunDetail state={state} onRefresh={() => void refresh()}/>;
+  return <RestRunDetail id={id} state={state} onRefresh={refresh}/>;
 }
 
 export default function RestApp() {
