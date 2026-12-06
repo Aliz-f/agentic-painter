@@ -44,3 +44,7 @@ VITE_STUDIO_MODE=mock npm run dev
 No real backend calls in this mode. It preserves the approved mock screens, fixtures and /states gallery; reload resets the demo. No actual artwork or evidence downloads. A mock build can be generated with `VITE_STUDIO_MODE=mock npm run build`; unset the variable for real builds. Default mode never falls back to fixtures on error.
 
 No changes to backend or frozen Figma file. Docker Compose is Phase 13; final live acceptance is Phase 14. See [project state](../docs/PROJECT_STATE.md).
+
+## Owner review corrections
+
+Run titles are shortened for display only; expand Full painting prompt to inspect the original. Activity, Logs and raw usage reports use bounded client-side pages. Incomplete runs show the recorded reason. Stop generation requires confirmation and requests interruption of the matching API-owned task; wait for persisted Cancelled by user. Saved evidence is retained. Restart the backend after updating the branch because the new cancellation route requires the matching backend version. No live model call is needed to review historical UI.

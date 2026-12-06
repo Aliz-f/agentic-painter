@@ -61,7 +61,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
         {run && <><p className="mobile-run-summary">{visibleStatus}{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : run.roundLabel ? ` · ${run.roundLabel}` : ""}</p><code>{run.id}</code><details className="full-prompt"><summary>Full painting prompt</summary><p>{run.subject}</p></details></>}
       </div>
       <div className="divider"/>
-      <div className="run-controls"><button className="secondary-button" type="button" onClick={refresh} disabled={refreshing}>Refresh details</button>{run&&<StopRun run={run} fresh={state.kind==="available"} onReconcile={request}/>}</div>
+      <div className="run-controls"><button className="secondary-button" type="button" onClick={refresh} disabled={refreshing}>Refresh details</button>{run&&<StopRun run={run} fresh={state.kind==="available"} onReconcile={refresh}/>}</div>
       {(state.kind === "loading"||refreshing) && <p role="status">{run ? "Reconciling saved metadata…" : "Loading saved run…"}</p>}
       {state.kind === "error" && <p role="alert" className="validation-message">{state.error.message}{run ? " Displaying last known metadata." : ""}</p>}
       {run && <>
@@ -79,6 +79,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
       <div className="canvas-heading"><h2>Saved snapshot{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : ""}</h2><code>200 × 200 RGB</code></div>
       {showSelected ? (selectedLoading || selectedError ? <div className="canvas-viewport"><div className="canvas-placeholder"><p role={selectedError ? "alert" : "status"}>{selectedError ?? "Loading selected round…"}</p></div></div> : <SavedRoundImage round={selectedRound} onVerified={onVerified} blocked={localFailure}/>) :
         <div className="canvas-viewport"><div className="canvas-placeholder"><h3>{manual !== null && state.kind === "available" && !listed ? "Selected round unavailable" : "No verified snapshot selected"}</h3><p>Refresh saved metadata or select an available round.</p></div></div>}
+      {selectedRound?.status==="incomplete"&&<p className="journal-note">Incomplete round · {run?.stopReason??"No stop reason recorded."}</p>}
       <div className="timeline-heading"><h2>Painting rounds</h2><button className="secondary-button" type="button" onClick={() => setManual(null)} disabled={manual === null}>{manual === null ? "Following latest saved" : "Follow latest"}</button></div>
       <div className="round-timeline" aria-label="Persisted painting rounds">
         {rounds.map(r => <button type="button" key={r.number} className={`round-item ${selectedNumber === r.number ? "selected" : ""}`} aria-pressed={selectedNumber === r.number} onClick={() => setManual(r.number)}>

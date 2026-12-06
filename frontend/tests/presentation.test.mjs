@@ -26,3 +26,12 @@ test("manual cancellation is one bodyless POST with validated identity, not a st
  await assert.rejects(svc.cancelRun("bad"));assert.equal(calls.length,1);
  assert.equal(stopReasonLabel("cancelled_by_user"),"Cancelled by user");
 });
+
+test("cancel conflict, mismatched acknowledgement and network failure do not retry or create a run",async()=>{
+ const id="a".repeat(32);
+ for(const reply of [()=>new Response(JSON.stringify({detail:"not owned"}),{status:409,headers:{"content-type":"application/json"}}),()=>new Response(JSON.stringify({run_id:"b".repeat(32),cancellation_requested:true}),{status:202,headers:{"content-type":"application/json"}}),()=>{throw new TypeError("offline");}]){
+  let count=0;const svc=createRunService(createApiClient(async(path,init)=>{count++;assert.equal(path,`/api/v1/runs/${id}/cancel`);assert.equal(init.method,"POST");return reply();}));
+  await assert.rejects(svc.cancelRun(id),e=>!e.uncertainStart);
+  assert.equal(count,1);
+ }
+});
