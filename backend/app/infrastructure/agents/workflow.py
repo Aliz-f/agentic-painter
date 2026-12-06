@@ -515,7 +515,7 @@ class AdkPaintingEngine:
                     "unresolved_tool_error": painter_policy.recovery_error,
                     "coordinate_recovery": (
                         "For a 0..999 plan, use one draw_batch with operations JSON object "
-                        '{"coordinate_space":"normalized_1000","operations":[...]}.' 
+                        '{"coordinate_space":"normalized_1000","operations":[...]}.'
                         "Every position in that batch uses 0..999; sizes remain in pixels. "
                         "Otherwise use 0..199 pixel positions. Example: normalized 560 maps "
                         "to pixel 112, 260 to 52, 540 to 108. Choose the space explicitly."

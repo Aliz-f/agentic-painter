@@ -190,14 +190,28 @@ def test_explicit_normalized_batch_maps_only_positions():
         "operations": [
             op("draw_line", x1=260, y1=560, x2=700, y2=540, color="#000000", width=2),
             op("draw_points", points=[[0, 999], [999, 0]], color="#FF0000", radius=3),
-            op("draw_arc", x1=0, y1=0, x2=999, y2=999, start_angle=180, end_angle=360,
-               color="#FFFFFF", width=2),
+            op(
+                "draw_arc",
+                x1=0,
+                y1=0,
+                x2=999,
+                y2=999,
+                start_angle=180,
+                end_angle=360,
+                color="#FFFFFF",
+                width=2,
+            ),
         ],
     }
     corrections = []
     normalized = normalize_batch(payload, CanvasTools(canvas), corrections=corrections)
     assert normalized[0]["arguments"] == {
-        "x1": 52, "y1": 112, "x2": 139, "y2": 108, "color": "#000000", "width": 2
+        "x1": 52,
+        "y1": 112,
+        "x2": 139,
+        "y2": 108,
+        "color": "#000000",
+        "width": 2,
     }
     assert normalized[1]["arguments"]["points"] == [[0, 199], [199, 0]]
     assert normalized[1]["arguments"]["radius"] == 3
@@ -211,23 +225,30 @@ def test_explicit_normalized_batch_maps_only_positions():
 def test_explicit_normalized_batch_rejects_invalid_positions_atomically(value):
     canvas = Canvas()
     initial = canvas.png_bytes()
-    result = batch(canvas)({
-        "coordinate_space": "normalized_1000",
-        "operations": [
-            op("fill_background", color="#000000"),
-            op("draw_points", points=[[value, 560]], color="#FFFFFF"),
-        ],
-    })
+    result = batch(canvas)(
+        {
+            "coordinate_space": "normalized_1000",
+            "operations": [
+                op("fill_background", color="#000000"),
+                op("draw_points", points=[[value, 560]], color="#FFFFFF"),
+            ],
+        }
+    )
     assert result["status"] == "error"
     assert canvas.png_bytes() == initial
 
 
 def test_unknown_normalized_space_is_rejected():
     canvas = Canvas()
-    assert batch(canvas)({
-        "coordinate_space": "auto",
-        "operations": [op("draw_points", points=[[260, 560]], color="#FFFFFF")],
-    })["status"] == "error"
+    assert (
+        batch(canvas)(
+            {
+                "coordinate_space": "auto",
+                "operations": [op("draw_points", points=[[260, 560]], color="#FFFFFF")],
+            }
+        )["status"]
+        == "error"
+    )
     assert canvas.revision == 0
 
 

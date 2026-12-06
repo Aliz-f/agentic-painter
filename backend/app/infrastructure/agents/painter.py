@@ -156,7 +156,11 @@ class DrawingFunctionTool(FunctionTool):
                         "status": "error",
                         "message": str(exc),
                         "stage": "adapter_validation",
-                        **({"error_code": "coordinate_range"} if isinstance(exc, CoordinateRangeError) else {}),
+                        **(
+                            {"error_code": "coordinate_range"}
+                            if isinstance(exc, CoordinateRangeError)
+                            else {}
+                        ),
                     },
                     corrections,
                 ),
