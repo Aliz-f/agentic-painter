@@ -37,8 +37,12 @@ def server(root, mode="gated"):
         env["PYTHONPATH"] = str(BACKEND)
         process = subprocess.Popen(
             [
-                sys.executable, str(BACKEND / "tests" / "socket_server.py"),
-                str(listener.fileno()), str(root), mode, str(gate),
+                sys.executable,
+                str(BACKEND / "tests" / "socket_server.py"),
+                str(listener.fileno()),
+                str(root),
+                mode,
+                str(gate),
             ],
             cwd=BACKEND,
             env=env,

@@ -19,8 +19,14 @@ def main():
     fd, root, mode, gate = sys.argv[1:]
     gate = Path(gate)
     replies = iter(
-        [drawing(), response("Blue background"), submit(), circle(),
-         response("Red circle"), submit("STOP", 2, call_id="review2")]
+        [
+            drawing(),
+            response("Blue background"),
+            submit(),
+            circle(),
+            response("Red circle"),
+            submit("STOP", 2, call_id="review2"),
+        ]
     )
     count = 0
 
@@ -41,9 +47,7 @@ def main():
     app = create_app(settings=settings, output_root=Path(root))
     with socket.socket(fileno=int(fd)) as listener:
         server = uvicorn.Server(
-            uvicorn.Config(
-                app, log_level="critical", access_log=False, timeout_graceful_shutdown=1
-            )
+            uvicorn.Config(app, log_level="critical", access_log=False, timeout_graceful_shutdown=1)
         )
         server.run(sockets=[listener])
 

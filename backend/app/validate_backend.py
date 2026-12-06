@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 from app.infrastructure.agents.evidence import EvidenceError, require, verify_run
 from app.infrastructure.persistence.files import valid_run_id
-from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS
+from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS, event_type
 
 MAX_BYTES = 64 * 1024 * 1024
 
@@ -38,6 +38,7 @@ def fetch(port, path, media, *, headers=None, status=200):
 
 
 def read_sse(data):
+    require(data.endswith(b"\n\n"), "Incomplete SSE stream.")
     events = []
     for block in data.decode("utf-8").split("\n\n"):
         if not block or block.startswith(":"):
@@ -47,6 +48,7 @@ def read_sse(data):
             key, value = line.split(": ", 1)
             require(key not in fields, "Duplicate SSE frame field.")
             fields[key] = value
+        require(set(fields) == {"id", "event", "data"}, "Invalid SSE frame fields.")
         event = json.loads(fields["data"])
         require(
             int(fields["id"]) == event["id"] and fields["event"] == event["type"],
@@ -98,10 +100,7 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
         )
         summary = json.loads((target / "summary.json").read_text())
         require(summary == run["summary"], "API and ZIP summaries differ.")
-        raw = [
-            json.loads(line)
-            for line in (target / "events.jsonl").read_text().splitlines()
-        ]
+        raw = [json.loads(line) for line in (target / "events.jsonl").read_text().splitlines()]
         for n, row in enumerate(rounds, 1):
             path = base + f"/rounds/{n}"
             png = (target / f"round_{n:03d}.png").read_bytes()
@@ -112,6 +111,8 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
                 and row["status"] == "reviewed"
                 and row["image_url"] == path + "/image"
                 and row["image_sha256"] == sha256(png).hexdigest()
+                and row["review_sha256"]
+                == sha256((target / f"review_{n:03d}.json").read_bytes()).hexdigest()
                 and row["critic_feedback"] == review
                 and get_json(path) == row
                 and fetch(port, path + "/image", "image/png") == png,
@@ -126,7 +127,8 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
         require(len(events) == len(raw) and len(events) > 0, "SSE event count mismatch.")
         for n, (event, entry) in enumerate(zip(events, raw, strict=True), 1):
             payload = {
-                k: v for k, v in entry.items()
+                k: v
+                for k, v in entry.items()
                 if k not in ("sequence", "timestamp", "round_number", "kind", "author")
             }
             if entry["kind"] == "snapshot":
@@ -134,6 +136,7 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
             require(
                 event["id"] == entry["sequence"] == n
                 and event["run_id"] == run_id
+                and event["type"] == event_type(entry)
                 and event["timestamp"] == entry["timestamp"]
                 and event["round_number"] == (entry["round_number"] or None)
                 and event["agent"] == entry.get("author")
@@ -142,9 +145,9 @@ def validate_backend(run_id, port=8000, *, require_assignment=True):
             )
         require(events[-1]["type"] == "run.completed", "SSE did not end in completion.")
         cursor = len(events) // 2
-        resumed = read_sse(fetch(
-            port, base + "/events", "text/event-stream", headers={"Last-Event-ID": str(cursor)}
-        ))
+        resumed = read_sse(
+            fetch(port, base + "/events", "text/event-stream", headers={"Last-Event-ID": str(cursor)})
+        )
         require(resumed == events[cursor:], "SSE replay differs after reconnect.")
         require(
             not fetch(port, base + f"/events?after={len(events)}", None, status=204),
@@ -171,9 +174,12 @@ def main(argv=None):
     try:
         require(re.fullmatch(r"[0-9a-f]{32}", args.run_id), "Invalid run ID.")
         report = validate_backend(args.run_id, args.port)
+    except EvidenceError:
+        print("Backend acceptance failed: evidence or configuration mismatch.", file=sys.stderr)
+        return 1
     except Exception:
         # Never echo HTTP response text, provider data, paths or arbitrary exceptions.
-        print("Backend acceptance failed; check run status, current source and evidence.", file=sys.stderr)
+        print("Backend acceptance failed: invalid input, transport or evidence data.", file=sys.stderr)
         return 1
     print(json.dumps(report, indent=2))
     return 0
