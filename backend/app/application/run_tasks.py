@@ -26,7 +26,14 @@ class RunTaskOwner:
         self.task = asyncio.create_task(self._run(request, ready))
         # An abandoned HTTP request must not cancel the accepted reservation.
         ready.add_done_callback(self._consume_exception)
+        self.task.add_done_callback(lambda _: self._settle_ready(ready))
         return await asyncio.shield(ready)
+
+    @staticmethod
+    def _settle_ready(ready):
+        # A task cancelled before its coroutine starts never enters its finally block.
+        if not ready.done():
+            ready.cancel()
 
     @staticmethod
     def _consume_exception(future):

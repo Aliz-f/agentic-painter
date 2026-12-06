@@ -20,7 +20,7 @@ from app.config import ConfigurationError, Settings, load_settings
 from app.domain.painting import MAX_ROUNDS, RunRequest
 from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.infrastructure.persistence.export import ExportNotReady, build_export
-from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS, SQLiteRunStore
+from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS, TERMINAL, SQLiteRunStore
 from app.presentation.api.stream import image_url, stream_events
 
 logger = logging.getLogger(__name__)
@@ -159,8 +159,11 @@ def create_app(*, settings: Settings | None = None, output_root: Path = DEFAULT_
                      last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
                      after: Annotated[str | None, Query()] = None):
         store = app.state.store
-        _, high_water = store.event_window(run_id)
+        status, high_water = store.event_window(run_id)
         cursor = parse_cursor(last_event_id, after, high_water)
+        if status in TERMINAL and cursor == high_water:
+            # HTTP 204 tells EventSource not to reconnect an already drained stream.
+            return Response(status_code=204)
         return StreamingResponse(
             stream_events(store, run_id, cursor, request.is_disconnected),
             media_type="text/event-stream",
