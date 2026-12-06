@@ -25,7 +25,7 @@ type Options = { signal?: AbortSignal; body?: { subject: string } };
 
 async function httpError(response: Response, start: boolean): Promise<ApiError> {
   const s = response.status;
-  if (s === 409) return new ApiError("conflict", "A run is already active. Refresh history before starting again.", s);
+  if (s === 409) return new ApiError("conflict", start ? "A run is already active. Refresh history before starting again." : "The requested resource is not ready or changed. Refresh and retry.", s);
   if (s === 422 || s === 415) return new ApiError("input", "The backend rejected the request. Check the painting subject or request parameters.", s);
   if (s === 404 && !start) return new ApiError("not-found", "The requested run was not found.", s);
   if (s === 400 || s === 403) return new ApiError("rejected", "Local request rejected. Check the local server and proxy configuration.", s);
@@ -51,7 +51,7 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
     if (options.signal?.aborted) controller.abort();
     const timer = setTimeout(cancel, timeoutMs);
     try {
-      if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
+      if (controller.signal.aborted) throw new ApiError(options.signal?.aborted ? "aborted" : "network", options.signal?.aborted ? "Request canceled." : "Local request timed out.", null, start);
       const response = await fetcher(path, {
         method: start ? "POST" : "GET",
         headers: start ? { Accept: accept, "Content-Type": "application/json" } : { Accept: accept },
@@ -59,7 +59,11 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
         credentials: "same-origin", cache: "no-store", redirect: "error", signal: controller.signal,
       });
       if (controller.signal.aborted) throw new ApiError("aborted", "Request canceled.");
-      if (!response.ok) throw await httpError(response, start);
+      if (!response.ok) {
+        const failure=await httpError(response,start);
+        if(controller.signal.aborted)throw new ApiError(options.signal?.aborted?"aborted":"network",options.signal?.aborted?"Request canceled.":"Local request timed out.",null,start);
+        throw failure;
+      }
       if (response.status !== expected || response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== accept) throw protocolError();
       let value: T;
       try { value = await read(response); }

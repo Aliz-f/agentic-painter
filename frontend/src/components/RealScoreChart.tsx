@@ -1,8 +1,8 @@
 import type {SavedRound} from "../services/roundMappers";
 import {scorePoints} from "../services/comparison";
 
-export function RealScoreChart({id,rounds,affected,selected,onSelect}:{id:string;rounds:SavedRound[];affected:readonly number[];selected:number|null;onSelect:(n:number)=>void}){
-  const points=scorePoints(id,rounds,affected);
+export function RealScoreChart({id,rounds,affected,unverified,selected,onSelect}:{id:string;rounds:SavedRound[];affected:readonly number[];unverified:readonly number[];selected:number|null;onSelect:(n:number)=>void}){
+  const points=scorePoints(id,rounds,[...affected,...unverified]).map(p=>unverified.includes(p.number)&&!affected.includes(p.number)?{...p,label:"Image verification unavailable"}:p);
   const max=points.length?points[points.length-1].number:1;
   return <section className="real-score-panel" aria-labelledby="real-score-title">
     <h2 id="real-score-title">Critic score trend</h2>

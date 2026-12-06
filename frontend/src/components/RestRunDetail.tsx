@@ -9,7 +9,7 @@ import { ArtifactActions } from "./ArtifactActions";
 import {RealScoreChart} from "./RealScoreChart";
 import {RealComparison} from "./RealComparison";
 import {comparisonOptions,initialPair} from "../services/comparison";
-import {imageIdentity,localUnverifiedRounds,updateImageChecks} from "../services/integrationState";
+import {imageIdentity,localUnverifiedRounds,updateImageChecks,combineAffected} from "../services/integrationState";
 
 function Timestamp({ value }: { value: string | null }) {
   return value ? <time dateTime={value}>{new Date(value).toLocaleString()}</time> : <>Unavailable</>;
@@ -24,7 +24,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
   const [checks,setChecks]=useState<Record<string,boolean>>({});
   const onVerified=useCallback((identity:string,valid:boolean)=>setChecks(old=>updateImageChecks(old,identity,valid)),[]);
   const observedMetrics=live.inspector.metrics.state.data;
-  const affected=[...(run?.affectedRounds??[]),...projection.affectedRounds,...(observedMetrics?.affectedRounds??[])];
+  const affected=combineAffected(state.data?.rounds??[],observedMetrics?.rounds??[],run?.affectedRounds??[],projection.affectedRounds,observedMetrics?.affectedRounds??[]);
   const rounds = excludeAffected(state.data?.rounds ?? [], affected);
   const locallyBlocked=localUnverifiedRounds(rounds,checks);
   const scoreAffected=[...affected,...locallyBlocked];
@@ -47,7 +47,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
     number !== null && selected.state.kind === "error" ? selected.state.error.message : null;
   const selectedLoading = number !== null && selected.state.kind === "loading";
   const refresh = () => { setRevision(r => r+1); request(); if(connection.status==="drained"||connection.status==="disconnected")reconnect(); };
-  const failureRecorded=projection.terminal==="failed"||observedMetrics?.integrityFailed===true||observedMetrics?.status==="failed";
+  const failureRecorded=affected.length>0||projection.terminal==="failed"||observedMetrics?.integrityFailed===true||observedMetrics?.status==="failed";
   const visibleStatus=failureRecorded&&run?.status!=="failed"?"Failure recorded — reconciling":run?.status;
   return <>
     <section className="painting-workspace real-run-workspace" aria-labelledby="run-subject">
@@ -67,7 +67,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
           <dt>Created</dt><dd><Timestamp value={run.createdAt}/></dd>
           <dt>Started</dt><dd><Timestamp value={run.startedAt}/></dd>
           <dt>Finished</dt><dd><Timestamp value={run.finishedAt}/></dd>
-          <dt>Stop reason</dt><dd>{run.stopReason ?? "Unavailable"}</dd>
+          <dt>Stop reason</dt><dd>{failureRecorded&&run.status!=="failed"?"Failure recorded — awaiting updated reason":run.stopReason ?? "Unavailable"}</dd>
           <dt>Reviewed rounds (checkpoint)</dt><dd>{run.roundsReviewed ?? "Unavailable"}</dd>
         </dl>
         {(run.status === "failed" || run.status === "interrupted") && <p role="status">Incomplete execution — not a successful painting.</p>}
@@ -88,7 +88,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
         integrityFailed={!!run?.integrityFailed||scoreAffected.length>0||!!observedMetrics?.integrityFailed}
         fresh={state.kind==="available"} onReconcile={request} compareAvailable={state.kind==="available"&&compareOptions.length>=2} onCompare={()=>setPair(initialPair(compareOptions,selectedNumber))}/>
       {pair&&<RealComparison id={id} rounds={rounds} affected={affected} pair={pair} onPair={setPair} onClose={()=>setPair(null)} revision={revision} checks={checks} onVerified={onVerified}/>}
-      <RealScoreChart id={id} rounds={rounds} affected={scoreAffected} selected={selectedNumber} onSelect={setManual}/>
+      <RealScoreChart id={id} rounds={rounds} affected={affected} unverified={locallyBlocked} selected={selectedNumber} onSelect={setManual}/>
       <p><a href="/runs">Back to history</a></p>
     </section>
     <RestRoundFeedback round={showSelected?feedbackRound:null} loading={showSelected?selectedLoading:state.kind==="loading"} error={showSelected?(localFailure?"Saved image could not be verified. Retry the image before using its review.":selectedError):state.kind==="error"?state.error.message:null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected} unverified={locallyBlocked}/>

@@ -35,3 +35,15 @@ test("network outages and cancellation are not integrity flags; explicit invalid
 test("shared subject validator has no transport dependency and retains Unicode validation",()=>{
  assert.equal(validSubject("😀".repeat(2000)),true);assert.equal(validSubject("😀".repeat(2001)),false);assert.equal(validSubject(" "),false);assert.equal(validSubject("\ud800"),false);
 });
+
+test("integrity flags from independent list, metrics, detail and events form one affected set",async()=>{
+ const {combineAffected}=await import("../src/services/integrationState.ts");
+ assert.deepEqual(combineAffected([{number:2,status:"error"},{number:3,status:"reviewed"}],[{roundNumber:4,status:"error"}],[1,2],[5],[4]),[1,2,4,5]);
+ assert.deepEqual(combineAffected([],[],[],[]),[]);
+});
+test("late response after timeout is not misclassified as caller cancellation",async()=>{
+ const {createApiClient}=await import("../src/services/apiClient.ts");
+ const {createRunService}=await import("../src/services/runService.ts");
+ const s=createRunService(createApiClient(async()=>{await new Promise(r=>setTimeout(r,15));return new Response(JSON.stringify({status:"ok",model_configured:true}),{headers:{"content-type":"application/json"}});},1));
+ await assert.rejects(s.getHealth(),e=>e.kind==="network"&&e.message.includes("timed out"));
+});

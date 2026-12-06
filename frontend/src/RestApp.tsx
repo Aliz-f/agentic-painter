@@ -51,12 +51,8 @@ export default function RestApp() {
     event.preventDefault(); navigate(link.pathname);
   };
 
-  const health = useRead("health", readHealth);
+  const health = useRead("health:"+path, readHealth);
   const history = useRunHistory(path);
-  // Recheck local readiness when returning to the form, rather than relying on
-  // the health response from first mounting the application.
-  const refreshHealth=health.refresh;
-  useEffect(()=>{if(path==="/")void refreshHealth();},[path,refreshHealth]);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
   const [knownActiveId, setKnownActiveId] = useState<string | null>(null);

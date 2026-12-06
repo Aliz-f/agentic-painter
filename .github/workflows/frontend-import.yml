@@ -32,3 +32,5 @@ jobs:
         env:
           VITE_STUDIO_MODE: mock
         run: npm run build -- --outDir dist/mock-preview
+      - name: Verify built mode isolation
+        run: node tests/check-built-modes.mjs

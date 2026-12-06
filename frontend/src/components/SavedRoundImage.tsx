@@ -26,7 +26,8 @@ function FetchedImage({ round,onVerified,blocked=false }: { round: SavedRound;on
   return <div className="canvas-viewport">
     {ready ? <img className="saved-round-image" src={object.url} alt={`Original saved painting, round ${round.number}`} width={200} height={200}
       onError={() => {setDecodeFailed(true);setRetrying(false);onVerified?.(identity,false);}} onLoad={event => {
-        if (event.currentTarget.naturalWidth !== 200 || event.currentTarget.naturalHeight !== 200) {setDecodeFailed(true);onVerified?.(identity,false);}
+        if(blocked&&!retrying)return;
+        if (event.currentTarget.naturalWidth !== 200 || event.currentTarget.naturalHeight !== 200) {setDecodeFailed(true);setRetrying(false);onVerified?.(identity,false);}
         else {onVerified?.(identity,true);setRetrying(false);}
       }}/> :
       <div className="canvas-placeholder">

@@ -25,3 +25,7 @@ export function updateImageChecks(previous:Readonly<Record<string,boolean>>,iden
 export function localUnverifiedRounds(rounds:readonly SavedRound[],checks:Readonly<Record<string,boolean>>):number[]{
   return rounds.filter(r=>checks[imageIdentity(r)]===false).map(r=>r.number);
 }
+
+export function combineAffected(rounds:readonly {number:number;status:string}[],metrics:readonly {roundNumber:number;status:string}[],...sources:(readonly number[])[]):number[]{
+  return [...new Set([...sources.flat(),...rounds.filter(r=>r.status==="error").map(r=>r.number),...metrics.filter(r=>r.status==="error").map(r=>r.roundNumber)])].sort((a,b)=>a-b);
+}
