@@ -96,6 +96,7 @@ export interface RunDetail extends HistoryRun {
   hasRecordedError: boolean;
   roundsReviewed: number | null;
   integrityFailed: boolean;
+  affectedRounds: number[];
 }
 export function mapDetail(dto: RunDetailDto): RunDetail {
   const count = dto.summary.rounds_completed;
@@ -103,9 +104,12 @@ export function mapDetail(dto: RunDetailDto): RunDetail {
   const integrity = dto.summary.artifact_integrity;
   const integrityFailed = typeof integrity === "object" && integrity !== null &&
     "status" in integrity && integrity.status === "failed";
+  const affected = integrityFailed && "affected_rounds" in integrity && Array.isArray(integrity.affected_rounds)
+    ? integrity.affected_rounds.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 30)
+    : [];
   return {
     ...mapRunRow(dto), startedAt: dto.started_at, finishedAt: dto.finished_at,
-    stopReasonCode: dto.stop_reason, hasRecordedError: dto.error !== null, roundsReviewed, integrityFailed,
+    stopReasonCode: dto.stop_reason, hasRecordedError: dto.error !== null, roundsReviewed, integrityFailed, affectedRounds: [...new Set(affected)],
     roundLabel: roundsReviewed === null ? "" : `${roundsReviewed} reviewed round${roundsReviewed === 1 ? "" : "s"}`,
   };
 }

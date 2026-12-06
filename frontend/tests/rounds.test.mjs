@@ -73,3 +73,26 @@ test("canceled PNG read does not issue another request",async()=>{
  const pendingRead=service.getImage(map(saved()),controller.signal);controller.abort();
  await assert.rejects(pendingRead,e=>e.kind==="aborted");assert.equal(calls.length,1);
 });
+
+test("run-level integrity flags override stale list records, preserving unaffected snapshots",async()=>{
+ const {mapDetail}=await import("../src/services/apiMappers.ts");
+ const {excludeAffected,sameRoundSnapshot}=await import("../src/services/roundMappers.ts");
+ const run=mapDetail({id,subject:"Test",style:"",status:"failed",created_at:"2026-12-06T16:00:00Z",started_at:null,finished_at:null,stop_reason:"artifact_integrity",error:"artifact_integrity",summary:{artifact_integrity:{status:"failed",affected_rounds:[1,1,31,"2"]}}});
+ assert.deepEqual(run.affectedRounds,[1]);
+ const before=[map(reviewed()),map(saved(2))];
+ const after=excludeAffected(before,run.affectedRounds);
+ assert.equal(after[0].status,"error");assert.equal(after[0].imageUrl,null);assert.equal(after[0].feedback,null);
+ assert.equal(after[1],before[1]);assert.equal(before[0].status,"reviewed");
+ assert.equal(chooseRound(after,null),2);
+ assert.equal(sameRoundSnapshot(before[0],after[0]),false);
+});
+test("list/detail reconciliation rejects stale status, hash, review and identity changes",async()=>{
+ const {sameRoundSnapshot}=await import("../src/services/roundMappers.ts");
+ const a=map(reviewed());
+ assert.equal(sameRoundSnapshot(a,{...a}),true);
+ for(const change of [{runId:other},{number:2},{status:"error"},{imageSha256:"e".repeat(64)},{reviewSha256:"e".repeat(64)},{imageUrl:null}])assert.equal(sameRoundSnapshot(a,{...a,...change}),false);
+});
+test("STOP and zero scores are preserved as recorded, not inferred run success",()=>{
+ const r=map({...reviewed(),critic_feedback:{...review,decision:"STOP",score:0},critic_score:0});
+ assert.equal(r.feedback.score,0);assert.equal(r.feedback.decision,"STOP");assert.equal(roundLabel(r),"0/10 · STOP");
+});

@@ -104,3 +104,13 @@ export function roundLabel(r: SavedRound): string {
   if (r.status === "snapshot_saved") return "Saved · review pending";
   return "Pending";
 }
+
+// A run-level integrity report can be newer than an independently fetched round list.
+export function excludeAffected(rounds: SavedRound[], affected: readonly number[]): SavedRound[] {
+  return rounds.map(r => affected.includes(r.number) ? { ...r, status: "error", imageUrl: null, feedback: null } : r);
+}
+export function sameRoundSnapshot(listed: SavedRound, detail: SavedRound): boolean {
+  return listed.runId === detail.runId && listed.number === detail.number &&
+    listed.status === detail.status && listed.imageUrl === detail.imageUrl &&
+    listed.imageSha256 === detail.imageSha256 && listed.reviewSha256 === detail.reviewSha256;
+}

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { RunDetail } from "../services/apiMappers";
 import { useRead } from "../hooks/useRead";
 import type { ReadState } from "../hooks/useRead";
-import { chooseRound, roundLabel } from "../services/roundMappers";
+import { chooseRound, excludeAffected, roundLabel, sameRoundSnapshot } from "../services/roundMappers";
 import { roundService } from "../services/roundService";
 import { SavedRoundImage } from "./SavedRoundImage";
 import { RestRoundFeedback } from "./RestRoundFeedback";
@@ -17,22 +17,21 @@ export function RestRunDetail({ id, state, onRefresh }: { id: string; state: Rea
   const [revision, setRevision] = useState(0);
   const readList = useCallback((signal: AbortSignal) => roundService.getRounds(id,signal), [id,revision]);
   const list = useRead(id + "/" + revision,readList);
-  const rounds = list.state.data ?? [];
+  const rounds = excludeAffected(list.state.data ?? [], run?.affectedRounds ?? []);
   const selectedNumber = chooseRound(rounds,manual);
   const listed = rounds.find(r => r.number === selectedNumber);
   // Detail component is keyed by round and refresh generation. No stale feedback or pixels on selection/refresh.
   const showSelected = listed !== undefined && list.state.kind === "available" && state.kind === "available";
-  const number = showSelected ? listed.number : null;
+  const number = showSelected && listed.status !== "error" ? listed.number : null;
   const readSelected = useCallback((signal: AbortSignal) => number === null
     ? Promise.resolve(null) : roundService.getRound(id,number,signal), [id,number,revision]);
   const selected = useRead(`${id}/${number}/${revision}`, readSelected);
   const record = selected.state.kind === "available" ? selected.state.data : null;
-  const changed = record !== null && listed !== undefined &&
-    (record.imageSha256 !== listed.imageSha256 || record.status !== listed.status || record.reviewSha256 !== listed.reviewSha256);
-  const selectedRound = showSelected && !changed ? record : null;
+  const changed = record !== null && listed !== undefined && !sameRoundSnapshot(listed, record);
+  const selectedRound = showSelected && !changed ? (listed.status === "error" ? listed : record) : null;
   const selectedError = changed ? "Round changed during retrieval. Refresh details." :
-    selected.state.kind === "error" ? selected.state.error.message : null;
-  const selectedLoading = showSelected && selected.state.kind === "loading";
+    number !== null && selected.state.kind === "error" ? selected.state.error.message : null;
+  const selectedLoading = number !== null && selected.state.kind === "loading";
   const refresh = () => { setRevision(r => r+1); void onRefresh(); };
   return <>
     <section className="painting-workspace" aria-labelledby="run-subject">
@@ -41,7 +40,7 @@ export function RestRunDetail({ id, state, onRefresh }: { id: string; state: Rea
           <h2 id="run-subject">{run?.subject ?? (state.kind === "error" && state.error.kind === "not-found" ? "Run not found" : "Run details")}</h2>
           {run && <span className={`run-status ${run.status}`}>{run.status}</span>}
         </div>
-        {run && <><p className="mobile-run-summary">{run.status}{run.roundLabel ? ` · ${run.roundLabel}` : ""}</p><code>{run.id}</code></>}
+        {run && <><p className="mobile-run-summary">{run.status}{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : run.roundLabel ? ` · ${run.roundLabel}` : ""}</p><code>{run.id}</code></>}
       </div>
       <div className="divider"/>
       <button className="secondary-button" type="button" onClick={refresh} disabled={state.kind === "loading" || list.state.kind === "loading"}>Refresh details</button>
