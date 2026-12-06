@@ -19,7 +19,7 @@ flowchart LR
 - Application-owned queued run reservation and shared CLI run service; one active run per store via POSIX flock and partial unique SQLite index.
 - Versioned SQLite metadata, ordered canonical events and cursor read contract; preserve independent file evidence and native ADK loop.
 - Durable fsync/rename artifacts before metadata/event commit, exact file hashes, terminal manifest/event transaction, explicit interruption and integrity reconciliation, quarantine and projection regeneration.
-- Regression tests for lifecycle, process death, concurrency, atomicity, replay and redaction. Existing historical evidence remains untouched; no model/dependency/REST/frontend changes. CI pending.
+- Regression tests for lifecycle, process death, concurrency, atomicity, replay and redaction. Existing historical evidence remains untouched; no model/dependency/REST/frontend changes. [443-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47646418114) passed both uv versions (443 tests, 77 warnings); final-head CI includes three additional failure-window/concurrency regressions.
 
 ## Pre-Phase 08 assignment readiness
 

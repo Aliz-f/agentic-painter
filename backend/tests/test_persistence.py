@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from test_critic import submit
+from test_critic import assessment, submit
 from test_painter import fake_provider, response
 from test_workflow import circle, drawing, events, summary
 
@@ -272,3 +272,89 @@ def test_default_and_custom_database_layout(tmp_path):
     assert SQLiteRunStore(root).database == tmp_path / "painter.sqlite3"
     assert SQLiteRunStore(tmp_path / "custom").database == tmp_path / "custom" / "painter.sqlite3"
     assert isinstance(SQLiteRunStore(root).root, Path)
+
+
+def test_terminal_commit_survives_projection_failure(monkeypatch, settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    original_project = store.project
+
+    def fail_final_projection(run_id):
+        if store.get_run(run_id)["status"] == "completed":
+            raise OSError("Simulated interruption after terminal DB commit.")
+        original_project(run_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "project", fail_final_projection)
+        with pytest.raises(OSError, match="terminal DB commit"):
+            completed_run(patch, settings, store)
+    run = store.list_runs()[0]
+    assert run["status"] == "completed"
+    run_id = run["id"]
+    path = store.run_path(run_id)
+    trace = store.raw_events(run_id)
+    assert [e["status"] for e in trace if e["kind"] == "run_end"] == ["completed"]
+    assert summary(path)["status"] == "running"
+    store.reconcile()
+    assert store.raw_events(run_id) == trace
+    assert summary(path)["status"] == "completed"
+    assert verify_run(path)["rounds"] == 2
+
+
+def test_reconcile_review_committed_before_summary_checkpoint(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("Review checkpoint"))
+        journal.start()
+        journal.emit("message", 0, author="user", subject="Review checkpoint", style="")
+        journal.emit("round_started", 1)
+        png = Canvas().png_bytes()
+        digest = sha256(png).hexdigest()
+        journal.png_file("round_001.png", png, immutable=True)
+        journal.emit(
+            "snapshot", 1, author="painter", image_sha256=digest, painter_summary="Drawn"
+        )
+        journal.emit("turn_end", 1, author="painter", model_requests=1)
+        journal.emit("model_request", 1, author="critic", number=1, turn_request=1)
+        review = {**assessment(), "image_sha256": digest}
+        journal.json_file("review_001.json", review, immutable=True)
+        journal.emit("review", 1, author="critic", review=review, duration_ms=10)
+        assert store.get_run(journal.path.name)["summary"]["rounds_completed"] == 0
+    store.reconcile()
+    manifest = summary(journal.path)
+    assert manifest["status"] == "interrupted"
+    assert manifest["rounds_completed"] == 1
+    assert manifest["rounds"][0]["decision"] == "CONTINUE"
+    assert manifest["rounds"][0]["image_sha256"] == digest
+    assert store.list_rounds(journal.path.name)[0]["status"] == "reviewed"
+
+
+def test_competing_start_during_native_model_request(monkeypatch, settings, tmp_path):
+    from google.adk.models.lite_llm import LiteLLMClient
+
+    store = make_store(tmp_path, settings)
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    replies = iter([drawing(), response("Blue"), submit("STOP")])
+
+    async def complete(*args, **kwargs):
+        entered.set()
+        await release.wait()
+        return next(replies)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+
+    async def exercise():
+        engine = AdkPaintingEngine(settings, store.root)
+        task = asyncio.create_task(engine.run(RunRequest("First")))
+        try:
+            await asyncio.wait_for(entered.wait(), 5)
+            assert store.list_runs()[0]["status"] == "running"
+            with pytest.raises(ActiveRunError):
+                await AdkPaintingEngine(settings, store.root).run(RunRequest("Competing"))
+            assert len(store.list_runs()) == 1
+        finally:
+            release.set()
+            result = await task
+        assert verify_run(result.path)["rounds"] == 1
+
+    asyncio.run(exercise())
