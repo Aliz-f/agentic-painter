@@ -10,10 +10,9 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi import Path as PathParam
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.routing import APIRoute
-from starlette.datastructures import Headers, MutableHeaders
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.metrics import run_metrics
@@ -63,7 +62,20 @@ class LocalRequests:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        headers = Headers(scope=scope)
+        async def no_cache(message):
+            if message["type"] == "http.response.start":
+                headers = [
+                    (key, value)
+                    for key, value in message.get("headers", [])
+                    if key.lower() != b"cache-control"
+                ]
+                message = {
+                    **message,
+                    "headers": [*headers, (b"cache-control", b"no-store")],
+                }
+            await send(message)
+
+        headers = Request(scope).headers
         origins = headers.getlist("origin")
         if (
             len(origins) > 1
@@ -71,13 +83,8 @@ class LocalRequests:
             or headers.get("sec-fetch-site") == "cross-site"
         ):
             response = JSONResponse({"detail": "Cross-site request rejected."}, status_code=403)
-            await response(scope, receive, send)
+            await response(scope, receive, no_cache)
             return
-
-        async def no_cache(message):
-            if message["type"] == "http.response.start":
-                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
-            await send(message)
 
         await self.app(scope, receive, no_cache)
 

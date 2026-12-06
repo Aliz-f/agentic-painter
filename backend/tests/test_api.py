@@ -20,12 +20,13 @@ from app.config import ConfigurationError
 from app.domain.painting import RunRequest
 from app.infrastructure.agents.evidence import verify_run
 from app.infrastructure.agents.workflow import AdkPaintingEngine
+from app.infrastructure.persistence.export import ExportNotReady, build_export
 from app.infrastructure.persistence.sqlite import SQLiteRunStore
 from app.presentation.api.main import create_app
 from app.presentation.api.stream import stream_events
 
 
-def TestClient(app):
+def local_client(app):
     return FastAPITestClient(app, base_url="http://127.0.0.1:8000")
 
 
@@ -77,7 +78,7 @@ def test_native_http_run_artifacts_metrics_conversation_export_and_replay(
         ],
     )
     root = tmp_path / "runs"
-    with TestClient(create_app(settings=settings, output_root=root)) as client:
+    with local_client(create_app(settings=settings, output_root=root)) as client:
         assert client.get("/api/health").json() == {"status": "ok", "model_configured": True}
         assert client.get("/api/v1/runs").json() == {"items": [], "limit": 50, "offset": 0}
         run_id = start(client, "Circle " + settings.api_key)
@@ -161,7 +162,7 @@ def test_native_http_run_artifacts_metrics_conversation_export_and_replay(
     ],
 )
 def test_bad_post_input_is_rejected_without_allocation(settings, tmp_path, body):
-    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         reply = client.post(
             "/api/v1/runs", content=json.dumps(body), headers={"Content-Type": "application/json"}
         )
@@ -174,14 +175,14 @@ def test_missing_configuration_allows_history_but_not_start(monkeypatch, tmp_pat
         raise ConfigurationError("Do not return configuration details.")
 
     monkeypatch.setattr("app.presentation.api.main.load_settings", missing)
-    with TestClient(create_app(output_root=tmp_path / "runs")) as client:
+    with local_client(create_app(output_root=tmp_path / "runs")) as client:
         assert client.get("/api/health").json() == {"status": "ok", "model_configured": False}
         assert client.post("/api/v1/runs", json={"subject": "Circle"}).status_code == 503
         assert client.get("/api/v1/runs").json()["items"] == []
 
 
 def test_unknown_ids_rounds_and_invalid_queries(settings, tmp_path):
-    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         base = f"/api/v1/runs/{uuid4().hex}"
         for suffix in (
             "",
@@ -215,7 +216,7 @@ def test_active_run_rejects_competing_start_and_export_and_shutdown_interrupts(
 
     monkeypatch.setattr(LiteLLMClient, "acompletion", blocked)
     root = tmp_path / "runs"
-    with TestClient(create_app(settings=settings, output_root=root)) as client:
+    with local_client(create_app(settings=settings, output_root=root)) as client:
         run_id = start(client)
         assert entered.wait(5)
         base = f"/api/v1/runs/{run_id}"
@@ -233,7 +234,7 @@ def test_active_run_rejects_competing_start_and_export_and_shutdown_interrupts(
     store = SQLiteRunStore(root)
     assert store.get_run(run_id)["status"] == "interrupted"
     assert store.events_after(run_id)[-1]["type"] == "run.interrupted"
-    with TestClient(create_app(settings=settings, output_root=root)) as client:
+    with local_client(create_app(settings=settings, output_root=root)) as client:
         assert client.get(base).json()["status"] == "interrupted"
         assert client.get(base + "/export").status_code == 200
 
@@ -242,7 +243,7 @@ def test_api_can_read_while_cli_owns_store_and_reject_start(settings, tmp_path):
     store = SQLiteRunStore(tmp_path / "runs", settings.api_key)
     with store.exclusive():
         journal = store.create(uuid4().hex, RunRequest("CLI queued"))
-        with TestClient(create_app(settings=settings, output_root=store.root)) as client:
+        with local_client(create_app(settings=settings, output_root=store.root)) as client:
             assert client.get("/api/health").status_code == 200
             assert client.get(f"/api/v1/runs/{journal.path.name}").json()["status"] == "queued"
             assert client.post("/api/v1/runs", json={"subject": "Other"}).status_code == 409
@@ -255,7 +256,7 @@ def test_startup_reconciles_abandoned_run_without_provider(settings, tmp_path):
     with store.exclusive():
         journal = store.create(uuid4().hex, RunRequest("Abandoned"))
         journal.start()
-    with TestClient(create_app(settings=settings, output_root=store.root)) as client:
+    with local_client(create_app(settings=settings, output_root=store.root)) as client:
         row = client.get(f"/api/v1/runs/{journal.path.name}").json()
         assert row["status"] == "interrupted" and row["stop_reason"] == "process_restart"
 
@@ -267,7 +268,7 @@ def test_api_failure_is_persisted_and_does_not_expose_provider_text(
         raise RuntimeError("Private exception " + settings.api_key)
 
     monkeypatch.setattr(LiteLLMClient, "acompletion", fail)
-    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         run_id = start(client)
         row = wait_terminal(client, run_id)
         assert row["status"] == "failed"
@@ -282,7 +283,7 @@ def test_api_failure_is_persisted_and_does_not_expose_provider_text(
 def test_integrity_failure_replay_and_export_rejection(monkeypatch, settings, tmp_path):
     fake_provider(monkeypatch, [drawing(), response("Blue"), submit("STOP")])
     root = tmp_path / "runs"
-    with TestClient(create_app(settings=settings, output_root=root)) as client:
+    with local_client(create_app(settings=settings, output_root=root)) as client:
         run_id = start(client)
         base = f"/api/v1/runs/{run_id}"
         assert wait_terminal(client, run_id)["status"] == "completed"
@@ -290,7 +291,7 @@ def test_integrity_failure_replay_and_export_rejection(monkeypatch, settings, tm
         (root / run_id / "round_001.png").write_bytes(b"corrupted")
         assert client.get(base + "/rounds/1/image").status_code == 500
         assert client.get(base + "/export").status_code == 500
-    with TestClient(create_app(settings=settings, output_root=root)) as client:
+    with local_client(create_app(settings=settings, output_root=root)) as client:
         assert client.get(base).json()["status"] == "failed"
         replay = parse_sse(client.get(base + "/events").text)
         assert replay[:-1] == previous
@@ -486,7 +487,7 @@ def test_live_asgi_disconnect_does_not_cancel_painting(monkeypatch, settings, tm
 
 
 def test_openapi_declares_binary_and_sse_media_types(settings, tmp_path):
-    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         paths = client.get("/openapi.json").json()["paths"]
         base = "/api/v1/runs/{run_id}"
         for suffix, media in (
@@ -517,23 +518,25 @@ def test_unrelated_browser_requests_cannot_start_or_read_runs(
         pytest.fail("Rejected request reached the provider.")
 
     monkeypatch.setattr(LiteLLMClient, "acompletion", forbidden)
-    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         assert client.get("/api/v1/runs", headers=headers).status_code == expected
         reply = client.post("/api/v1/runs", json={"subject": "Circle"}, headers=headers)
         assert reply.status_code == expected
+        assert reply.headers["cache-control"] == "no-store"
         assert client.get("/api/v1/runs").json()["items"] == []
 
 
-@pytest.mark.parametrize("host,origin", [
-    ("127.0.0.1:8000", "http://127.0.0.1:8000"),
-    ("localhost:8000", "http://localhost:8000"),
-    ("backend:8000", "http://127.0.0.1:5173"),
-    ("127.0.0.1:5173", "http://127.0.0.1:5173"),
-])
-def test_local_browser_and_planned_vite_proxy_are_allowed(
-    settings, tmp_path, host, origin
-):
-    with TestClient(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+@pytest.mark.parametrize(
+    "host,origin",
+    [
+        ("127.0.0.1:8000", "http://127.0.0.1:8000"),
+        ("localhost:8000", "http://localhost:8000"),
+        ("backend:8000", "http://127.0.0.1:5173"),
+        ("127.0.0.1:5173", "http://127.0.0.1:5173"),
+    ],
+)
+def test_local_browser_and_planned_vite_proxy_are_allowed(settings, tmp_path, host, origin):
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
         reply = client.get("/api/v1/runs", headers={"Host": host, "Origin": origin})
         assert reply.status_code == 200
         assert reply.headers["cache-control"] == "no-store"
@@ -575,8 +578,6 @@ def test_export_rejects_terminal_metadata_change(monkeypatch, settings, tmp_path
     with store.exclusive():
         journal = store.create(uuid4().hex, RunRequest("Export"))
         journal.abort_if_active("interrupted", "test_interrupt")
-    from app.infrastructure.persistence.export import ExportNotReady, build_export
-
     original = store.read_snapshot
 
     def snapshot_then_change(run_id):
@@ -588,3 +589,16 @@ def test_export_rejects_terminal_metadata_change(monkeypatch, settings, tmp_path
     monkeypatch.setattr(store, "read_snapshot", snapshot_then_change)
     with pytest.raises(ExportNotReady):
         build_export(store, journal.path.name)
+
+
+def test_same_origin_browser_can_start_run(monkeypatch, settings, tmp_path):
+    fake_provider(monkeypatch, [drawing(), response("Blue"), submit("STOP")])
+    with local_client(create_app(settings=settings, output_root=tmp_path / "runs")) as client:
+        reply = client.post(
+            "/api/v1/runs",
+            json={"subject": "Blue"},
+            headers={"Origin": "http://127.0.0.1:8000", "Sec-Fetch-Site": "same-origin"},
+        )
+        assert reply.status_code == 202
+        assert reply.headers["cache-control"] == "no-store"
+        assert wait_terminal(client, reply.json()["run_id"])["status"] == "completed"
