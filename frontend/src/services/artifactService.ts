@@ -49,6 +49,9 @@ export function createArtifactService(client=createApiClient()){
       // A review can be committed after selection; unchanged original PNG identity is sufficient.
       if(fresh.imageSha256!==selected.imageSha256||fresh.imageUrl!==selected.imageUrl)throw new ApiError("conflict","Saved image changed. Refresh details and retry.");
       const blob=await rounds.getImage(fresh,signal);
+      const [after,afterRound]=await Promise.all([runs.getRun(id,signal),rounds.getRound(id,selected.number,signal)]);
+      assertReady(pngUnavailable(id,afterRound,after.affectedRounds));
+      if(afterRound.imageSha256!==fresh.imageSha256||afterRound.imageUrl!==fresh.imageUrl)throw new ApiError("conflict","Saved image changed during download. Refresh details and retry.");
       checkCanceled(signal);
       return {blob,filename:roundFilename(id,fresh.number)};
     },

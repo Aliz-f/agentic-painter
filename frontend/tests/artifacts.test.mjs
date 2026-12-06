@@ -26,7 +26,7 @@ function harness(overrides={}){
 test("PNG downloads exact original bytes, safe name and GET only",async()=>{
  const {service,calls}=harness();const result=await service.downloadPng(id,saved);
  assert.equal(result.filename,`painting-${id}-round_001.png`);assert.equal(result.blob.type,"image/png");assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()),png);
- assert.deepEqual(calls.map(c=>c.path),[base,base+"/rounds/1",row.image_url]);assert.ok(calls.every(c=>c.init.method==="GET"&&c.init.redirect==="error"&&c.init.cache==="no-store"));
+ assert.deepEqual(calls.map(c=>c.path),[base,base+"/rounds/1",row.image_url,base,base+"/rounds/1"]);assert.ok(calls.every(c=>c.init.method==="GET"&&c.init.redirect==="error"&&c.init.cache==="no-store"));
 });
 test("PNG allowed for active and incomplete intact snapshots but never affected/missing/foreign",async()=>{
  const {service}=harness({[base]:()=>json({...run,status:"running",finished_at:null}),[base+"/rounds/1"]:()=>json({...row,status:"incomplete"})});
@@ -83,4 +83,11 @@ test("browser handoff uses original Blob and safe filename; revokes URL on succe
  const host={createUrl:b=>{assert.equal(b,artifact.blob);return "blob:test";},activate:(url,name)=>calls.push([url,name]),later:fn=>{release=fn;},revokeUrl:url=>calls.push(url)};
  initiateDownload(artifact,host);assert.deepEqual(calls,[["blob:test",artifact.filename]]);release();assert.equal(calls.at(-1),"blob:test");
  assert.throws(()=>initiateDownload(artifact,{...host,activate:()=>{throw Error("blocked");}}));assert.equal(calls.at(-1),"blob:test");
+});
+
+test("integrity reconciliation after PNG retrieval prevents stale download",async()=>{
+ let reads=0;
+ const h=harness({[base]:()=>json(++reads===1?run:{...run,status:"failed",summary:{artifact_integrity:{status:"failed",affected_rounds:[1]}}})});
+ await assert.rejects(h.service.downloadPng(id,saved),e=>e.kind==="input");
+ assert.equal(h.calls.filter(c=>c.path===row.image_url).length,1);
 });
