@@ -1,0 +1,36 @@
+name: Frontend import verification
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-import.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Frontend import (Node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve npm lock if missing
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            sha256sum package-lock.json
+            base64 -w 1200 package-lock.json | sed 's/^/LOCK_CHUNK /'
+          fi
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run test:mock
+      - run: npm run build
