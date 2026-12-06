@@ -1099,9 +1099,7 @@ def test_parallel_invalid_batches_defer_siblings_and_keep_batch_available(
     assert verify_run(result.path)["rounds"] == 2
 
 
-def test_coordinate_error_survives_forced_handoff_into_next_round(
-    monkeypatch, settings, tmp_path
-):
+def test_coordinate_error_survives_forced_handoff_into_next_round(monkeypatch, settings, tmp_path):
     bad = {"x1": 60, "y1": 590, "x2": 120, "y2": 650, "color": "#FF0000"}
     captured = fake_provider(
         monkeypatch,
