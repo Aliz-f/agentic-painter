@@ -108,3 +108,29 @@ test("accepted prefix survives malformed later SSE frame in the same network chu
  assert.deepEqual(r.events.map(e=>e.id),["1","2"]);
  assert.deepEqual(r.calls.map(c=>c.init.headers["Last-Event-ID"]),["0","1","2"]);
 });
+
+test("model attempt timing follows request identity, retries, response and terminal replay",()=>{
+ const make=(type,payload,agent="painter")=>({id:"1",runId:id,roundNumber:1,type,timestamp:"2026-12-06T16:00:00Z",agent,payload});
+ let p=applyEvent(emptyProjection(),make("model.requested",{number:1,effective_timeout_seconds:300,max_attempts:3}));
+ p=applyEvent(p,make("model.attempt",{number:1,attempt:1}));
+ assert.equal(p.activeModel.attempt,1);
+ p=applyEvent(p,make("model.result",{number:1,attempt:1,outcome:"error",failure_kind:"provider_rate_limit",http_status:429,retrying:true,retry_delay_seconds:2,elapsed_seconds:1}));
+ assert.equal(p.activeModel.backoff,true);
+ p=applyEvent(p,make("model.attempt",{number:1,attempt:2}));
+ assert.equal(p.activeModel.backoff,false);
+ p=applyEvent(p,make("model.result",{number:2,attempt:2,outcome:"response_received",elapsed_seconds:9}));
+ assert.equal(p.activeModel.attempt,2);
+ p=applyEvent(p,make("model.result",{number:1,attempt:2,outcome:"response_received",elapsed_seconds:4}));
+ assert.equal(p.activeModel,null);
+ assert.equal(p.lastModelResponseSeconds,4);
+ p=applyEvent(p,make("model.requested",{number:2,effective_timeout_seconds:200,max_attempts:3}));
+ p=applyEvent(p,make("run.interrupted",{reason:"painter_request_timeout"},null));
+ assert.equal(p.activeModel,null);
+ assert.equal(p.terminal,"interrupted");
+ assert.match(p.terminalDiagnostic,/MODEL_REQUEST_SECONDS/);
+});
+test("historical requests without timing remain readable and invalid numeric payload is ignored",()=>{
+ const e={id:"1",runId:id,roundNumber:1,type:"model.requested",timestamp:"2026-12-06T16:00:00Z",agent:"painter",payload:{number:1}};
+ assert.equal(applyEvent(emptyProjection(),e).activeModel,null);
+ assert.equal(applyEvent(emptyProjection(),{...e,payload:{number:1,effective_timeout_seconds:-5,max_attempts:3}}).activeModel,null);
+});

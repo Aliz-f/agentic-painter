@@ -137,3 +137,11 @@ test("unconfirmed POST marker survives a reload until explicit clearance; inacce
   assert.equal(readStartMarker(blocked),false);
   assert.doesNotThrow(()=>writeStartMarker(blocked,true));
 });
+
+test("invalid execution setting is actionable and definitely rejected before start",async()=>{
+ const detail="Invalid MODEL_REQUEST_SECONDS; check the documented bounds.";
+ const health=harness(()=>json({status:"ok",model_configured:false,configuration_error:detail}));
+ assert.equal((await health.service.getHealth()).configurationError,detail);
+ const start=harness(()=>json({detail},503));
+ await assert.rejects(start.service.startRun({subject:"tree"}),e=>e.kind==="configuration"&&!e.uncertainStart&&e.message.includes("MODEL_REQUEST_SECONDS"));
+});

@@ -1,7 +1,7 @@
 // Wire DTOs for the four REST endpoints implemented in Phase 12.4.1–2.
 import type { RunStatus } from "./studio.ts";
 
-export interface HealthDto { status: "ok"; model_configured: boolean }
+export interface HealthDto { status: "ok"; model_configured: boolean; configuration_error?: string }
 export interface StartRunDto { run_id: string; status: "queued"; max_rounds: 30 }
 export interface RunRowDto {
   id: string;

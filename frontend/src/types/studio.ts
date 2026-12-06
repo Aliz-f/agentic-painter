@@ -5,6 +5,7 @@ export type Agent = "painter" | "critic" | "system";
 export interface HealthState {
   server: "connected" | "checking" | "disconnected";
   modelConfigured: boolean;
+  configurationError?: string;
 }
 
 export interface RunSummary {
