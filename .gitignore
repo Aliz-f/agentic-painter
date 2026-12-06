@@ -233,3 +233,6 @@ frontend/dist/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Local run ownership lock
+*.run.lock

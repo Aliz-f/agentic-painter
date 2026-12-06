@@ -14,6 +14,13 @@ flowchart LR
   H --> I[Pre-Phase 08 assignment readiness]
 ```
 
+## Phase 08 — SQLite persistence and events (pending PR)
+
+- Application-owned queued run reservation and shared CLI run service; one active run per store via POSIX flock and partial unique SQLite index.
+- Versioned SQLite metadata, ordered canonical events and cursor read contract; preserve independent file evidence and native ADK loop.
+- Durable fsync/rename artifacts before metadata/event commit, exact file hashes, terminal manifest/event transaction, explicit interruption and integrity reconciliation, quarantine and projection regeneration.
+- Regression tests for lifecycle, process death, concurrency, atomicity, replay and redaction. Existing historical evidence remains untouched; no model/dependency/REST/frontend changes. [443-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47646418114) passed both uv versions (443 tests, 77 warnings); final-head CI includes three additional failure-window/concurrency regressions.
+
 ## Pre-Phase 08 assignment readiness
 
 - Reconcile Phase 07 with merged PR #8 and post-merge main CI (378 tests, 56 expected warnings per uv version); correct stale state, roadmap, testing and ADR status text.
@@ -89,3 +96,9 @@ flowchart LR
 - Defined course and local application requirements, architecture, agent roles, API, data model, tests, roadmap, Git conventions and low-Codex strategy.
 - Added documentation checker, PR template, repository AGENTS.md and ignore rules.
 - [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427).
+
+Phase 08 fresh-history follow-up: initialize an absent/empty database before repository reads, validate layout/schema on every connection and keep ordinary reads independent of the run lock and restart reconciliation. Five regression cases; prior 446-test CI passed, [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passed all jobs.
+
+Final Phase 08 review: [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passed both uv versions (451 tests, 79 warnings each, historical evidence verified). Owner reported successful local validation; no original new bundle or database was supplied for independent inspection. Review fixes round completion ordering/uniqueness and terminal validation, cumulative artifact-integrity summary (including v1 backfill), consistent unknown-run reads and future terminal SSE replay documentation. Seven additional regression tests; [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250) passed all jobs. No new model requests, schema migration, dependency changes or Phase 09 implementation.
+
+Final Phase 08 closure: [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250) passed all three jobs, with 458 tests and 81 warnings on each uv version, 63 formatted Python files, locked dependencies/export and historical evidence verification. The one formatting difference in the review fix was corrected. All 27 new Phase 08 regression cases pass. Owner reported satisfactory local validation and authorized merge after final review. No unresolved review threads or additional blocking implementation defects were identified. This last commit is documentation-only; verify its CI and merge status on GitHub before Phase 09. The new original live evidence bundle/database has not been independently inspected; final-current-source live acceptance and visual review remain delivery requirements. No new dependencies, schema migrations, model requests or Phase 09 implementation.

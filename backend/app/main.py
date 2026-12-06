@@ -7,9 +7,11 @@ import sys
 from pathlib import Path
 
 from app.application.painting import paint
+from app.application.runs import ActiveRunError, RunService
 from app.config import ConfigurationError, load_settings
 from app.domain.painting import DEFAULT_SUBJECT, RunRequest
 from app.infrastructure.agents.workflow import AdkPaintingEngine
+from app.infrastructure.persistence.sqlite import SQLiteRunStore
 
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[2] / "data" / "runs"
 
@@ -64,7 +66,11 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc), file=sys.stderr)
             return 2
         engine = AdkPaintingEngine(settings, args.output_dir, progress=True)
-        result = asyncio.run(paint(engine, request))
+        store = SQLiteRunStore(args.output_dir, settings.api_key, progress=True)
+        result = asyncio.run(paint(RunService(engine, store), request))
+    except ActiveRunError:
+        print("Another run is active in this output store.", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         print("Painting interrupted; inspect the local run directory.", file=sys.stderr)
         return 130

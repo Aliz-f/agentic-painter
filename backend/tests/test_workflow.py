@@ -154,7 +154,7 @@ def test_missing_review_fails_and_keeps_snapshot(monkeypatch, settings, tmp_path
     fake_provider(monkeypatch, [drawing(), response("Background"), response("STOP")])
     with pytest.raises(RuntimeError):
         asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "failed"
     assert (path / "round_001.png").exists()
     assert not (path / "review_001.json").exists()
@@ -170,7 +170,7 @@ def test_painter_error_event_is_not_completion(monkeypatch, settings, tmp_path):
     monkeypatch.setattr(LiteLLMClient, "acompletion", fail)
     with pytest.raises(Exception):
         asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "failed"
     assert not list(path.glob("round_*.png"))
     assert (path / "partial.png").exists()
@@ -182,7 +182,7 @@ def test_model_budget_is_interrupted(monkeypatch, settings, tmp_path):
         asyncio.run(
             AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", max_llm_calls=1))
         )
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == "model_call_limit"
 
@@ -198,7 +198,7 @@ def test_timeout_keeps_partial(monkeypatch, settings, tmp_path):
         asyncio.run(
             AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", timeout_seconds=1))
         )
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == "timeout"
     assert (path / "partial.png").exists()
@@ -285,7 +285,7 @@ def test_critic_invalid_retries_are_hard_bounded(monkeypatch, settings, tmp_path
         asyncio.run(
             AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", max_critic_calls=2))
         )
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert len(captured) == 4
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == "critic_call_limit"
@@ -407,7 +407,7 @@ def test_empty_canvas_at_forced_limit_is_not_approval(monkeypatch, settings, tmp
         asyncio.run(
             AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", max_painter_calls=1))
         )
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["stop_reason"] == "painter_no_artwork"
     assert not list(path.glob("round_*.png"))
 
@@ -419,7 +419,7 @@ def test_stalled_refinement_preserves_all_reviews(monkeypatch, settings, tmp_pat
     captured = fake_provider(monkeypatch, replies)
     with pytest.raises(WorkflowLimitError, match="stalled_refinement"):
         asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert len(captured) == 9
     assert summary(path)["rounds_completed"] == 4
     assert summary(path)["stop_reason"] == "stalled_refinement"
@@ -466,7 +466,7 @@ def test_hung_inflight_request_has_own_deadline(monkeypatch, settings, tmp_path,
                 RunRequest("Circle", timeout_seconds=300, model_request_seconds=1)
             )
         )
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == f"{agent}_request_timeout"
     assert (path / "round_001.png").exists() is (agent == "critic")
@@ -501,7 +501,7 @@ def test_external_cancellation_preserves_interrupted_state(monkeypatch, settings
             await task
 
     asyncio.run(execute())
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == "cancelled"
     assert not list(path.glob("round_*.png"))
@@ -677,7 +677,7 @@ def test_failed_critic_retry_counts_and_reason_are_preserved(monkeypatch, settin
         asyncio.run(
             AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle", max_critic_calls=2))
         )
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     metadata = summary(path)
     assert metadata["status"] == "interrupted"
     assert metadata["rounds_completed"] == 0
@@ -866,7 +866,7 @@ def test_first_turn_summary_without_drawing_cannot_be_approved(monkeypatch, sett
     captured = fake_provider(monkeypatch, [response("I finished the circle")])
     with pytest.raises(WorkflowLimitError, match="painter_no_artwork"):
         asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert len(captured) == 1
     assert summary(path)["status"] == "interrupted"
     assert summary(path)["stop_reason"] == "painter_no_artwork"
@@ -884,14 +884,14 @@ def test_completion_rejects_snapshot_changed_during_review(monkeypatch, settings
         nonlocal calls
         calls += 1
         if calls == 3:
-            path = next(tmp_path.iterdir())
+            path = next(path for path in tmp_path.iterdir() if path.is_dir())
             (path / "round_001.png").write_bytes(b"corrupted")
         return next(replies)
 
     monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
     with pytest.raises(EvidenceError):
         asyncio.run(AdkPaintingEngine(settings, tmp_path).run(RunRequest("Circle")))
-    path = next(tmp_path.iterdir())
+    path = next(path for path in tmp_path.iterdir() if path.is_dir())
     assert summary(path)["status"] == "failed"
     assert summary(path)["stop_reason"] == "EvidenceError"
     assert (path / "partial.png").exists()
@@ -905,7 +905,7 @@ def test_live_checkpoint_matches_active_model_request(monkeypatch, settings, tmp
     seen = []
 
     async def complete(*args, **kwargs):
-        path = next(tmp_path.iterdir())
+        path = next(path for path in tmp_path.iterdir() if path.is_dir())
         metadata = summary(path)
         seen.append((metadata["active_round"], metadata["active_stage"]))
         assert metadata["status"] == "running"
