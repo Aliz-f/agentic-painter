@@ -1,0 +1,143 @@
+# Frontend specification — Phase 11.1
+
+Status: proposed for owner review, 2026-12-06. No Figma artwork or frontend implementation yet. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
+
+## Purpose and scope
+
+Agentic Painter is a local autonomous painting studio for a course demonstrator or developer. The user supplies a subject, observes Painter and Critic, inspects immutable 200x200 RGB round PNGs and actual feedback, browses prior runs, and downloads original evidence. The UI is not an agent orchestrator or a manual drawing editor. The independent CLI and course P0 obligations remain unchanged; UI is P1. Optional P2 score trend, side-by-side image comparison, expanded metrics and GIF are deferred until P0/P1 are satisfied. Basic observed counters may be shown in the P1 inspector using the existing endpoint; they are not required quality scores or billing metrics.
+
+## User journeys and navigation
+
+Proposed route names (client-only): / for Studio and new-run form, /runs for History, /runs/:id for the shared Studio/Run Detail layout. Round selection is local to the selected run (optional round query parameter); no backend mutation. Export is a contextual action, not a separate route. A history sidebar on desktop is a convenient shortcut, not a second source of truth. Browser back/forward and refresh preserve the selected run via URL. No automatic POST on navigation, reload, reconnect or retry of reads.
+
+```mermaid
+flowchart TD
+  A[Open local Studio] --> H[Check health and history]
+  H --> I[Enter subject]
+  I --> P[Submit once]
+  P --> Q{API response}
+  Q -->|202| R[Run detail and SSE]
+  Q -->|409 or error| E[Explain and refresh history]
+  H --> B[Browse history]
+  B --> R
+  R --> S[Select saved round or follow latest]
+  S --> V[Read feedback and tool events]
+  R --> T{Terminal run}
+  T -->|Yes| X[Download original evidence]
+  T -->|No| R
+```
+
+## Screen inventory and layout
+
+| ID | View | Required contents | Primary actions |
+|---|---|---|---|
+| UI-01 | Studio / new painting | Health/config status, subject textarea and character counter, run availability, empty canvas, brief two-agent explanation, history shortcut | Generate; use suggested winter subject; open history |
+| UI-02 | Shared live run / run details | Subject, run ID and state, square canvas, saved-round strip, follow-latest toggle, Painter/Critic stage, selected-round feedback, tool/event inspector, conversation and observed metrics | Select round, follow latest, inspect details, refresh/reconnect reads |
+| UI-03 | History | Newest-first persisted runs, subject, state, timestamps, stop reason if known; bounded pagination; no invented thumbnail when no registered image | Open run, load more, refresh, go to Studio |
+| UI-04 | Contextual export | Original selected PNG when available, terminal ZIP with honest failure/interruption labels, download status and errors | Download PNG, download evidence ZIP, retry read |
+
+Desktop design proposal: 1440x900 reference frame; left collapsible history/navigation (~240px), center workspace fluid with square painting and round strip, right inspector (~360px) with Activity, Feedback, Conversation, Metrics tabs. Keep subject form visible for new runs; selected run subject is read-only. Canvas is an original saved snapshot scaled for display only, not a drawing surface; no invented live partial frames. Show exact dimensions, round number, and whether waiting for first image. Default to follow latest when opening live run; selecting an older round pauses follow, with explicit return to latest. Feedback panel stays associated with the selected round; live activity is separately labeled. On terminal runs choose latest available saved round by default; no image placeholder masquerading as artwork.
+
+Responsive proposals: desktop >=1200px three columns; tablet 768–1199px collapsible history and inspector below/alongside canvas where space permits; narrow 390px reference, usable down to 320 CSS px, one-column stacked canvas, round strip and tabbed inspector, history accessible via navigation. Do not rely on hover; allow horizontal scroll only inside intentionally scrollable strips or technical code blocks. Long subject/log text wraps, no fixed-height clipping of essential text.
+
+## API-to-UI contract
+
+Use relative same-origin paths, via Vite proxy to local backend in development and internal backend service in Phase 13. Backend is authoritative; no additional endpoints proposed.
+
+| Method and path | Consumer / data | UI behavior |
+|---|---|---|
+| GET /api/health | Connection indicator; status, model_configured | Reachable and configured are separate; not a provider connectivity probe; allow history reads when not configured |
+| POST /api/v1/runs | Subject only | Nonblank, <=2000 characters, valid UTF-8; send exactly subject; 202 opens returned run ID; fixed max_rounds 30 |
+| GET /api/v1/runs | History items, limit, offset | Default 50; limit 1..100; newest first; refresh first page after creation/status changes; deduplicate run IDs when loading more |
+| GET /api/v1/runs/{id} | Selected run and summary | Reconcile authoritative status, dates, reason, error; handle not found and changed terminal state |
+| GET /api/v1/runs/{id}/rounds | Ordered saved/pending round records | Use actual round numbers and nullable image_url; do not infer missing rounds |
+| GET /api/v1/runs/{id}/rounds/{n} | Selected round metadata and critic_feedback | Score, decision, strengths/issues/suggestions when present; not yet reviewed state |
+| GET /api/v1/runs/{id}/rounds/{n}/image | Original verified image/png | Display exact image URL; preserve aspect ratio and original bytes for download; handle failed image loads |
+| GET /api/v1/runs/{id}/events | SSE typed journal | Ordered live and replay; explicit named-event listeners or SSE parser; connection state independent of run |
+| GET /api/v1/runs/{id}/conversation | Canonical visible journal projection | Preserve sequence, distinguish user/Painter/Critic/system; expandable tool arguments/results rendered as text |
+| GET /api/v1/runs/{id}/metrics | Observed counters and checkpoints | Elapsed, reviewed/completed counts, prepared requests, tool calls/results/errors; null means unavailable; no inferred tokens/cost |
+| GET /api/v1/runs/{id}/export | Terminal ZIP | Check response and media; download exact bytes; disable for active run, label failed/interrupted exports as evidence, not successful artwork |
+
+Subject form offers the exact default winter-landscape prompt from SPEC as an optional fill action. Initial subject may be blank. No style field, editable round cap, model picker, API key input, pause/cancel/approve, delete/edit, or resume action. A read retry cannot create a new paid request. Disable submit while POST is pending and while a known active run exists; backend 409 still authoritative (including CLI or a different tab). If POST response is lost, do not auto-repeat: refresh history and ask user to verify whether a run was allocated before explicitly starting again. No unbounded history loading to infer whether all runs are inactive.
+
+## State model and interaction rules
+
+Run states: queued, running, completed, failed, interrupted. Separate connection states: checking, connected, reconnecting, disconnected; data fetch states: loading, available, empty, error; round states: pending, snapshot_saved, reviewed, error. A browser disconnect is not a run failure. Missing configuration is not provider failure. Completed with max_rounds means cap reached, not Critic approval. Critic STOP at cap retains critic_approved. Failed/interrupted is never success; show committed intact rounds when available. Later artifact_integrity failure supersedes earlier completion; do not erase original timeline. No silent auto-resume.
+
+| Scenario | Design and interaction |
+|---|---|
+| Initial load / no history | Skeleton then meaningful empty state; no fabricated art |
+| Config missing (503 on start) | Explain local server configuration/restart; keep history readable; no secret inputs |
+| Queued / Painter drawing before saved PNG | Waiting status, no fake percentage or partial image |
+| Snapshot saved / Critic pending | Show committed image and pending review, last actual event time |
+| CONTINUE | Show actual issues and suggestions; next round begins only on backend event |
+| STOP / critic_approved | Completion label and actual final review; enable terminal export |
+| max_rounds | Cap reached label; do not imply approved |
+| SSE disconnect / heartbeat silence | Reconnecting notice; last known image retained; no fabricated progress or cancellation |
+| HTTP 409 | Start conflict or export not ready/changed; refresh authoritative run/history; no automatic POST |
+| 404 / 422 / 415 | Not found or safe input/request error; retain user input; avoid echoing arbitrary response data |
+| 400 / 403 | Local request rejected; check local proxy/origin configuration; no weakening security |
+| 500 / transport failure | Safe read retry; distinguish image/export error from run terminal state |
+| Failed / interrupted | Actual reason when available; preserve accessible committed artifacts; explicitly label incomplete |
+| Later artifact corruption | Reconcile status; error banner, affected rounds marked unavailable, export may fail; no silent reapproval |
+
+SSE: one selected-run subscription; register documented named events (run.started, round.started, painter.started, tool.called, tool.completed, canvas.updated, painter.completed, critic.started, critic.feedback, critic.completed, round.completed, run.completed, run.failed, run.interrupted, model.requested, agent.message, painter.handoff, model.usage). Treat unknown types forward-compatibly as safe text/metadata, not automatic state mutation. Track cursor per run with exact decimal event ID (avoid unsafe JS numeric rounding); deduplicate; reconnect using Last-Event-ID or after (header precedence); stop stale subscriptions and requests on selection changes. Heartbeat comments do not advance cursor. Do not close solely on first terminal event; drain replay/live window, honor 204 terminal drain, then reconcile detail/rounds/metrics/conversation. Explicit refresh/reopen observes later reconciliation. On unexpected cursor rejection, reset that run's projection and replay from zero; bounded backoff on transport failures. No client-side polling as substitute for SSE. Refresh REST projections on relevant committed events and terminal reconciliation, coalescing reads; no second source of run truth. Historical inspection does not start inference. Exact implementation and 204 detection/reconnect handling to be tested in Phase 12.
+
+## Components and visual requirements
+
+| Component | Key states / responsibilities |
+|---|---|
+| AppShell, Navigation, HistoryList, RunListItem | Selected/unselected, active/terminal, empty/loading/error, keyboard focus |
+| BackendStatus, RunStatus, ConnectionStatus | Separate storage reachability, model configured, transport and run status |
+| SubjectForm, GenerateButton | Empty/invalid/valid/submitting/disabled/conflict, 2000-character limit |
+| CanvasViewer, RoundStrip, RoundItem | No image, saved, selected, reviewing, reviewed, unavailable, follow latest |
+| AgentStage, ActivityTimeline, ToolEventRow | Painter/Critic/system labels, timestamps, tool success/error, expand args/results |
+| CriticReview | Pending or actual score/decision/strengths/issues/suggestions, selected round identity |
+| ConversationPanel, MetricsPanel | Ordered visible entries, null/unknown values, measured vs subjective labels |
+| ExportActions, InlineNotice, EmptyState | Enabled/disabled/download/error, safe retry read, reason for unavailable |
+
+Proposed direction (not frozen): dark-first creative/technical studio; Inter or comparable sans-serif and monospace technical details; neutral dark surfaces, purple primary, blue Painter, violet Critic, semantic success/warning/error accents. Candidate tokens: background #11151D, surface #1E2430, primary #8B5CF6, Painter #60A5FA, Critic #C084FC, success #22C55E, warning #F59E0B, error #EF4444, text #F3F4F6. Actual foreground/background pairs must pass contrast review before design freeze (do not assume white on purple passes). Propose 4/8px spacing scale, consistent radii and 44px touch targets. Keyboard navigation, visible focus, semantic labels, no color-only status, WCAG 2.2 AA contrast targets (4.5:1 normal text, 3:1 large text and relevant controls), reduced-motion support. Announce status changes and errors without announcing every tool event; preserve focus and scroll when reading older events; accessible canvas alt identifies run/round/subject, not unverified visual interpretation. No auto-scroll while user inspects history.
+
+## Implementation boundary and Figma handoff
+
+Phase 11: specification review; one native Figma Design file with overview, tokens/components, wireframes, desktop, responsive and state frames; owner feedback; documented frame links and approval; design PR review/CI/merge. Intended folder [Agentic Painter](https://www.figma.com/files/team/1690492610345827279/folder/706257829) in owner Education workspace. Folder placement is not yet verified: MCP accepts projectId, while provided URL uses folder; do not guess equivalence. If unsupported, create in authorized workspace and owner moves it. No Figma file created in 11.1.
+
+Phase 12: owner-approved designs supplied to Figma Make for initial code generation with deterministic labeled mock fixtures only; hosted preview must not access the local API, actual secrets, or expose local backend. Export ZIP or separate repo, inspect licensing/dependencies/security, adapt to React/TypeScript/Vite and npm lockfile; integrate via feature branch into frontend/. Use reusable components, features, pages, hooks, services and types; same-origin proxy; isolate mock adapter from default actual API path. Do not trust generated code as complete or verified. No new services, external analytics, hosted assets required at runtime, credentials, direct provider calls, or remote deployment. Select concrete routing/state/testing libraries in Phase 12 only when justified; prefer native React/browser APIs. Figma Make direct editing/export not available in current MCP; owner executes Make and exports. A direct design-to-code implementation is fallback, subject to owner approval. Phase 13 handles Docker, Phase 14 fresh strict current-source real evidence and final delivery. No new paid model or Figma AI generation in this specification task.
+
+```mermaid
+flowchart LR
+  S[Approved specification] --> D[Editable Figma Design]
+  D --> F[Approved frames and tokens]
+  F --> M[Figma Make with mock data]
+  M --> Z[Export source for review]
+  Z --> R[React TypeScript Vite]
+  R -->|Relative REST and SSE| P[Same-origin Vite proxy]
+  P --> A[Existing FastAPI]
+```
+
+## Acceptance and traceability
+
+| Requirement | Design review gate | Phase 12 or later verification |
+|---|---|---|
+| FR-12 | Subject only, history, status, rounds, one-run conflict | 202, 409, 422, 503, read retry, lost acknowledgment, navigation tests |
+| FR-13 | Ordered activity, reconnect and terminal states | Named events, cursor/dedup, replay, 204, corruption supersession, stale subscription tests |
+| FR-14 | Canvas, feedback, timeline, tool inspector, accessible states | Snapshot/selected round correctness, tool/error rendering, keyboard and responsive tests |
+| FR-15 | Original PNG and terminal export actions | Exact download bytes, active export blocked, failed/interrupted labeling, error/retry |
+| FR-16 | Approved Figma frames and reusable components mapped to UI | Match approved layout/tokens, review imported code and component boundaries |
+| NFR-01/03 | No secret input, local-only connection | No client credentials, same-origin proxy, no public exposure |
+| NFR-02/04/05 | Concurrent conflict, durable history, explicit failure | Reload/reconnect and recovery test, no false success |
+| NFR-06/07/08/09/13 | No new orchestration, scoped workflow | Deterministic UI lint/typecheck/test/build in Phase 12 CI, docs and reviewed PR |
+| NFR-10 | Keyboard, focus, meaningful labels, contrast, responsive layout | Accessibility review and automated checks where practical |
+| FR-17 / FR-18 | Explicitly deferred | Phase 13 Compose / optional P2 after P0/P1 |
+
+Design approval checklist: 4 view/action groups, core components, 1440 desktop and 390 narrow examples plus tablet behavior, all listed important states, no unsupported control, keyboard/focus/contrast review, Figma link and component mapping, owner approval. Phase 11 exit requires design PR and CI; Phase 11.1 exit requires owner review of this proposed spec before any design is created.
+
+## Decisions for owner review
+
+1. Dark-first technical creative studio, rather than a light or neutral default.
+2. Shared live and historical run workspace, separate history route, contextual export rather than standalone export page.
+3. Three-panel desktop, stacked narrow layout; proposed reference sizes and inspector tabs.
+4. Basic observed counters only; advanced charts/comparison/GIF deferred.
+5. Native Figma Design first, Figma Make only after approval and export review; no backend changes or public exposure.
+
+No open architectural change is proposed. Exact visual tokens, component variants, file placement and implementation dependencies remain to be verified in the appropriate later subphase.
