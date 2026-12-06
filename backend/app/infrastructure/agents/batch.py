@@ -240,7 +240,7 @@ def _restore_field_quotes(value: str) -> tuple[str, int]:
 def _restore_operation_braces(value: str, decoder: json.JSONDecoder) -> tuple[str, int]:
     """Walk outer array items; repair only complete canonical tool/arguments pairs."""
     index = _JSON_WHITESPACE.match(value).end()
-    if value[index:index + 1] != "[":
+    if value[index : index + 1] != "[":
         return value, 0
     index += 1
     insertions = []
@@ -264,16 +264,16 @@ def _restore_operation_braces(value: str, decoder: json.JSONDecoder) -> tuple[st
             if not isinstance(args, dict):
                 return value, 0
             boundary = _JSON_WHITESPACE.match(value, end).end()
-            if value[boundary:boundary + 1] not in (",", "]"):
+            if value[boundary : boundary + 1] not in (",", "]"):
                 return value, 0
             insertions.append(end)
         else:
             if not isinstance(item, dict):
                 return value, 0
         index = _JSON_WHITESPACE.match(value, end).end()
-        separator = value[index:index + 1]
+        separator = value[index : index + 1]
         if separator == "]":
-            if value[index + 1:].strip():
+            if value[index + 1 :].strip():
                 return value, 0
             break
         if separator != ",":
@@ -318,7 +318,9 @@ def decode_json(
                     "use a short JSON array of operation objects or an individual drawing tool."
                 ) from exc
         except (ValueError, RecursionError, UnicodeError) as repair_exc:
-            raise ValueError("Invalid batch JSON; use a JSON array of operation objects.") from repair_exc
+            raise ValueError(
+                "Invalid batch JSON; use a JSON array of operation objects."
+            ) from repair_exc
         if corrections is not None:
             corrections.extend(notes)
         return result

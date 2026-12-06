@@ -290,8 +290,7 @@ def test_staged_repairs_handle_mixed_and_whitespace_boundaries(payload, expected
 @pytest.mark.parametrize(
     "payload",
     [
-        '[{"tool":"fill_background","arguments":{"color":"#000000"},'
-        '"unknown":1]',
+        '[{"tool":"fill_background","arguments":{"color":"#000000"},"unknown":1]',
         '[{"tool":"fill_background","arguments":{"color":"#000000"},'
         '{"tool":"draw_points","arguments":{"points":[[1,2],"color":"#FFFFFF"}]',
         '[{"tool":"fill_background","arguments":{"color":"#000000"},]',

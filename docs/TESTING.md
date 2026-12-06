@@ -5,11 +5,12 @@ Phases 02–07 provide deterministic tests for the pinned dependencies, canvas, 
 ```mermaid
 flowchart TD
   U[Unit: canvas validation and state] --> I[Integration: native ADK workflow]
-  I --> R[Real Lehmus acceptance run]
-  R --> V[Verify original evidence]
+  I --> H[Verify historical live bundle in CI]
+  H --> P[Engineering readiness and Phase 08]
+  P --> R[Final-source real Lehmus acceptance run]
+  R --> V[Verify source and recorded assignment configuration]
   V --> E[Inspect first middle final PNGs]
-  E --> S[Curated submission bundle]
-  S --> P[Phase 08]
+  E --> S[Final submission bundle]
 ```
 
 | Test | Requirement | Expected |
@@ -29,12 +30,16 @@ flowchart TD
 
 ## CI gates
 
-Run `python3 scripts/check_docs.py` from the repository root. From `backend/`, run `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, and `uv run --locked pytest`. Compare a fresh runtime requirements export against the committed file and assert the exact course pins. Later phases add frontend and Compose gates. Hosted CI must never call Lehmus.
+Run `python3 scripts/check_docs.py` from the repository root. From `backend/`, run `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, and `uv run --locked pytest`. Compare a fresh runtime requirements export against the committed file and assert the exact course pins. Verify the checked-in historical robot bundle with `uv run --locked python -m app.verify_run ../examples/robot-portrait` in CI; never require a current source match for that historical bundle. Later phases add frontend and Compose gates. Hosted CI must never call Lehmus.
 
 [Post-merge Phase 07 main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed documentation, lock/export verification, Ruff and 378 tests with 56 expected LoopAgent deprecation warnings on each supported uv version. Offline tests verify native ordering, immediate STOP, two-round refinement, exact PNG identity, 30-round cap, review validation, failure/timeout/limit evidence, isolation, redaction, runtime provenance, persisted review schema and bundle tamper detection.
 
 Pre-Phase 08 local verification passes 394 tests with 58 expected warnings and 58 formatted Python files. The added coverage checks actionable invalid-request output, opt-in current-source rejection for historical bundles, single-current-image Critic requests in multi-round workflow execution, allowlisted missing-key-quote and missing-operation-brace repair without extra retries, exact redundant valid-color unwrapping, 1000-scale coordinate rejection/recovery, actionable far/interior polyline diagnostics, corrected-batch availability after one failure and permanent removal after two. Exact native replay also verifies logged reversed-box normalization at the adapter while a direct strict-engine call rejects it. Unknown, incomplete, duplicate-key and out-of-range payloads remain rejected without canvas mutation.
 
-## Real-model acceptance
+## Engineering readiness versus final real-model acceptance
 
-Use the current source and required model from a university-network/VPN environment. Preserve the generated original files. Verify the bundle with `python -m app.verify_run RUN_DIRECTORY --require-current-source` and inspect every numbered PNG. Confirm actual feedback application, genuine STOP or 30-round completion, image dimensions, hashes, ordering and complete visible transcript. Compare first/middle/final images and document specific successes, regressions and limitations. A mock run, internally consistent historical run, score alone, or chat-transcoded preview is not final submission artwork.
+The Phase 08 engineering gate uses the existing historical robot run, independent internal verification and passing regression tests, plus owner-approved merge. It does not require another paid inference call. This does not complete final P0 delivery validation. The final run must use a replacement credential and match the delivery source and recorded assignment configuration.
+
+Use the current source and required model from a university-network/VPN environment. Preserve the generated original files. Verify the bundle with `python -m app.verify_run RUN_DIRECTORY --require-current-source --require-assignment` and inspect every numbered PNG. Confirm actual feedback application, genuine STOP or 30-round completion, image dimensions, hashes, ordering and complete visible transcript. Compare first/middle/final images and document specific successes, regressions and limitations. A mock run, internally consistent historical run, score alone, or chat-transcoded preview is not final submission artwork.
+
+The assignment flag checks recorded course model and exact endpoint, lock hash, minimum Python and exact ADK/LiteLLM and locked Pillow versions. It does not attest provider authenticity, all transitive package versions or artistic quality. Historical bundles without endpoint/lock metadata pass internal verification only. Review follow-up adds runtime error sanitization tests, staged repair/negative cases, historical bundle CI and recorded configuration mismatch tests. See PR #9 current-head CI for results.

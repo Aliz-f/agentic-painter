@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 00–07 are merged. Phase 07 [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) delivered the native loop and CLI; [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed 378 tests on both uv versions. The P0 delivery gate has a two-round, visibly improving and internally verified bundle under `examples/robot-portrait`, source-matched at readiness revision `8868b37`. Later key-quote, operation-brace, coordinate-scale and reversed-box compatibility fixes are verified offline to avoid consuming more provider credit; garden and mountain evidence and limitations are documented. Replace the exposed credential and merge the readiness branch before Phase 08. Phases 08–14 have not started. See [PROJECT_STATE.md](PROJECT_STATE.md).
+Phases 00–07 are merged. Phase 07 [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8) delivered the native loop and CLI; [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed 378 tests on both uv versions. The engineering-readiness gate has a two-round, visibly improving and internally verified historical bundle under `examples/robot-portrait`, source-matched at readiness revision `8868b37`. Later key-quote, operation-brace, coordinate-scale and reversed-box compatibility fixes are verified offline to avoid consuming more provider credit; garden and mountain evidence and limitations are documented. Review, pass CI and obtain owner-approved merge of readiness PR #9 before Phase 08. Replace the exposed credential before further live requests. Final P0 delivery requires a fresh run on final source with both strict verification flags and visual inspection; this is deferred to delivery validation, not waived. Phases 08–14 have not started. See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Each phase is a small PR from current main, reviewed before squash merge. Phase 00 establishes proposed requirements and architecture; Phase 01 reviews/freezes v1.0 and resolves design questions. Do not start coding until scope is agreed.
 
@@ -13,14 +13,14 @@ flowchart TD
   E --> F[05 Painter]
   F --> G[06 Critic]
   G --> H[07 ADK loop and CLI]
-  H --> P[P0 verified evidence]
+  H --> P[Engineering readiness: verified historical evidence and CI]
   P --> I[08 Persistence and events]
   I --> J[09 REST and SSE]
   J --> K[10 Backend validation]
   K --> L[11 Figma]
   L --> M[12 React]
   M --> N[13 Local Compose and delivery checks]
-  N --> O[14 Final verification and README]
+  N --> O[14 Final P0 live acceptance and README]
 ```
 
 | Phase | Branch suggestion | Exit criterion |
@@ -33,13 +33,13 @@ flowchart TD
 | 05 | feat/phase-05-painter | Painter with actual PNG and validated tool schemas; native ADK execution, bounded demo, saved PNG/trace and real autonomous drawing evidence |
 | 06 | feat/phase-06-critic | Visual feedback and Critic-only termination mechanism |
 | 07 | feat/phase-07-workflow | P0 CLI run, numbered images, logs, loop/cap tests and real evidence |
-| P0 gate | fix/pre-phase-08-readiness | Current-source live run, verified curated evidence and final README observations |
+| Readiness gate | fix/pre-phase-08-readiness | Verified historical live bundle, deterministic regression tests, CI and owner-approved merge |
 | 08 | feat/phase-08-storage | SQLite/file persistence, event contract, isolation, restart status |
 | 09 | feat/phase-09-api | FastAPI REST/SSE, replay and export |
 | 10 | test/phase-10-backend | Integration and real model validation |
 | 11 | design/phase-11-figma | Reviewed Figma screens and components tied to API |
 | 12 | feat/phase-12-frontend | React/Vite dashboard, UI tests and frontend CI |
 | 13 | build/phase-13-compose | Two-container local Compose, builds and smoke checks |
-| 14 | docs/phase-14-delivery | Final real outputs, README observations, ZIP/repo submission |
+| 14 | docs/phase-14-delivery | Final-current-source real outputs, strict assignment configuration verification, README observations, ZIP/repo submission |
 
 P0 is the critical path. Deliver CLI first before Figma or UI. Optional P2 only after required functionality. Avoid introducing extra services or features without ADR. Do not use Codex to regenerate the whole repository between phases.
