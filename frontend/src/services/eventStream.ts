@@ -12,18 +12,18 @@ export function cursorValue(value:string):bigint {
 export interface SseFrame {id:string;event:string;data:string}
 export class SseParser {
   private line="";private skipLf=false;private id:string|null=null;private event:string|null=null;private data:string[]=[];private size=0;
-  push(chunk:string):SseFrame[]{
+  push(chunk:string,onFrame?:(frame:SseFrame)=>void):SseFrame[]{
     const frames:SseFrame[]=[];
     for(const ch of chunk){
       if(this.skipLf){this.skipLf=false;if(ch==="\n")continue;}
-      if(ch==="\r"||ch==="\n"){this.acceptLine(this.line,frames);this.line="";this.skipLf=ch==="\r";}
+      if(ch==="\r"||ch==="\n"){this.acceptLine(this.line,frames,onFrame);this.line="";this.skipLf=ch==="\r";}
       else {this.line+=ch;if(this.line.length+this.size>MAX_FRAME)throw Error("Frame too large.");}
     }
     return frames;
   }
-  private acceptLine(line:string,frames:SseFrame[]){
+  private acceptLine(line:string,frames:SseFrame[],onFrame?:(frame:SseFrame)=>void){
     if(line===""){
-      if(this.data.length){if(this.id===null||this.event===null)throw Error("Missing identity.");frames.push({id:this.id,event:this.event,data:this.data.join("\n")});}
+      if(this.data.length){if(this.id===null||this.event===null)throw Error("Missing identity.");const frame={id:this.id,event:this.event,data:this.data.join("\n")};if(onFrame)onFrame(frame);else frames.push(frame);}
       this.id=null;this.event=null;this.data=[];this.size=0;return;
     }
     if(line.startsWith(":"))return;
@@ -104,12 +104,12 @@ export async function consumeRunEvents(o:Options):Promise<void>{
       state("connected","Receiving committed events.");o.onReconcile();arm();
       while(!o.signal.aborted&&!c.signal.aborted){
         const {done,value}=await reader.read();if(o.signal.aborted||c.signal.aborted||done)break;arm();
-        for(const frame of parser.push(decoder.decode(value,{stream:true}))){
-          if(o.signal.aborted||c.signal.aborted)break;
+        parser.push(decoder.decode(value,{stream:true}),frame=>{
+          if(o.signal.aborted||c.signal.aborted)return;
           const e=decodeEvent(frame,o.runId),relation=classifyCursor(cursor,e.id);
-          if(relation==="duplicate")continue;if(relation==="gap")throw Error("Event gap.");
+          if(relation==="duplicate")return;if(relation==="gap")throw Error("Event gap.");
           o.onEvent(e);cursor=e.id;failures=0;if(!o.signal.aborted&&invalidatesSnapshot(e.type))o.onReconcile();
-        }
+        });
       }
       if(c.signal.aborted&&!o.signal.aborted)reason="Event stream timed out.";
     }catch{reason="Event connection interrupted or invalid; replaying from last accepted event.";}

@@ -9,6 +9,7 @@ import { ArtifactActions } from "./ArtifactActions";
 import {RealScoreChart} from "./RealScoreChart";
 import {RealComparison} from "./RealComparison";
 import {comparisonOptions,initialPair} from "../services/comparison";
+import {imageIdentity,localUnverifiedRounds,updateImageChecks} from "../services/integrationState";
 
 function Timestamp({ value }: { value: string | null }) {
   return value ? <time dateTime={value}>{new Date(value).toLocaleString()}</time> : <>Unavailable</>;
@@ -20,9 +21,13 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
   const [manual, setManual] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
   const [pair,setPair]=useState<[number,number]|null>(null);
+  const [checks,setChecks]=useState<Record<string,boolean>>({});
+  const onVerified=useCallback((identity:string,valid:boolean)=>setChecks(old=>updateImageChecks(old,identity,valid)),[]);
   const observedMetrics=live.inspector.metrics.state.data;
   const affected=[...(run?.affectedRounds??[]),...projection.affectedRounds,...(observedMetrics?.affectedRounds??[])];
   const rounds = excludeAffected(state.data?.rounds ?? [], affected);
+  const locallyBlocked=localUnverifiedRounds(rounds,checks);
+  const scoreAffected=[...affected,...locallyBlocked];
   const selectedNumber = chooseRound(rounds,manual);
   const compareOptions=comparisonOptions(id,rounds,affected);
   const listed = rounds.find(r => r.number === selectedNumber);
@@ -36,6 +41,8 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
   const record = selected.state.kind === "available" ? selected.state.data : null;
   const changed = record !== null && listed !== undefined && !sameRoundSnapshot(listed, record);
   const selectedRound = showSelected && !changed ? (listed.status === "error" ? listed : record) : null;
+  const localFailure=selectedRound!==null&&checks[imageIdentity(selectedRound)]===false;
+  const feedbackRound=localFailure&&selectedRound?{...selectedRound,feedback:null}:selectedRound;
   const selectedError = changed ? "Round changed during retrieval. Refresh details." :
     number !== null && selected.state.kind === "error" ? selected.state.error.message : null;
   const selectedLoading = number !== null && selected.state.kind === "loading";
@@ -68,7 +75,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
         {(run.integrityFailed||affected.length>0||observedMetrics?.integrityFailed) && <p role="alert">Artifact integrity failure. Affected rounds are unavailable.</p>}
       </>}
       <div className="canvas-heading"><h2>Saved snapshot{selectedNumber !== null ? ` · Round ${String(selectedNumber).padStart(2,"0")}` : ""}</h2><code>200 × 200 RGB</code></div>
-      {showSelected ? (selectedLoading || selectedError ? <div className="canvas-viewport"><div className="canvas-placeholder"><p role={selectedError ? "alert" : "status"}>{selectedError ?? "Loading selected round…"}</p></div></div> : <SavedRoundImage round={selectedRound}/>) :
+      {showSelected ? (selectedLoading || selectedError ? <div className="canvas-viewport"><div className="canvas-placeholder"><p role={selectedError ? "alert" : "status"}>{selectedError ?? "Loading selected round…"}</p></div></div> : <SavedRoundImage round={selectedRound} onVerified={onVerified}/>) :
         <div className="canvas-viewport"><div className="canvas-placeholder"><h3>{manual !== null && state.kind === "available" && !listed ? "Selected round unavailable" : "No verified snapshot selected"}</h3><p>Refresh saved metadata or select an available round.</p></div></div>}
       <div className="timeline-heading"><h2>Painting rounds</h2><button className="secondary-button" type="button" onClick={() => setManual(null)} disabled={manual === null}>{manual === null ? "Following latest saved" : "Follow latest"}</button></div>
       <div className="round-timeline" aria-label="Persisted painting rounds">
@@ -76,15 +83,15 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
           <span>Round {String(r.number).padStart(2,"0")}</span><small>{roundLabel(r)}</small></button>)}
       </div>
       {state.kind === "available" && !rounds.length && <p>No persisted rounds yet.</p>}
-      <ArtifactActions id={id} run={run??null} round={selectedRound} rounds={rounds} affected={affected}
-        integrityFailed={!!run?.integrityFailed||affected.length>0||!!observedMetrics?.integrityFailed}
+      {locallyBlocked.length>0&&<p role="alert">Image verification unavailable for round(s) {locallyBlocked.join(", ")}. Scores and downloads are withheld until a successful image retry.</p>}
+      <ArtifactActions id={id} run={run??null} round={selectedRound} rounds={rounds} affected={scoreAffected}
+        integrityFailed={!!run?.integrityFailed||scoreAffected.length>0||!!observedMetrics?.integrityFailed}
         fresh={state.kind==="available"} onReconcile={request} compareAvailable={state.kind==="available"&&compareOptions.length>=2} onCompare={()=>setPair(initialPair(compareOptions,selectedNumber))}/>
-      {pair&&<RealComparison id={id} rounds={rounds} affected={affected} pair={pair} onPair={setPair} onClose={()=>setPair(null)} revision={revision}/>}
-      <RealScoreChart id={id} rounds={rounds} affected={affected} selected={selectedNumber} onSelect={setManual}/>
+      {pair&&<RealComparison id={id} rounds={rounds} affected={affected} pair={pair} onPair={setPair} onClose={()=>setPair(null)} revision={revision} checks={checks} onVerified={onVerified}/>}
+      <RealScoreChart id={id} rounds={rounds} affected={scoreAffected} selected={selectedNumber} onSelect={setManual}/>
       <p><a href="/runs">Back to history</a></p>
     </section>
-    {showSelected ? <RestRoundFeedback round={selectedRound} loading={selectedLoading} error={selectedError} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected}/> :
-      <RestRoundFeedback round={null} loading={state.kind === "loading"} error={state.kind === "error" ? state.error.message : null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected}/>}
+    <RestRoundFeedback round={showSelected?feedbackRound:null} loading={showSelected?selectedLoading:state.kind==="loading"} error={showSelected?(localFailure?"Saved image could not be verified. Retry the image before using its review.":selectedError):state.kind==="error"?state.error.message:null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={scoreAffected}/>
   </>;
 }
 

@@ -41,6 +41,12 @@ export function useRunHistory(refreshKey: string) {
     }
   }, []);
   const refresh = useCallback(() => load(0, true), [load]);
+  const reconcileRun = useCallback((run: HistoryRun) => {
+    // Replace the first page when a selected run changes state; invalidate a
+    // pending older page so it cannot overwrite the known terminal observation.
+    setState(old => ({ ...old, items: old.items.map(item => item.id === run.id ? run : item) }));
+    void refresh();
+  }, [refresh]);
   useEffect(() => {
     void refresh();
     return () => { request.current?.abort(); generation.current++; };
@@ -49,5 +55,5 @@ export function useRunHistory(refreshKey: string) {
     if (state.key === refreshKey && !state.loading && state.hasMore) void load(state.nextOffset, false);
   };
   const current = state.key === refreshKey ? state : { ...state, loaded: false, loading: true, error: null };
-  return { ...current, refresh, loadMore };
+  return { ...current, refresh, loadMore, reconcileRun };
 }

@@ -13,18 +13,22 @@ import { ApiError } from "./services/apiClient";
 import { isActive } from "./services/apiMappers";
 import { runService } from "./services/runService";
 import { canStartRun, readStartMarker, writeStartMarker } from "./services/startGuard";
-import type { HealthState } from "./types/studio";
+import type { HealthState, HistoryRun } from "./types/studio";
+import {knownActiveFromHistory,statusChanged} from "./services/integrationState";
 
 const readHealth = (signal: AbortSignal) => runService.getHealth(signal);
 function markerStorage(): Storage | undefined {
   try { return window.sessionStorage; } catch { return undefined; }
 }
 
-function RunRoute({ id, onStatus }: { id: string; onStatus: (id: string, active: boolean) => void }) {
+function RunRoute({ id, onStatus }: { id: string; onStatus: (run: HistoryRun) => void }) {
   const live=useLiveRun(id);
   const state=live.snapshot;
+  const last=useRef<HistoryRun|null>(null);
   useEffect(()=>{
-    if(state.kind==="available")onStatus(state.data.run.id,isActive(state.data.run));
+    if(state.kind==="available"&&statusChanged(last.current,state.data.run)){
+      last.current=state.data.run;onStatus(state.data.run);
+    }
   },[state,onStatus]);
   return <RestRunDetail id={id} live={live}/>;
 }
@@ -49,6 +53,10 @@ export default function RestApp() {
 
   const health = useRead("health", readHealth);
   const history = useRunHistory(path);
+  // Recheck local readiness when returning to the form, rather than relying on
+  // the health response from first mounting the application.
+  const refreshHealth=health.refresh;
+  useEffect(()=>{if(path==="/")void refreshHealth();},[path,refreshHealth]);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
   const [knownActiveId, setKnownActiveId] = useState<string | null>(null);
@@ -62,17 +70,13 @@ export default function RestApp() {
   // History is refreshed by its hook on navigation; no timer or automatic POST.
   useEffect(() => {
     if (!history.loaded || history.loading || history.error) return;
-    setKnownActiveId(previous => {
-      const active = history.items.find(isActive);
-      if (active) return active.id;
-      // Do not infer completion from an absent run on a bounded page.
-      if (previous && history.items.some(run => run.id === previous && !isActive(run))) return null;
-      return previous;
-    });
+    setKnownActiveId(previous=>knownActiveFromHistory(previous,history.items));
   }, [history.items, history.loaded, history.loading, history.error]);
-  const onStatus = useCallback((id: string, active: boolean) => {
-    setKnownActiveId(previous => active ? id : previous === id ? null : previous);
-  }, []);
+  const reconcileHistory=history.reconcileRun;
+  const onStatus = useCallback((run:HistoryRun) => {
+    setKnownActiveId(previous=>isActive(run)?run.id:previous===run.id?null:previous);
+    reconcileHistory(run);
+  },[reconcileHistory]);
 
   const status: HealthState = health.state.kind === "available" ? health.state.data :
     { server: health.state.kind === "loading" ? "checking" : "disconnected", modelConfigured: false };

@@ -9,14 +9,14 @@ import {createRoundService} from "./roundService.ts";
 export interface DownloadArtifact {blob:Blob;filename:string}
 export function pngUnavailable(id:string,round:SavedRound|null,affected:readonly number[]):string|null {
   if(!round||round.runId!==id||!isRunId(id)||!isRoundNumber(round.number))return "Select a saved painting round.";
-  if(round.status==="error"||affected.includes(round.number))return "This round has failed artifact integrity.";
+  if(round.status==="error"||affected.includes(round.number))return "This round is unavailable for verified artifact download.";
   if(!round.imageSha256||!/^[a-f0-9]{64}$/.test(round.imageSha256)||round.imageUrl!==roundImagePath(id,round.number))return "No committed PNG is available for this round.";
   return null;
 }
 export function zipUnavailable(id:string,run:RunDetail|null,rounds:readonly SavedRound[],integrityFailed=false):string|null {
   if(!run||!isRunId(id)||run.id!==id)return "Run metadata is unavailable.";
   if(isActive(run))return "Evidence ZIP is available only after the run ends.";
-  if(integrityFailed||run.integrityFailed||run.stopReasonCode==="artifact_integrity"||run.affectedRounds.length>0||rounds.some(r=>r.status==="error"||r.runId!==id))return "Evidence ZIP unavailable: artifact integrity failure.";
+  if(integrityFailed||run.integrityFailed||run.stopReasonCode==="artifact_integrity"||run.affectedRounds.length>0||rounds.some(r=>r.status==="error"||r.runId!==id))return "Evidence ZIP unavailable: artifact integrity or verification restriction.";
   return null;
 }
 function assertReady(reason:string|null){if(reason!==null)throw new ApiError("input",reason);}

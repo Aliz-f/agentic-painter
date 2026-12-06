@@ -2,11 +2,8 @@ import type { HistoryQuery, StartRunRequest } from "../types/studio.ts";
 import { ApiError, createApiClient, protocolError } from "./apiClient.ts";
 import { decodeDetail, decodeHealth, decodeHistory, decodeStart, isRunId, mapDetail, mapHealth, mapHistory } from "./apiMappers.ts";
 
-export function validSubject(subject: string): boolean {
-  const points = Array.from(subject);
-  return subject.trim().length > 0 && points.length <= 2000 &&
-    !points.some(ch => ch.length === 1 && ch.charCodeAt(0) >= 0xd800 && ch.charCodeAt(0) <= 0xdfff);
-}
+import {validSubject} from "./subject.ts";
+export {validSubject} from "./subject.ts";
 
 export function createRunService(client = createApiClient()) {
   return {

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 
 import type { FormEvent } from "react";
-import { validSubject } from "../services/runService";
+import { validSubject } from "../services/subject";
 
 const MAX_SUBJECT_LENGTH = 2000;
 
@@ -60,6 +60,7 @@ export function NewPaintingStudio({ onStartRun, activeRun, blocked = false, mock
           <textarea
             id="painting-subject"
             value={subject}
+            disabled={pending}
             onChange={(event) => setSubject(event.target.value)}
             onBlur={() => setTouched(true)}
             placeholder="Describe what you would like the agents to paint…"

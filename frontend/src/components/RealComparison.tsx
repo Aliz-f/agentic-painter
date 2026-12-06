@@ -3,20 +3,21 @@ import type {SavedRound} from "../services/roundMappers";
 import {comparisonOptions,comparisonService,scoreFor,selectedPairRound,snapshotKey} from "../services/comparison";
 import {useRead} from "../hooks/useRead";
 import {SavedRoundImage} from "./SavedRoundImage";
+import {imageIdentity} from "../services/integrationState";
 
-function CompareSnapshot({id,listed,revision}:{id:string;listed:SavedRound;revision:number}){
+function CompareSnapshot({id,listed,revision,checks,onVerified}:{id:string;listed:SavedRound;revision:number;checks:Readonly<Record<string,boolean>>;onVerified:(identity:string,valid:boolean)=>void}){
   const key=snapshotKey(listed)+"/"+revision;
   const read=useCallback((signal:AbortSignal)=>comparisonService.readRound(id,listed,signal),[id,key]);
   const {state,refresh}=useRead(key,read);
   const round=state.kind==="available"?state.data:null;
-  const score=round?scoreFor(id,round):null;
+  const score=round&&checks[imageIdentity(round)]!==false?scoreFor(id,round):null;
   return <>
     {state.kind==="error"?<div className="comparison-preview"><p role="alert">{state.error.message}</p><button type="button" className="secondary-button" onClick={()=>void refresh()}>Retry metadata</button></div>:
-      !round?<div className="comparison-preview"><p role="status">Loading round metadata…</p></div>:<SavedRoundImage round={round}/>}
+      !round?<div className="comparison-preview"><p role="status">Loading round metadata…</p></div>:<SavedRoundImage round={round} onVerified={onVerified}/>}
     <p className="comparison-summary">Score: {score===null?"Unavailable":`${score}/10`} · {score===null?(round?.status==="incomplete"?"Incomplete review":"Review unavailable or pending"):round?.feedback?.decision}</p>
   </>;
 }
-export function RealComparison({id,rounds,affected,pair,onPair,onClose,revision}:{id:string;rounds:SavedRound[];affected:readonly number[];pair:[number,number];onPair:(pair:[number,number])=>void;onClose:()=>void;revision:number}){
+export function RealComparison({id,rounds,affected,pair,onPair,onClose,revision,checks,onVerified}:{id:string;rounds:SavedRound[];affected:readonly number[];pair:[number,number];onPair:(pair:[number,number])=>void;onClose:()=>void;revision:number;checks:Readonly<Record<string,boolean>>;onVerified:(identity:string,valid:boolean)=>void}){
   const options=comparisonOptions(id,rounds,affected);
   return <section className="real-comparison" aria-labelledby="real-compare-title">
     <div className="real-compare-heading"><h2 id="real-compare-title">Compare saved rounds</h2><button type="button" className="secondary-button" onClick={onClose}>Close comparison</button></div>
@@ -35,7 +36,7 @@ export function RealComparison({id,rounds,affected,pair,onPair,onClose,revision}
             {options.filter(r=>r.number!==other).map(r=><option key={r.number} value={r.number}>Round {String(r.number).padStart(2,"0")}</option>)}
           </select>
           <h3>Round {String(n).padStart(2,"0")}</h3>
-          {listed?<CompareSnapshot key={snapshotKey(listed)+"/"+revision} id={id} listed={listed} revision={revision}/>:<><div className="comparison-preview"><p role="status">Selected snapshot unavailable. Choose another intact saved round.</p></div><p className="comparison-summary">Score and decision unavailable.</p></>}
+          {listed?<CompareSnapshot key={snapshotKey(listed)+"/"+revision} id={id} listed={listed} revision={revision} checks={checks} onVerified={onVerified}/>:<><div className="comparison-preview"><p role="status">Selected snapshot unavailable. Choose another intact saved round.</p></div><p className="comparison-summary">Score and decision unavailable.</p></>}
         </article>;
       })}
     </div>

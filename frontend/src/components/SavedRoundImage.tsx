@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useRead } from "../hooks/useRead";
 import type { SavedRound } from "../services/roundMappers";
 import { roundService } from "../services/roundService";
+import {blocksImage,imageIdentity} from "../services/integrationState";
 
-function FetchedImage({ round }: { round: SavedRound }) {
+function FetchedImage({ round,onVerified }: { round: SavedRound;onVerified?:(identity:string,valid:boolean)=>void }) {
   // Immutable artifact identity, not a changing DTO object, drives image reads.
   const {runId,number,imageSha256,imageUrl}=round;
   const read = useCallback((signal: AbortSignal) => roundService.getImage(round,signal), [runId,number,imageSha256,imageUrl]);
@@ -18,11 +19,14 @@ function FetchedImage({ round }: { round: SavedRound }) {
     setDecodeFailed(false);
     return () => URL.revokeObjectURL(url);
   }, [blob]);
+  const identity=imageIdentity(round);
+  useEffect(()=>{if(state.kind==="error"&&blocksImage(state.error))onVerified?.(identity,false);},[state,identity,onVerified]);
   const ready = blob !== null && object?.blob === blob && !decodeFailed;
   return <div className="canvas-viewport">
     {ready ? <img className="saved-round-image" src={object.url} alt={`Original saved painting, round ${round.number}`} width={200} height={200}
-      onError={() => setDecodeFailed(true)} onLoad={event => {
-        if (event.currentTarget.naturalWidth !== 200 || event.currentTarget.naturalHeight !== 200) setDecodeFailed(true);
+      onError={() => {setDecodeFailed(true);onVerified?.(identity,false);}} onLoad={event => {
+        if (event.currentTarget.naturalWidth !== 200 || event.currentTarget.naturalHeight !== 200) {setDecodeFailed(true);onVerified?.(identity,false);}
+        else onVerified?.(identity,true);
       }}/> :
       <div className="canvas-placeholder">
         {state.kind === "error" || decodeFailed ? <>
@@ -32,8 +36,8 @@ function FetchedImage({ round }: { round: SavedRound }) {
       </div>}
   </div>;
 }
-export function SavedRoundImage({ round }: { round: SavedRound | null }) {
-  if (round?.imageUrl && round.status !== "error") return <FetchedImage key={`${round.runId}/${round.number}/${round.imageSha256}`} round={round}/>;
+export function SavedRoundImage({ round,onVerified }: { round: SavedRound | null;onVerified?:(identity:string,valid:boolean)=>void }) {
+  if (round?.imageUrl && round.status !== "error") return <FetchedImage key={`${round.runId}/${round.number}/${round.imageSha256}`} round={round} onVerified={onVerified}/>;
   return <div className="canvas-viewport"><div className="canvas-placeholder">
     <h3>{round?.status === "error" ? "Artifact unavailable" : round?.status === "incomplete" ? "No saved image" : "Awaiting saved snapshot"}</h3>
     <p>{round?.status === "error" ? "The backend flagged this round's evidence as invalid." :
