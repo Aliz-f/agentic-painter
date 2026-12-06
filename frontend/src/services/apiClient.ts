@@ -93,5 +93,8 @@ export function createApiClient(fetcher: Fetcher = fetch, timeoutMs = 15000) {
   function png(path: string, signal?: AbortSignal) {
     return request(path, 200, "image/png", response => response.arrayBuffer(), { signal });
   }
-  return { json, png };
+  function zip(path: string, signal?: AbortSignal) {
+    return request(path, 200, "application/zip", response => response.arrayBuffer(), { signal });
+  }
+  return { json, png, zip };
 }

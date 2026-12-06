@@ -5,6 +5,7 @@ import { chooseRound, excludeAffected, roundLabel, sameRoundSnapshot } from "../
 import { roundService } from "../services/roundService";
 import { SavedRoundImage } from "./SavedRoundImage";
 import { RestRoundFeedback } from "./RestRoundFeedback";
+import { ArtifactActions } from "./ArtifactActions";
 
 function Timestamp({ value }: { value: string | null }) {
   return value ? <time dateTime={value}>{new Date(value).toLocaleString()}</time> : <>Unavailable</>;
@@ -70,8 +71,9 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
           <span>Round {String(r.number).padStart(2,"0")}</span><small>{roundLabel(r)}</small></button>)}
       </div>
       {state.kind === "available" && !rounds.length && <p>No persisted rounds yet.</p>}
-      <div className="artifact-actions"><button type="button" className="secondary-button" disabled>Download PNG</button><button type="button" className="secondary-button" disabled>Compare rounds</button><button type="button" className="secondary-button" disabled>Export ZIP</button></div>
-      <p className="artifact-note">Downloads and comparison are deferred to later subphases.</p>
+      <ArtifactActions id={id} run={run??null} round={selectedRound} rounds={rounds} affected={affected}
+        integrityFailed={!!run?.integrityFailed||affected.length>0||!!observedMetrics?.integrityFailed}
+        fresh={state.kind==="available"} onReconcile={request}/>
       <p><a href="/runs">Back to history</a></p>
     </section>
     {showSelected ? <RestRoundFeedback round={selectedRound} loading={selectedLoading} error={selectedError} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected}/> :
