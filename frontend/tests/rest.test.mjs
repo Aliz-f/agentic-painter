@@ -145,3 +145,11 @@ test("invalid execution setting is actionable and definitely rejected before sta
  const start=harness(()=>json({detail},503));
  await assert.rejects(start.service.startRun({subject:"tree"}),e=>e.kind==="configuration"&&!e.uncertainStart&&e.message.includes("MODEL_REQUEST_SECONDS"));
 });
+
+test("missing configuration setting name is safe and actionable",async()=>{
+  const detail="Set LEHMUS_API_KEY in the root .env or environment.";
+  const health=harness(()=>json({status:"ok",model_configured:false,configuration_error:detail}));
+  assert.equal((await health.service.getHealth()).configurationError,detail);
+  const start=harness(()=>json({detail},503));
+  await assert.rejects(start.service.startRun({subject:"tree"}),e=>e.kind==="configuration"&&!e.uncertainStart&&e.message.includes("LEHMUS_API_KEY"));
+});

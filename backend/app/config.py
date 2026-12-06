@@ -14,6 +14,10 @@ ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
 class ConfigurationError(ValueError):
     """Missing or invalid local configuration."""
 
+    def __init__(self, message, *, missing_setting=None):
+        super().__init__(message)
+        self.missing_setting = missing_setting
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -31,7 +35,9 @@ def load_settings(env_file: Path | None = None) -> Settings:
     def required(name: str) -> str:
         value = (os.environ.get(name, values.get(name)) or "").strip()
         if not value:
-            raise ConfigurationError(f"Set {name} in the root .env or environment.")
+            raise ConfigurationError(
+                f"Set {name} in the root .env or environment.", missing_setting=name
+            )
         return value
 
     return Settings(

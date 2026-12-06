@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/**"
+      - "compose.yaml"
+      - ".env.example"
+      - "docs/API.md"
       - ".github/workflows/frontend-import.yml"
 
 permissions:

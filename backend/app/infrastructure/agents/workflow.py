@@ -83,6 +83,7 @@ even across rounds. Submit only one corrected direct primitive or one short batc
 Use actual pixel coordinates 0..199 for direct tools and ordinary arrays. If planning on a
 0..999 grid, explicitly declare normalized_1000 in the batch JSON envelope. Do not mix spaces.
 Check all vertices, endpoints and box coordinates before sending.
+Respect provider_attempts_remaining as well as model_calls_remaining; retries consume transport attempts.
 If finish_now is true, return a concise truthful visible summary immediately.
 The runtime may close a bounded Painter turn and forward the existing canvas for
 independent review; this is not Critic approval or a claim that the art is complete.
@@ -525,6 +526,7 @@ class AdkPaintingEngine:
                     lambda kind, author=agent.name, **payload: transport_report(
                         author, kind, **payload
                     ),
+                    reserve_attempts=int(agent.name == PAINTER_NAME),
                 )
             run_provenance = provenance(
                 painter.instruction, critic.instruction, api_base=self.settings.api_base

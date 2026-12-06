@@ -11,6 +11,7 @@ from test_critic import submit
 from test_painter import response
 from test_workflow import circle, drawing
 
+from app import config
 from app.config import Settings
 from app.presentation.api.main import create_app
 
@@ -18,6 +19,7 @@ from app.presentation.api.main import create_app
 def main():
     fd, root, mode, gate = sys.argv[1:]
     gate = Path(gate)
+    config.ROOT_ENV = Path(root) / "fixture-only.env"
     replies = iter(
         [
             drawing(),

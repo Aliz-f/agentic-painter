@@ -128,11 +128,13 @@ class ReliableLiteLLMClient(LiteLLMClient):
         remaining: Callable[[], float],
         attempts_left: Callable[[], int],
         report: Callable,
+        reserve_attempts: int = 0,
     ):
         self.request = request
         self.remaining = remaining
         self.attempts_left = attempts_left
         self.report = report
+        self.reserve_attempts = reserve_attempts
 
     async def acompletion(self, model, messages, tools, **kwargs):
         # The pinned OpenAI-compatible adapter has two independent retry knobs.
@@ -185,7 +187,7 @@ class ReliableLiteLLMClient(LiteLLMClient):
                     decision = "streaming_not_retried"
                 elif attempt >= total_attempts:
                     decision = "retry_limit"
-                elif self.attempts_left() <= 0:
+                elif self.attempts_left() <= self.reserve_attempts:
                     decision = "attempt_budget"
                 elif delay + 1 >= self.remaining():
                     decision = "deadline_budget"

@@ -709,6 +709,11 @@ class SQLiteRunStore:
             "round_number": manifest["active_round"],
             "status": status,
             "reason": reason,
+            **(
+                {"diagnostic": manifest["termination_diagnostic"]}
+                if manifest.get("termination_diagnostic") is not None
+                else {}
+            ),
         }
         self.append(run_id, entry, manifest)
         self.project(run_id)

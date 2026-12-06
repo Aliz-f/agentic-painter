@@ -16,7 +16,7 @@ export class ApiError extends Error {
 }
 
 export function executionConfigError(value:unknown):value is string {
-  return typeof value==="string" && /^Invalid [A-Z_]{1,60}; check the documented bounds\.$/.test(value);
+  return typeof value==="string" && (/^Invalid [A-Z_]{1,60}; check the documented bounds\.$/.test(value)||/^Set (LEHMUS_API_KEY|MODEL_ID|API_BASE) in the root \.env or environment\.$/.test(value));
 }
 export function protocolError(): ApiError {
   return new ApiError("protocol", "The backend returned an unexpected response.");

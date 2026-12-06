@@ -160,10 +160,16 @@ def create_app(
         if configured is None:
             try:
                 configured = load_settings()
-            except ConfigurationError:
-                config_error = config_error or "Model configuration is unavailable."
+            except ConfigurationError as exc:
+                name = exc.missing_setting
+                if name in ("LEHMUS_API_KEY", "MODEL_ID", "API_BASE"):
+                    config_error = config_error or f"Set {name} in the root .env or environment."
+                else:
+                    config_error = config_error or "Model configuration is unavailable."
         app.state.config_error = config_error
         app.state.execution_config_error = execution_config_error
+        if config_error and config_error != "Model configuration is unavailable.":
+            app.state.execution_config_error = config_error
         store = SQLiteRunStore(output_root, configured.api_key if configured else "")
         try:
             store.reconcile()

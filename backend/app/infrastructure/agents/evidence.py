@@ -150,8 +150,7 @@ def verify_transport(events, manifest):
                 if event["outcome"] == "error":
                     errors += 1
                     require(
-                        event["retrying"] is True
-                        and event["retry_decision"] == "retry_scheduled",
+                        event["retrying"] is True and event["retry_decision"] == "retry_scheduled",
                         "Completed run contains an unrecovered transport error.",
                     )
                     expected += 1
