@@ -1,6 +1,6 @@
 # UI design — Phase 11 wireframe and high-fidelity review
 
-Status: owner-approved and frozen design handoff, Phase 11.4; final-head CI and separate merge approval pending. Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
+Status: owner-approved frozen design, Phase 11 merged and closed. Phase 12.1 preparation active; runtime implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
 
 [Figma file](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f) in verified Education workspace. Creation accepted supplied folder ID; folder placement not independently confirmed.
 
@@ -102,16 +102,22 @@ When the images are in Figma, verify source identity to the extent supported (im
 - [x] Design hierarchy, responsive references, comparison/chart and states reviewed.
 - [x] Original source PNG hashes verified.
 - [x] Owner explicitly accepts slot-only handoff (2026-12-06); no embedded sample images required.
-- [ ] CI successful at exact final documentation/design handoff commit.
+- [x] CI successful at exact final documentation/design handoff commit.
 - [x] Final design freeze recorded.
-- [ ] Owner separately authorizes squash merge.
-- [ ] Verify post-merge main CI before closing Phase 11.
-- [ ] Phase 12 separately authorized; do not start now.
+- [x] Owner separately authorized squash merge.
+- [x] Post-merge main CI verified and Phase 11 closed.
+- [x] Phase 12.1 preparation separately authorized; runtime implementation not authorized.
 
-The layout is approved and frozen for handoff; Phase 11 repository closure remains conditional on final-head CI, explicit merge approval and post-merge CI. Figma remains editable; documentation freeze means agreed handoff, not disabling owner editing.
+The layout is approved and frozen for handoff; Phase 11 repository closure recorded in PR #14. Figma remains editable; documentation freeze means agreed handoff, not disabling owner editing.
 
 ### Final freeze decision (2026-12-06)
 
 Owner explicitly approved keeping the existing labeled image placeholders, without embedding sample images. This supersedes the manual import option above and closes the cosmetic artwork gate. No further Figma changes or manual import are required. The exact existing six-page Figma file and 15 high-fidelity review frame IDs above constitute the approved design reference, with the original 12 artwork slots retained. No claim of embedded artwork or browser functionality. Historical source images remain unchanged in the repository. Phase 12 must load actual immutable PNGs through the existing API, with explicit missing/pending/error states; do not hardcode the historical samples as runtime outputs. No change to frozen architecture or P0/P1 priority. Figma Make export is a later separately authorized task.
 
 Predecessor `aa4819550b5b7990badcc90f2f65930303f5911b` passed [CI run 47671865241](https://github.com/Aliz-f/agentic-painter/actions/runs/47671865241), all three jobs. Final freeze commit requires its own CI result; no merge without separate owner approval. Main unchanged. Phase 12 not started.
+
+## Phase 11 closure and Phase 12.1 handoff
+
+Phase 11 closed: [PR #14](https://github.com/Aliz-f/agentic-painter/pull/14) owner-authorized and squash-merged at `faa0279a4a53e7593695a9780fa0bfca157ea1b8` after [final-head CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47672283010) passed at `03f0af302243e566cdb35704c1a15f9bf0cc0312`. [Post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47672571168) passed all three jobs (504 tests and 89 warnings per backend job, 75 formatted Python files, 34 documentation files, historical evidence verified). PR and main trees match. Owner approved the frozen Figma file, all 15 high-fidelity frames, and retaining 12 labeled artwork preview slots without sample images. No runtime changes. See [frontend specification](FRONTEND.md) and [frozen design handoff](UI_DESIGN.md).
+
+Phase 12.1 authorized for preparation only on `feat/phase-12-frontend` from verified main. [Figma Make handoff](FIGMA_MAKE.md) contains the master prompt, staged generation instructions, exact API mapping and export/review gate. Figma Make project not created, no frontend implementation, no code imported, no new dependencies, no Codex, no paid generation or inference. Next: owner runs Make with approved design references and returns source ZIP for review; do not generate or integrate code on this branch until separately authorized. Phase 13–14 not started. Credential rotation and final-current-source evidence remain open.
