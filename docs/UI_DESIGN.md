@@ -1,6 +1,6 @@
-# UI design — Phase 11.2 wireframe review
+# UI design — Phase 11 wireframe and high-fidelity review
 
-Status: owner-approved specification; editable wireframes prepared for owner review. Phase 11.3 high-fidelity design and Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
+Status: owner-approved specification and wireframes; Phase 11.3 high-fidelity designs prepared for owner review. Phase 12 implementation not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
 
 [Figma file](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f) in verified Education workspace. Creation accepted supplied folder ID; folder placement not independently confirmed.
 
@@ -41,3 +41,29 @@ Calculated WCAG contrast ratios for selected pairs: primary dark foreground on o
 ## Review gate
 
 Owner reviews structure, component hierarchy, dark palette, three-panel desktop, responsive layout, score chart and same-run compare. Phase 11.3 may start only after owner approval. Do not merge draft PR until final design review and final-head CI. Credential rotation and final strict evidence remain separate delivery requirements.
+
+## Phase 11.3 — High-fidelity review (2026-12-06)
+
+Owner approved Phase 11.2 wireframes. Prior revision CI passed ([run 47670210099](https://github.com/Aliz-f/agentic-painter/actions/runs/47670210099)). Reopened existing file, read revised primary/error primitive values and visually inspected the foundations, component specimen, desktop activity and state board after color changes. Existing 4 pages and wireframe IDs preserved. Added two pages, 05 — High-fidelity desktop and 06 — High-fidelity responsive and states. No new variable or component definitions; reuse existing ten families. The 320px minimum is verified as a static reference frame, not browser reflow.
+
+| High-fidelity review frame | Figma |
+|---|---|
+| Desktop studio | [13:101](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-101) |
+| Desktop live activity | [13:177](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-177) |
+| Desktop completed feedback | [13:283](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-283) |
+| Desktop conversation/tools | [13:387](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-387) |
+| Desktop metrics | [13:489](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-489) |
+| Desktop history | [13:598](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-598) |
+| Desktop comparison and scores | [13:683](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=13-683) |
+| Mobile studio | [15:178](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-178) |
+| Mobile activity | [15:211](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-211) |
+| Minimum 320px activity | [15:263](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-263) |
+| Mobile feedback | [15:315](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-315) |
+| Mobile comparison | [15:359](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-359) |
+| Mobile history | [15:402](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-402) |
+| Tablet workspace | [15:447](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-447) |
+| Recovery and terminal state board | [15:499](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f?node-id=15-499) |
+
+Design choices: restrained dark application shell, typographic AP mark, centered square snapshot viewport, separate status/connection labels, full-width mobile actions, dedicated inspector views and contextual terminal export. History and live events include explicitly illustrative fixtures. Historical example metadata is sourced from [curated robot portrait](../examples/robot-portrait/README.md), review_001.json, review_002.json and summary.json (6/CONTINUE, 10/STOP, 89.582s, 9 prepared requests, 2 reviewed rounds, 18 and 2 primitives). Historical run is not final-current-source evidence. Artwork transfer from repository via network was blocked by DNS resolution in the execution environment; actual PNGs remain in repository and design slots are explicitly labeled not embedded. No fabricated artwork or substitute model-generated art. Before freeze owner may insert original PNGs into preview slots or explicitly accept slot-only handoff. No new provider or Figma AI calls.
+
+Verification: rendered all 15 high-fidelity frames with Figma screenshots; corrected inconsistent illustrative history statuses/round counts and shortened round labels; corrected a score chart label overflow and re-rendered comparison. Final structural audit: 15 frames, 215 component instances, zero overflowing direct children of frames (1px tolerance); no image-filled nodes in these frames and fonts Inter/Roboto Mono. Screenshot checks were before final fixture-only text corrections on some desktop frames; comparison and responsive screens rendered after correction. Full final visual polish/asset review remains Phase 11.4. State board covers 12 key states, with additional specific HTTP states retained in Phase 11.2 board and specification. Runtime keyboard/focus, all tab interactions, accessibility and responsive behavior need Phase 12 verification. No functional prototype or code generated. Final design not frozen; await owner approval and Phase 11.4 checks before merge. No Phase 12 work started.

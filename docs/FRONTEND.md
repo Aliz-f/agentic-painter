@@ -1,6 +1,6 @@
 # Frontend specification — Phase 11.1
 
-Status: owner-approved scope, 2026-12-06; Phase 11.2 wireframes awaiting review. No frontend implementation. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
+Status: owner-approved scope, 2026-12-06; Phase 11.2 wireframes owner-approved; Phase 11.3 high-fidelity designs awaiting review. No frontend implementation. Based on [specification](SPEC.md), [requirements](REQUIREMENTS.md), [frozen architecture](ARCHITECTURE.md), [API contract](API.md), [data model](DATA_MODEL.md), [development workflow](DEVELOPMENT.md) and verified main `cbc217fa0e24b436b8209f951b7bf834ff545bc5`. Backend [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13) is merged; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47665513627) passed all three jobs, 504 tests and 89 warnings per uv version.
 
 ## Purpose and scope
 
