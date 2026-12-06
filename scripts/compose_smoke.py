@@ -34,13 +34,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix="painter-compose-") as tmp:
         data = Path(tmp) / "data"
         data.mkdir()
-        # Seed through the real application and persistence using the existing
-        # test-only completion stub. No stub or test records in either image.
-        with server(data / "runs", "normal") as (client, _, _, _):
-            path = start(client)
-            assert wait_state(client, path)["status"] == "completed"
-            original = client.get(path + "/rounds/2/image").content
-        run_id = path.rsplit("/", 1)[-1]
         env = dict(os.environ, PAINTER_DATA_DIR=str(data), PAINTER_UID=str(os.getuid()),
                    PAINTER_GID=str(os.getgid()), LEHMUS_API_KEY="", MODEL_ID="",
                    API_BASE="")
@@ -77,6 +70,28 @@ def main():
             assert b"Agentic Painter" in html
             health = json.loads(read("/api/health")[0])
             assert health == {"status": "ok", "model_configured": False}
+            assert json.loads(read("/api/v1/runs")[0])["items"] == []
+            # The deployed API is read-only. An isolated host fixture uses the
+            # same actual store, proving cross-process access and live streaming.
+            with server(data / "runs", "gated") as (client, _, gate, _):
+                path = start(client)
+                assert wait_state(client, path, round_two=True)["status"] == "running"
+                req = Request(ORIGIN + path + "/events")
+                with OPENER.open(req, timeout=20) as stream:
+                    assert stream.headers.get_content_type() == "text/event-stream"
+                    prefix = bytearray()
+                    while b"event: critic.feedback" not in prefix:
+                        line = stream.readline()
+                        assert line, "Stream closed before first review"
+                        prefix.extend(line)
+                    assert not gate.exists()
+                    assert client.get(path).json()["status"] == "running"
+                    gate.touch()
+                    live_events = bytes(prefix) + stream.read()
+                assert b"event: run.completed" in live_events
+                assert wait_state(client, path)["status"] == "completed"
+                original = client.get(path + "/rounds/2/image").content
+            run_id = path.rsplit("/", 1)[-1]
             history = json.loads(read("/api/v1/runs")[0])
             assert [r["id"] for r in history["items"]] == [run_id]
             assert json.loads(read(path)[0])["status"] == "completed"
@@ -91,6 +106,9 @@ def main():
             ids = [int(line[4:]) for line in events.splitlines() if line.startswith(b"id: ")]
             assert ids == list(range(1, len(ids) + 1))
             assert b"event: run.completed" in events
+            def event_lines(data):
+                return [line for line in data.splitlines() if line.startswith((b"id: ", b"event: ", b"data: "))]
+            assert event_lines(live_events) == event_lines(events)
             read(path + "/events", status=204, headers={"Last-Event-ID": str(ids[-1])})
             assert json.loads(read(path + "/conversation")[0])
             assert json.loads(read(path + "/metrics")[0])["rounds_reviewed"] == 2
@@ -108,6 +126,10 @@ def main():
                     "assert not Path('/app/.env').exists(); "
                     "assert not Path('tests').exists(); "
                     "assert Path('uv.lock').is_file()")
+            compose("exec", "-T", "frontend", "node", "-e",
+                    "const fs=require('node:fs');const assert=require('node:assert/strict');"
+                    "assert.ok(process.getuid()>0);assert.ok(!fs.existsSync('tests'));"
+                    "assert.ok(fs.existsSync('dist/THIRD_PARTY_NOTICES.txt'));")
             compose("exec", "-T", "backend", "python", "-m", "app.verify_run",
                     "/app/data/runs/" + run_id, "--require-current-source")
             compose("down")
@@ -115,7 +137,8 @@ def main():
             assert read(path + "/rounds/2/image")[0] == original
             assert json.loads(read("/api/v1/runs")[0])["items"][0]["id"] == run_id
             print("Compose smoke passed: both healthy, local-only exposure, no credentials, "
-                  "real persisted REST/SSE and original exports, locked provenance, down/up persistence.")
+                  "empty boot, live SSE before gate release, persisted REST and original exports, "
+                  "locked provenance, down/up persistence.")
         except Exception:
             compose("logs", "--no-color", "--tail", "100")
             raise
