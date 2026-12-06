@@ -46,24 +46,33 @@ def _read_events(path):
     return events
 
 
-def verify_run(path: Path, *, manifest=None, pending_completion=False) -> dict:
+def verify_run(
+    path: Path, *, manifest=None, pending_completion=False, require_current_source=False
+) -> dict:
     """Verify completed evidence, optionally before committing the terminal event.
 
     Checks internal consistency and exact bytes, not artistic quality or provider authenticity.
     Accepts the final manifest in memory only for the engine's pre-completion check.
     """
     try:
-        return _verify_run(Path(path), manifest, pending_completion)
+        return _verify_run(Path(path), manifest, pending_completion, require_current_source)
     except EvidenceError:
         raise
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         raise EvidenceError("Missing or invalid evidence file/field.") from exc
 
 
-def _verify_run(path, manifest, pending_completion):
+def _verify_run(path, manifest, pending_completion, require_current_source):
     if manifest is None:
         manifest = json.loads((path / "summary.json").read_text(encoding="utf-8"))
     require(manifest["status"] == "completed", "Run is not completed.")
+    recorded_source = manifest.get("provenance", {}).get("source_sha256")
+    current_source = provenance("", "")["source_sha256"]
+    source_matches_current = recorded_source == current_source
+    require(
+        not require_current_source or source_matches_current,
+        "Run source fingerprint does not match the current checkout.",
+    )
     rounds = manifest["rounds"]
     count = manifest["rounds_completed"]
     require(type(count) is int and 1 <= count <= MAX_ROUNDS, "Invalid completed round count.")
@@ -183,6 +192,9 @@ def _verify_run(path, manifest, pending_completion):
             if event["round_number"] == n and event["author"] == "critic"
         ]
         counted_requests += len(painter_requests) + len(critic_requests)
+        expected_previous_hash = (
+            previous_hash if manifest.get("critic_previous_image_comparison", True) else None
+        )
         require(
             len(painter_requests) == item["painter"]["model_requests"] > 0
             and len(critic_requests) == item["critic_model_requests"] > 0,
@@ -198,7 +210,7 @@ def _verify_run(path, manifest, pending_completion):
                 and event["image_sha256"] == digest
                 and (
                     ("previous_image_sha256" not in event and not manifest.get("evidence_version"))
-                    or event.get("previous_image_sha256") == previous_hash
+                    or event.get("previous_image_sha256") == expected_previous_hash
                 )
                 for event in critic_requests
             ),
@@ -219,4 +231,5 @@ def _verify_run(path, manifest, pending_completion):
         "model_requests": len(requests),
         "stop_reason": reason,
         "final_image_sha256": previous_hash,
+        "source_matches_current": source_matches_current,
     }

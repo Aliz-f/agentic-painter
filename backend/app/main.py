@@ -59,6 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigurationError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    except ValueError as exc:
+        print(f"Invalid painting request: {exc}", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         print("Painting interrupted; inspect the local run directory.", file=sys.stderr)
         return 130

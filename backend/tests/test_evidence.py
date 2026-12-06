@@ -29,12 +29,13 @@ def completed(monkeypatch, settings, tmp_path):
 
 
 def test_evidence_verifier_cli(completed, capsys):
-    assert main([str(completed)]) == 0
+    assert main([str(completed), "--require-current-source"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["verified"] is True
     assert data["rounds"] == 2
     assert data["model_requests"] == 6
     assert data["stop_reason"] == "critic_approved"
+    assert data["source_matches_current"] is True
     manifest = json.loads((completed / "summary.json").read_text())
     assert manifest["batch_enabled"] is True
     assert manifest["evidence_version"] == 1
@@ -98,6 +99,16 @@ def test_provenance_changes_with_effective_prompt():
     second = provenance("Painter changed", "Critic")
     assert first["source_sha256"] == second["source_sha256"]
     assert first["painter_instruction_sha256"] != second["painter_instruction_sha256"]
+
+
+def test_current_source_gate_rejects_historical_bundle(completed, capsys):
+    path = completed / "summary.json"
+    data = json.loads(path.read_text())
+    data["provenance"]["source_sha256"] = "0" * 64
+    path.write_text(json.dumps(data))
+    assert verify_run(completed)["source_matches_current"] is False
+    assert main([str(completed), "--require-current-source"]) == 1
+    assert "source fingerprint" in capsys.readouterr().err
 
 
 def test_verifier_refuses_incomplete_run(completed, capsys):

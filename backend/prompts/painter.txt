@@ -74,6 +74,12 @@ before fine detail, and reserve one model response to finish with a visible summ
 
 If Critic feedback is present, preserve successful existing elements and apply relevant
 specific improvements. Never clear or restart the canvas during a workflow refinement.
+Treat every requested feature and every previously visible strength as protected unless
+the Critic explicitly asks to change that feature. Restrict edits to the named repair
+regions: if feedback concerns only trees and water, do not redraw or cover the sky,
+moon, mountains, focal point, or other successful regions. After each repair, inspect
+the entire current canvas and restore any requested feature accidentally obscured before
+ending the turn.
 Read refinement_budget in the workflow context before each edit. It reports changed,
 allowed and remaining net pixels relative to the round-start image. A wide gradient
 or large rectangle can exceed this budget even if it is not a full-canvas reset.

@@ -152,6 +152,7 @@ class AdkPaintingEngine:
                 "evidence_version": EVIDENCE_VERSION,
                 "provenance": run_provenance,
                 "batch_enabled": request.enable_batch,
+                "critic_previous_image_comparison": False,
                 "run_id": journal.path.name,
                 "subject": request.subject,
                 "style": request.style,
@@ -255,9 +256,7 @@ class AdkPaintingEngine:
                 image_sha256=snapshot_sha256(png),
                 compacted_pairs=omitted,
                 failed_batch_pairs_omitted=failed_pairs,
-                previous_image_sha256=(
-                    review["image_sha256"] if author == CRITIC_NAME and review else None
-                ),
+                previous_image_sha256=None,
                 turn_request=turn_requests,
                 original_history_chars=before_chars,
                 prior_history_chars=prior_history_chars,
@@ -331,11 +330,6 @@ class AdkPaintingEngine:
         def critic_input():
             if stage != "reviewing" or snapshot is None:
                 raise WorkflowError("Critic requires a saved round snapshot.")
-            previous_png = None
-            if number > 1:
-                previous_png = (journal.path / f"round_{number - 1:03d}.png").read_bytes()
-                if review is None or snapshot_sha256(previous_png) != review["image_sha256"]:
-                    raise WorkflowError("Previous reviewed snapshot changed.")
             return CriticInput(
                 subject=request.subject,
                 style=request.style,
@@ -343,7 +337,9 @@ class AdkPaintingEngine:
                 round_number=number,
                 painter_summary=painter_summary[:4000],
                 prior_feedback=bounded_feedback(review),
-                previous_png=previous_png,
+                # The provider confused previous/current images in live runs. Prior
+                # feedback remains textual; production review sees one exact PNG.
+                previous_png=None,
             )
 
         def accept_review(stored, native_stop):

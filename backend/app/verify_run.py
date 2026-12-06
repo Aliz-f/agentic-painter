@@ -11,9 +11,14 @@ from app.infrastructure.agents.evidence import EvidenceError, verify_run
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_directory", type=Path)
+    parser.add_argument(
+        "--require-current-source",
+        action="store_true",
+        help="fail unless the recorded source fingerprint matches this checkout",
+    )
     args = parser.parse_args(argv)
     try:
-        result = verify_run(args.run_directory)
+        result = verify_run(args.run_directory, require_current_source=args.require_current_source)
     except EvidenceError as exc:
         print(f"Evidence verification failed: {exc}", file=sys.stderr)
         return 1

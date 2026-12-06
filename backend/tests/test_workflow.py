@@ -80,8 +80,15 @@ def test_native_refinement_order_and_saved_identity(monkeypatch, settings, tmp_p
     assert image_in(captured[2]) == first == image_in(captured[3])
     assert image_in(captured[4]) == second == image_in(captured[5])
     assert images_in(captured[3]) == [first]
-    assert images_in(captured[5]) == [first, second]
+    assert images_in(captured[5]) == [second]
     assert images_in(captured[4]) == [second]
+    assert summary(result.path)["critic_previous_image_comparison"] is False
+    critic_requests = [
+        event
+        for event in events(result.path)
+        if event["kind"] == "model_request" and event["author"] == "critic"
+    ]
+    assert [event["previous_image_sha256"] for event in critic_requests] == [None, None]
     assert pixel(first, (100, 100)) == (0, 0, 255)
     assert pixel(second, (100, 100)) == (255, 0, 0)
     assert pixel(second, (0, 0)) == (0, 0, 255)
