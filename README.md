@@ -1,8 +1,8 @@
 # Agentic Painter
 
-A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose deployment is the next separate phase.
+A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose provides a local two-container deployment.
 
-**Status:** Phases 00–11 merged; Phase 12 production frontend is in final verification on [PR #15](https://github.com/Aliz-f/agentic-painter/pull/15). See [project state](docs/PROJECT_STATE.md) for verified merge/CI evidence. Phase 13 Compose and Phase 14 final assignment delivery remain separate.
+**Status:** Phases 00–12 merged and closed. Phase 13 Docker Compose deployment is in final verification on [PR #16](https://github.com/Aliz-f/agentic-painter/pull/16). Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,20 @@ The assignment implementation uses Python, Google ADK 2.14.1, LiteLLM 1.109.1, t
 
 Default CLI subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake. The curated assignment evidence uses a friendly blue robot portrait so feedback can be applied through safe local edits rather than destructive scene repainting.
 
-## Local web interface
+## Run with Docker Compose (recommended)
+
+From the repository root, stop old native processes and run:
+
+```sh
+mkdir -p data
+test -f .env || cp .env.example .env
+export PAINTER_UID="$(id -u)" PAINTER_GID="$(id -g)"
+docker compose up --build -d --wait
+```
+
+Open http://127.0.0.1:5173. The backend is internal; existing `./data` history persists. Leave the key blank for read-only history or configure a valid replacement in the ignored `.env` and connect to university VPN before generating. `docker compose down` stops the app without deleting host data. See [deployment guide](docs/DEPLOYMENT.md) for CLI, health checks, ownership, VPN diagnostics and evidence validation.
+
+## Local web interface (without Docker)
 
 Start the backend from `backend/`:
 

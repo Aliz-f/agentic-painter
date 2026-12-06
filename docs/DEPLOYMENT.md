@@ -1,0 +1,77 @@
+# Local Docker Compose deployment
+
+Phase 13 implements FR-17 and NFR-03 with the frozen two-service design in [ADR-005](decisions/ADR-005-local-docker-deployment.md) and [ADR-006](decisions/ADR-006-no-nginx.md). This is a local workstation application, not an Internet-facing production deployment.
+
+```mermaid
+flowchart LR
+  B[Browser localhost 5173] --> F[Vite built UI and proxy]
+  F -->|REST and SSE backend:8000| A[FastAPI Uvicorn]
+  A --> D[Host data bind mount]
+  A --> L[Lehmus via campus or VPN]
+```
+
+## Prerequisites and setup
+
+Docker Engine with current Compose v2 plugin, and permission to run Docker. Use a current Engine release (28+ recommended for loopback port isolation). On Linux, ensure the existing repository data directory is writable by your user; stop any old native backend/frontend before using Compose. Do not copy a live SQLite database without its WAL or run two separate stores as if they were one.
+
+From repository root:
+
+```sh
+mkdir -p data
+# Only create .env if it does not exist. Never overwrite an existing secret.
+test -f .env || cp .env.example .env
+export PAINTER_UID="$(id -u)"
+export PAINTER_GID="$(id -g)"
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Open http://127.0.0.1:5173. For reading history no API key is required; leave the key blank for read-only mode. To generate actual artwork, configure a valid replacement credential in the ignored root .env, connect to the campus network/VPN, and recreate the backend. Model defaults are the pinned course model and API base. Never paste secrets into commands or share docker inspect/config output containing them. Compose interpolation uses exported environment variables first. Only the backend gets these settings; no key is baked into images or passed to frontend. The frontend is served as a built application by Vite preview, used only for local deployment.
+
+The UID/GID override defaults to 1000:1000. On Linux set these to your host IDs as above; you may persist the non-secret values in .env. Do not run as root to bypass permission issues; fix ownership of your own data directory deliberately. The bind mount refuses to create a missing host path, preventing Docker from silently creating a root-owned data directory. On Docker Desktop check file-sharing permissions. Existing history is not migrated or copied: the default bind maps the same ./data directory to /app/data (database and runs). Optional PAINTER_DATA_DIR changes the complete store location, not only the PNG path.
+
+## Operations
+
+```sh
+docker compose logs -f backend frontend
+docker compose restart backend
+docker compose up -d --force-recreate backend
+docker compose down
+```
+
+Use restart for a process restart, recreate after environment changes. Stop/down may interrupt an active run, retaining committed evidence; use the UI Stop generation first when possible. A browser disconnect does not cancel. No automatic resume. Down removes containers/network, not host data; do not delete data/ unless deliberately deleting local history. Back up the entire data directory with both native and container processes stopped. The same store lock prevents simultaneous CLI/web execution.
+
+To run the native CLI inside the same image, with the backend stopped or idle and valid model configuration:
+
+```sh
+docker compose run --rm --no-deps backend python -m app.main --subject "A friendly blue robot portrait"
+```
+
+This **starts real inference**, so use only when explicitly ready. Existing strict evidence verifiers can run without inference:
+
+```sh
+docker compose exec backend python -m app.verify_run /app/data/runs/RUN_ID --require-current-source --require-assignment
+docker compose exec backend python -m app.validate_backend --run-id RUN_ID
+```
+
+Use a completed final-current-source run for strict validation. Older historical runs may remain readable even when source/assignment checks fail. The backend is not published to the host; host HTTP reads go through port 5173.
+
+## Health, networking and troubleshooting
+
+```sh
+curl -fsS http://127.0.0.1:5173/api/health
+docker compose ps
+```
+
+Healthy means local storage and API/proxy respond; model_configured only means configuration is present, not that credentials, VPN or remote model availability are valid. Check container DNS and TLS reachability without sending an inference request:
+
+```sh
+docker compose exec backend python -c "import socket; print(socket.getaddrinfo('api.lehmus-ai.oulu.fi', 443, type=socket.SOCK_STREAM))"
+docker compose exec backend python -c "import socket, ssl; s=socket.create_connection(('api.lehmus-ai.oulu.fi',443),timeout=10); t=ssl.create_default_context().wrap_socket(s,server_hostname='api.lehmus-ai.oulu.fi'); print(t.version()); t.close()"
+```
+
+If these fail with VPN active, compare host DNS/routing with container routing; campus/VPN may not forward Docker bridge traffic. Use the existing native local launch as a fallback; do not expose the backend or disable TLS verification. Port 5173 conflict: stop old Vite or other local service. Backend unhealthy: inspect backend logs for data permission/configuration errors without posting secrets. No automatic model access in health checks.
+
+## Validation
+
+CI runs [Compose smoke test](../scripts/compose_smoke.py) on a fresh isolated temporary store, seeded through the actual backend with offline test-only model responses. It checks container health, exact host exposure, runtime dependency pins, source provenance, REST/SSE, original artifact downloads, no-key behavior and persistence across down/up. Do not run the smoke test against your own data directory. The test harness assumes a free local port 5173 and Linux Docker Engine. No live model call is made; real VPN/model connectivity and final assignment evidence remain owner-side delivery requirements. Base images use explicit major/minor OS tags and pinned uv; dependency locks are exact, but base image tags may receive security updates rather than being digest-pinned.
