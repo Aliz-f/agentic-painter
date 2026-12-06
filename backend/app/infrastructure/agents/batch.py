@@ -186,7 +186,7 @@ def decode_json(
 
 
 def decode_batch(value: Any, *, corrections: list[str] | None = None) -> list:
-    """Accept only unambiguous transport envelopes; never repair malformed JSON."""
+    """Accept supported envelopes and delegate the sole syntax repair to decode_json."""
     if isinstance(value, str):
         # A complete Markdown fence can be removed without guessing any JSON content.
         # Apply the original input size limit before removing the envelope.
