@@ -1,6 +1,6 @@
 # Phase 07 — Native Painter–Critic workflow
 
-Scope: FR-01–11, T02–06 and T12, run-local parts of NFR-01/02/05/06/07. Phase 07 implementation in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Initial live runs exposed efficiency, preservation and Critic-quality weaknesses; subsequent completed multi-round runs and safeguards are recorded below. Owner authorized closure after final review and green CI; final-revision live verification remains a delivery task. No new dependencies or changes to frozen architecture. Phase 08 adds SQLite and restart recovery; REST/SSE and UI remain later phases.
+Scope: FR-01–11, T02–06 and T12, run-local parts of NFR-01/02/05/06/07. Phase 07 implementation in [PR #8](https://github.com/Aliz-f/agentic-painter/pull/8). Initial live runs exposed efficiency, preservation and Critic-quality weaknesses; subsequent completed multi-round runs and safeguards are recorded below. Owner authorized closure after final review and green CI; final-revision live verification remains a delivery task. No new dependencies or changes to frozen architecture. Phase 08 adds SQLite and restart recovery; Phase 09 adds REST/SSE on the same workflow. UI remains a later phase.
 
 ```mermaid
 sequenceDiagram
@@ -50,7 +50,7 @@ Five consecutive tool errors, three repeated/unchanged request-boundary image ha
 
 At most two initial full-canvas base operations may precede all local drawing in round 1. Subsequent fills and near-opaque full-size rectangle/gradient resets are rejected before mutation, including in an atomic batch. During refinements, a forked canvas previews normalized operations with the same renderer; reject the whole operation/batch if the cumulative fraction of pixels with any RGB channel changed by more than 20 from the start-of-round image exceeds the configured limit. This protects broad areas, not semantic quality, and can reject a legitimate major repair; set --refinement-change 1 to disable the pixel budget for an intentional experiment (restart protection remains). The initial canvas is not subject to this pixel cap. Painter guidance now prioritizes recognizable features, small ordered batches and one or two local repairs per refinement. Critic checks requested features and relationships against actual pixels, including reflections, object legibility and scale; does not reward effort or a runtime handoff. No forced minimum rounds or score gate.
 
-Phase 08 implements shared CLI/future API run ownership, single-active-run enforcement and restart reconciliation; see [data model](DATA_MODEL.md).
+Phase 08 implements shared CLI/API run ownership, single-active-run enforcement and restart reconciliation; see [data model](DATA_MODEL.md).
 
 ## Execute locally
 
@@ -231,3 +231,5 @@ Owner-provided running checkpoint 22da558be13345c689cea8dcbe545ea7: 28 prepared 
 ## Phase 08 persistence boundary
 
 The native loop, exact image binding, prompts and termination rules remain unchanged. The application service owns queued allocation and exclusive execution; the injected durable journal registers snapshots, reviews and lifecycle events in SQLite, then publishes the original file-based evidence projections. Round completion is unique and must precede the next CONTINUE round or successful terminal commit. Recovery retains committed reviews even if interrupted before round.completed; it never invents success. Reconciliation records detected artifact failure separately from historically reviewed rounds. See [DATA_MODEL.md](DATA_MODEL.md) and [API.md](API.md).
+
+Phase 09 exposes the shared application service through the local REST/SSE backend. The API does not dispatch Painter or Critic turns, change the request budgets or alter exact saved image binding; a background reservation runs the same native engine. The client can retrieve or stream durable records and export the canonical evidence independently of inference. See [API](API.md).

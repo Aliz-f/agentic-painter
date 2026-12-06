@@ -8,10 +8,14 @@ dependencies = [
     "litellm==1.109.1",
     "python-dotenv>=1.0,<2",
     "pillow>=11,<14",
+    "fastapi==0.165.1",
+    "pydantic==2.14.4",
+    "uvicorn==0.55.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx==0.29.0",
     "pytest>=8,<10",
     "ruff>=0.11,<1",
 ]

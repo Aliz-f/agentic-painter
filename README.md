@@ -1,8 +1,8 @@
 # Agentic Painter
 
-A multimodal multi-agent AI painting CLI built with Google ADK. The implemented product is the autonomous Painter–Critic workflow and its local evidence bundle; real-time web monitoring and Docker deployment are planned extensions, not current features.
+A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard and Docker deployment remain planned extensions.
 
-**Status:** Phases 00–07 are merged; [PR #10](https://github.com/Aliz-f/agentic-painter/pull/10) merged at `1a0d729f6da472d2091a9bb6bab6a61822f09d4a` after [431-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47645004268) (72 warnings on each uv version). Main-specific workflow runs were not returned by the connector at Phase 08 start; the tested pre-merge head is the verified baseline. Phase 08 persistence is implemented on branch `feat/phase-08-storage`, with [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passing; review hardening passed [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250); owner authorized merge after final review and green final-head CI. See [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) for authoritative merge status. Final-current-source live evidence and visual inspection remain delivery requirements. See [current project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–08 are merged. [PR #11](https://github.com/Aliz-f/agentic-painter/pull/11) was squash-merged at `111f833ac20e9a4571a6d17f95853bc2535de52f` after [458-test final CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656937467); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47657127807) passed all jobs. Phase 09 is implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) on `feat/phase-09-api`, with [476-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658036786) passing; [480-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658732226) passed all jobs; owner authorized closure after final review and green review-head CI. Final-current-source live evidence and visual inspection remain delivery requirements. See [current project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -104,6 +104,30 @@ The verifier checks original PNG bytes and hashes, numbered reviews and their sc
 
 ## Durable local run history (Phase 08)
 
-The existing CLI now uses the application run service and a local SQLite store. Default artifacts remain in `data/runs/<uuid>/`; metadata and canonical ordered events live in `data/painter.sqlite3`. A nonstandard `--output-dir` has its own store (`painter.sqlite3` inside that directory, or beside it when its basename is `runs`). One active owner per store is enforced by an exclusive POSIX file lock plus a database constraint; separate stores may run independently. A later CLI start reconciles abandoned queued/running runs as interrupted, never resumes them, quarantines unreferenced numbered artifacts and flags missing/corrupt references. JSONL, conversation and summary files remain independently verifiable evidence projections. Earlier file-only run directories are left intact and are not automatically imported into SQLite. No API or UI is implemented in this phase. See [persistence contract](docs/DATA_MODEL.md).
+The existing CLI now uses the application run service and a local SQLite store. Default artifacts remain in `data/runs/<uuid>/`; metadata and canonical ordered events live in `data/painter.sqlite3`. A nonstandard `--output-dir` has its own store (`painter.sqlite3` inside that directory, or beside it when its basename is `runs`). One active owner per store is enforced by an exclusive POSIX file lock plus a database constraint; separate stores may run independently. A later CLI start reconciles abandoned queued/running runs as interrupted, never resumes them, quarantines unreferenced numbered artifacts and flags missing/corrupt references. JSONL, conversation and summary files remain independently verifiable evidence projections. Earlier file-only run directories are left intact and are not automatically imported into SQLite. Phase 08 introduced storage; Phase 09 adds the API described below. UI remains future work. See [persistence contract](docs/DATA_MODEL.md).
 
 History queries initialize an absent/empty database automatically. Reconciliation keeps historical review counts even when an artifact later becomes invalid; inspect the run's summary.artifact_integrity field for detected affected rounds and valid reviewed count. Read queries do not reconcile active or abandoned runs implicitly. See [data model](docs/DATA_MODEL.md).
+
+## Local REST/SSE backend (Phase 09)
+
+From `backend/`, after `uv sync --locked`:
+
+```bash
+uv run --locked uvicorn app.presentation.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-graceful-shutdown 10 --no-access-log
+```
+
+Open http://127.0.0.1:8000/docs for interactive OpenAPI documentation. Health and history require no model call. New runs require valid root `.env` or exported settings and network access to Lehmus; replace the exposed credential before further live requests. If model configuration is absent, history remains readable but POST returns 503; restart the server after configuring it. Use one worker and localhost only. Browser requests must use a loopback origin and a trusted Host (localhost or 127.0.0.1; internal backend host is reserved for the future Vite proxy). Non-browser local clients without Origin remain supported. No cross-origin CORS access is enabled. No `--reload` while painting. The CLI and API share the default data store and exclusive run lock.
+
+```bash
+curl -sS http://127.0.0.1:8000/api/health
+curl -sS http://127.0.0.1:8000/api/v1/runs
+curl -sS -X POST http://127.0.0.1:8000/api/v1/runs \
+  -H 'Content-Type: application/json' \
+  -d '{"subject":"A red circle on a blue background"}'
+# Replace RUN_ID with the returned run_id.
+curl -N http://127.0.0.1:8000/api/v1/runs/RUN_ID/events
+curl -sS http://127.0.0.1:8000/api/v1/runs/RUN_ID/rounds
+curl -f -o painting.zip http://127.0.0.1:8000/api/v1/runs/RUN_ID/export
+```
+
+POST returns HTTP 202 after durable queued allocation; the run continues independently of client connections. An overlapping start returns 409. SSE replays durable ordered IDs, streams new committed events and heartbeats, and returns 204 when a terminal cursor has no more events. To resume, send Last-Event-ID. Export is available only for terminal runs with intact referenced artifacts; it includes exact numbered PNG/review bytes and canonical summary, events and conversation, not arbitrary local files. See [API contract](docs/API.md) for all endpoints, fields, errors, replay, metrics and export semantics.
