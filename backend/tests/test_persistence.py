@@ -356,3 +356,49 @@ def test_competing_start_during_native_model_request(monkeypatch, settings, tmp_
         assert verify_run(result.path)["rounds"] == 1
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("existing_empty_file", [False, True])
+def test_first_history_read_initializes_empty_store(tmp_path, existing_empty_file):
+    store = SQLiteRunStore(tmp_path / "new" / "runs")
+    if existing_empty_file:
+        store.database.parent.mkdir(parents=True)
+        store.database.touch()
+    assert store.list_runs() == []
+    with store.connection() as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert SQLiteRunStore(store.root).list_runs() == []
+    with pytest.raises(KeyError, match="Unknown run"):
+        store.get_run(uuid4().hex)
+    assert not list(store.root.iterdir())
+
+
+def test_first_detail_read_initializes_empty_store(tmp_path):
+    store = SQLiteRunStore(tmp_path / "new" / "runs")
+    with pytest.raises(KeyError, match="Unknown run"):
+        store.get_run(uuid4().hex)
+    assert store.list_runs() == []
+
+
+def test_read_does_not_reconcile_abandoned_run_or_accept_wrong_layout(settings, tmp_path):
+    store = make_store(tmp_path, settings)
+    with store.exclusive():
+        journal = store.create(uuid4().hex, RunRequest("Queued"))
+        reader = SQLiteRunStore(store.root)
+        assert reader.list_runs()[0]["status"] == "queued"
+        assert reader.get_run(journal.path.name)["status"] == "queued"
+    assert reader.list_runs()[0]["status"] == "queued"
+    assert reader.raw_events(journal.path.name) == []
+    with pytest.raises(RuntimeError, match="another output layout"):
+        SQLiteRunStore(store.root.parent).list_runs()
+    store.reconcile()
+    assert reader.get_run(journal.path.name)["status"] == "interrupted"
+
+
+def test_first_read_rejects_unsupported_schema_version(tmp_path):
+    store = SQLiteRunStore(tmp_path / "runs")
+    with sqlite3.connect(store.database) as db:
+        db.execute("PRAGMA user_version = 999")
+    with pytest.raises(RuntimeError, match="Unsupported database schema version"):
+        store.list_runs()

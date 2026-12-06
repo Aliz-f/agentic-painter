@@ -96,3 +96,5 @@ flowchart LR
 - Defined course and local application requirements, architecture, agent roles, API, data model, tests, roadmap, Git conventions and low-Codex strategy.
 - Added documentation checker, PR template, repository AGENTS.md and ignore rules.
 - [CI passed](https://github.com/Aliz-f/agentic-painter/actions/runs/47511628427).
+
+Phase 08 fresh-history follow-up: initialize an absent/empty database before repository reads, validate layout/schema on every connection and keep ordinary reads independent of the run lock and restart reconciliation. Five regression cases; prior 446-test CI passed, follow-up CI pending.

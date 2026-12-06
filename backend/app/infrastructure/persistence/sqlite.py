@@ -103,6 +103,25 @@ class SQLiteRunStore:
 
     @contextmanager
     def connection(self, *, write=False):
+        """Bootstrap an empty store safely, without reconciling on ordinary reads."""
+        self.root.mkdir(parents=True, exist_ok=True)
+        with self._connection() as db:
+            if self._schema_ready(db):
+                if write:
+                    db.execute("BEGIN IMMEDIATE")
+                yield db
+                if write:
+                    db.commit()
+                return
+        # First use (including an empty file left by older versions). Only the
+        # exclusive owner may initialize schema/layout; never reconcile here.
+        with self.exclusive():
+            pass
+        with self._connection(write=write) as db:
+            yield db
+
+    @contextmanager
+    def _connection(self, *, write=False):
         db = sqlite3.connect(self.database, timeout=5)
         db.row_factory = sqlite3.Row
         try:
@@ -119,12 +138,27 @@ class SQLiteRunStore:
         finally:
             db.close()
 
+    def _schema_ready(self, db):
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, SCHEMA_VERSION):
+            raise RuntimeError("Unsupported database schema version.")
+        if version == 0:
+            return False
+        stored = db.execute("SELECT root_relative FROM store_layout").fetchone()
+        if stored is None:
+            return False
+        relative = self.root.relative_to(self.database.parent).as_posix()
+        if stored[0] != relative:
+            raise RuntimeError("Database belongs to another output layout.")
+        return True
+
     def initialize(self):
+        """Initialize schema/layout while the caller owns the exclusive lock."""
         self.root.mkdir(parents=True, exist_ok=True)
-        with self.connection() as db:
+        with self._connection() as db:
+            if self._schema_ready(db):
+                return
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, SCHEMA_VERSION):
-                raise RuntimeError("Unsupported database schema version.")
             if version == 0:
                 db.execute("PRAGMA journal_mode = WAL")
                 db.executescript(
