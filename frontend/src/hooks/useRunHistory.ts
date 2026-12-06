@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../services/apiClient";
 import { mergeHistory } from "../services/apiMappers";
 import { runService } from "../services/runService";
@@ -20,23 +20,26 @@ export function useRunHistory(refreshKey: string) {
   const [state, setState] = useState<HistoryState>(initial);
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
+  const activeKey = useRef(refreshKey);
+  useLayoutEffect(() => { activeKey.current = refreshKey; }, [refreshKey]);
   const load = useCallback(async (offset: number, replace: boolean) => {
+    const key = activeKey.current;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     const seq = ++generation.current;
-    setState(old => ({ ...old, key: refreshKey, loaded: old.key === refreshKey && old.loaded, loading: true, error: null }));
+    setState(old => ({ ...old, key, loaded: old.key === key && old.loaded, loading: true, error: null }));
     try {
       const page = await runService.getRuns({ limit: PAGE_SIZE, offset }, controller.signal);
-      if (controller.signal.aborted || seq !== generation.current) return false;
-      setState(old => ({ key: refreshKey, ...mergeHistory(old.items, page, replace), loading: false, loaded: true, error: null }));
+      if (controller.signal.aborted || seq !== generation.current || key !== activeKey.current) return false;
+      setState(old => ({ key, ...mergeHistory(old.items, page, replace), loading: false, loaded: true, error: null }));
       return true;
     } catch (error) {
-      if (controller.signal.aborted || seq !== generation.current) return false;
+      if (controller.signal.aborted || seq !== generation.current || key !== activeKey.current) return false;
       setState(old => ({ ...old, loading: false, error: error instanceof ApiError ? error : new ApiError("network", "Unable to read history.") }));
       return false;
     }
-  }, [refreshKey]);
+  }, []);
   const refresh = useCallback(() => load(0, true), [load]);
   useEffect(() => {
     void refresh();

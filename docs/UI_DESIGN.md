@@ -1,6 +1,6 @@
 # UI design — Phase 11 wireframe and high-fidelity review
 
-Status: owner-approved frozen design, Phase 11 merged and closed. Phase 12.3 mock import completed on draft branch; REST/SSE integration not started. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
+Status: owner-approved frozen design, Phase 11 merged and closed. Phase 12.3 local mock UI accepted; Phase 12.4.1–12.4.2 REST foundation implemented on draft branch. [Frontend specification](FRONTEND.md) governs behavior; [API](API.md) and [requirements](REQUIREMENTS.md) remain authoritative.
 
 [Figma file](https://www.figma.com/design/4fH9PdUZICxGCluTEjJz9f) in verified Education workspace. Creation accepted supplied folder ID; folder placement not independently confirmed.
 
@@ -106,7 +106,7 @@ When the images are in Figma, verify source identity to the extent supported (im
 - [x] Final design freeze recorded.
 - [x] Owner separately authorized squash merge.
 - [x] Post-merge main CI verified and Phase 11 closed.
-- [x] Phase 12.1–12.3 preparation and mock import separately authorized; real integration not authorized.
+- [x] Phase 12.1–12.3 accepted; REST foundation authorized and implemented, remaining integration not authorized.
 
 The layout is approved and frozen for handoff; Phase 11 repository closure recorded in PR #14. Figma remains editable; documentation freeze means agreed handoff, not disabling owner editing.
 
@@ -121,3 +121,7 @@ Predecessor `aa4819550b5b7990badcc90f2f65930303f5911b` passed [CI run 4767186524
 Phase 11 closed: [PR #14](https://github.com/Aliz-f/agentic-painter/pull/14) owner-authorized and squash-merged at `faa0279a4a53e7593695a9780fa0bfca157ea1b8` after [final-head CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47672283010) passed at `03f0af302243e566cdb35704c1a15f9bf0cc0312`. [Post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47672571168) passed all three jobs (504 tests and 89 warnings per backend job, 75 formatted Python files, 34 documentation files, historical evidence verified). PR and main trees match. Owner approved the frozen Figma file, all 15 high-fidelity frames, and retaining 12 labeled artwork preview slots without sample images. No runtime changes. See [frontend specification](FRONTEND.md) and [frozen design handoff](UI_DESIGN.md).
 
 Phase 12.1 preparation completed; owner supplied and approved review of the Figma Make export `Agentic Painter Studio.zip` (SHA-256 `e24d4d0960c5f7faf1a6b30caa457b7a24dc7f0cdfa556c232fb308787afcf4f`), authorized Phase 12.3 cleanup/import. [PR #15](https://github.com/Aliz-f/agentic-painter/pull/15) remains draft on `feat/phase-12-frontend`, main `faa0279a4a53e7593695a9780fa0bfca157ea1b8` unchanged. [Phase 12.1 CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47673555929) passed all three jobs. Imported 24 cleaned files in `15e08aef552c34870f7ea66d5bef642aed917ae1` with exact source-transfer SHA-256 checks; preserved nine UI components and original CSS, removed Figma infrastructure, external font references, Tailwind and pnpm, corrected mock run isolation, URL selection, duplicate start and form handling, added two mock service tests. Recovered and verified actual npm-generated lock (SHA-256 `ad742516d37c99c25df013a258cf0b5a1bf04af39fdbf9f30c1eb63b388e06d3`) in `dfe1d28e841ab5a7494e0f4b5c4366fc2b68453c`. [Frontend import verification](https://github.com/Aliz-f/agentic-painter/actions/runs/47681090367) passed initial dependency resolution, strict typecheck, two mock tests and build; [locked rerun](https://github.com/Aliz-f/agentic-painter/actions/runs/47681243484) passed npm ci, typecheck, both tests, Vite build. Local registry DNS blocked dependency install; mock tests passed locally. No local browser verification, full vulnerability/license review or runtime API integration yet. Mock-only in-memory adapter, loopback Vite server, no API proxy, image/ZIP downloads disabled; no actual painting or inference. Next: review the preview locally and separately authorize Phase 12.4 REST/SSE integration. No merge, backend changes, Codex or inference; Phase 13–14 not started. Credential rotation and final-current-source evidence remain open.
+
+## Owner mock preview acceptance (2026-12-06)
+
+The owner reported checking the UI locally and explicitly approved the mock UI. The assistant did not independently observe browser screenshots or a test checklist. Frozen design unchanged. Real mode has a temporary honest metadata-only workspace while later round, streaming, inspector and export integrations are pending; the approved mock workspace remains available explicitly. See [frontend specification](FRONTEND.md) and [Phase 12 progress](PROJECT_STATE.md).
