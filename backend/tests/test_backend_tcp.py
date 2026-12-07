@@ -248,6 +248,7 @@ def test_tcp_transient_timeout_recovers_without_replaying_tools(tmp_path, mode):
         assert metrics["provider_retries"] == 1
         assert metrics["provider_errors"] == 1
 
+
 def test_tcp_fourth_attempt_recovers_with_one_logical_request(tmp_path):
     with server(tmp_path / "runs", "fourth_attempt") as (client, _, _, port):
         path = start(client)

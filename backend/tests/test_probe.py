@@ -44,6 +44,7 @@ def test_probe_missing_secret(monkeypatch, capsys):
     assert probe.main() == 2
     assert "LEHMUS_API_KEY" in capsys.readouterr().err
 
+
 def test_probe_installs_same_transport_policy(monkeypatch, settings):
     from app.domain.painting import RunRequest
     from app.infrastructure.agents.reliability import ReliableLiteLLMClient
