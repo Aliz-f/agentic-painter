@@ -195,3 +195,5 @@ Earlier entries are historical development records.
 
 - Raise retries to three, retain the transport-only retry architecture, independently bound each attempt, and validate fully resolved request/turn/run deadlines; default request 1250 seconds, turn targets 1800/1500/1500, attempt 300 seconds. Retry HTTP 500 within the same budgets.
 - Share the retry policy with the explicit live text probe and display all four attempts in the frontend. Add tests for recovery on every attempt, full exhaustion and invalid coordinated settings. Historical run limits are unchanged.
+
+- Correct the example environment profile to 40/40/10 maximum supported per-turn call limits, document timeout relationships and unset fallback values, and validate the committed template and incompatible overrides in offline tests.

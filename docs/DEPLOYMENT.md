@@ -78,7 +78,9 @@ CI runs [Compose smoke test](../scripts/compose_smoke.py) on a fresh empty isola
 
 The root `.env` and exported environment configure the CLI and web API. Explicit CLI flags override their matching settings; exported variables override the file; unset values use domain defaults. Compose forwards every setting below to the backend only. Recreate the backend after changes; the API takes a configuration snapshot at startup, and invalid settings disable starts without removing read-only access. The 30-round cap, course model and image requirements remain unchanged. The run-wide and per-turn budgets still interrupt or hand off according to existing policy.
 
-| Variable | Default | Purpose |
+The committed `.env.example` explicitly uses the maximum supported per-turn call limits (40/40/10), as requested by the owner. If these keys are omitted, native/Compose fallback limits remain 12/8/5. These are caps, not required numbers of calls; time, tool and handoff limits still apply. The other example values match the fallback defaults.
+
+| Variable | Fallback if unset | Purpose |
 |---|---:|---|
 | `MAX_LLM_CALLS` | 900 | 1–3000; logical requests and separately total transport attempts |
 | `RUN_TIMEOUT_SECONDS` | 7200 | 1–86400; total run |
@@ -109,6 +111,9 @@ Check `/api/health` for invalid execution setting names and the Activity/Metrics
 When no first Painter response arrives, do not immediately start another run. Stop the active run if necessary; inspect the saved attempt events and terminal reason. Existing .env values override the new defaults, so edit only these settings if your file contains old values (preserve the key):
 
 ```dotenv
+MAX_PAINTER_CALLS=40
+MAX_REFINEMENT_CALLS=40
+MAX_CRITIC_CALLS=10
 MODEL_REQUEST_SECONDS=1250
 MODEL_ATTEMPT_SECONDS=300
 PAINTER_TURN_SECONDS=1800

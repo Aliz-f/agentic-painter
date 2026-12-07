@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import pytest
+from dotenv import dotenv_values
 
 from app.config import RUN_ENV, ConfigurationError, load_run_request
 
@@ -67,3 +70,41 @@ def test_web_invalid_execution_config_is_read_only(tmp_path, monkeypatch, settin
         assert reply.status_code == 503
         assert "MODEL_REQUEST_SECONDS" in reply.json()["detail"]
         assert client.get("/api/v1/runs").json()["items"] == []
+
+
+def test_committed_example_is_complete_and_valid(tmp_path):
+    example = Path(__file__).resolve().parents[2] / ".env.example"
+    values = dotenv_values(example, interpolate=False)
+    assert set(values) == set(RUN_ENV) | {"LEHMUS_API_KEY", "MODEL_ID", "API_BASE"}
+    assert values["LEHMUS_API_KEY"] == ""
+    request = load_run_request(example)
+    fallback = load_run_request(tmp_path / "missing.env")
+    assert request.max_painter_calls == 40
+    assert request.max_refinement_calls == 40
+    assert request.max_critic_calls == 10
+    for field_name, _ in RUN_ENV.values():
+        if field_name not in {"max_painter_calls", "max_refinement_calls", "max_critic_calls"}:
+            assert getattr(request, field_name) == getattr(fallback, field_name)
+    assert request.minimum_retry_seconds == 1215
+    assert request.model_request_seconds >= request.minimum_retry_seconds
+    assert request.timeout_seconds >= request.model_request_seconds
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("MAX_PAINTER_CALLS", "200"),
+        ("MAX_REFINEMENT_CALLS", "100"),
+        ("MAX_CRITIC_CALLS", "200"),
+        ("MODEL_REQUEST_SECONDS", "1214"),
+        ("PAINTER_TURN_SECONDS", "1000"),
+        ("REFINEMENT_TURN_SECONDS", "1000"),
+        ("CRITIC_TURN_SECONDS", "1000"),
+        ("RUN_TIMEOUT_SECONDS", "1000"),
+    ],
+)
+def test_incompatible_example_overrides_are_rejected(monkeypatch, name, value):
+    example = Path(__file__).resolve().parents[2] / ".env.example"
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ConfigurationError, match=name):
+        load_run_request(example)

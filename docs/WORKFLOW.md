@@ -30,7 +30,9 @@ Each Painter completion saves one numbered PNG, re-reads those exact bytes and b
 
 The native cap is always 30, with no minimum and no score-based approval. The default run-wide model request/transport-attempt budget is 900 and the run timeout is 7200 seconds. Configurable limits protect against unbounded model work and are interruptions, not successful cap completion. Per-turn policy now bounds native execution. When a Painter reaches a limit with existing artwork, before_model_callback returns an explicitly runtime-authored final summary through native ADK, without another external model call. The regular after-agent callback saves the current PNG and the genuine Critic evaluates it. Forced handoff with an untouched white canvas instead interrupts as painter_no_artwork. A natural summary remains possible at any time. The Critic must produce a valid review; no runtime-generated approval or replacement review is permitted.
 
-| Guard | Default | CLI override |
+The example environment file selects 40/40/10 per-turn call caps, while the table shows fallback values used when no override is supplied. The remaining safeguards and native 30-round cap are unchanged.
+
+| Guard | Fallback if unset | CLI override |
 |---|---:|---|
 | Whole run | 7200 s | --timeout |
 | First Painter model requests | 12 | --painter-calls |
@@ -65,7 +67,7 @@ Configure the existing root .env with course model settings and connect to unive
     uv run --locked ruff format --check .
     uv run --locked pytest
     uv run --locked python -m app.main --help
-    uv run --locked python -m app.main --subject "A red circle on a blue background" --max-llm-calls 60 --timeout 600
+    uv run --locked python -m app.main --subject "A red circle on a blue background" --max-llm-calls 60
 
 Medium and hard live tests (run individually, inspect outputs before proceeding):
 
