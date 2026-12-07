@@ -1,16 +1,46 @@
 # Documentation
 
-Start with the [project README](../README.md) for installation, configuration, commands and example artwork. This directory contains the technical reference for the implementation.
+**Technical guides for the complete project.** Start with the [main README](../README.md) for setup, execution methods, the browser studio and example prompts.
+
+## Contents
+
+[1. Architecture and behavior](#1-architecture-and-behavior) · [2. Run and use the project](#2-run-and-use-the-project) · [3. Verification and development](#3-verification-and-development)
+
+---
+
+<a name="architecture-and-behavior"></a>
+
+## 1. Architecture and behavior
 
 | Topic | Guide |
 |---|---|
-| System boundaries and design | [Architecture](ARCHITECTURE.md), [behavioral specification](SPEC.md), [functional contracts](REQUIREMENTS.md) |
-| Agent roles and orchestration | [Agent design](AGENTS.md), [workflow](WORKFLOW.md), [Painter](PAINTER.md), [Critic](CRITIC.md) |
-| Canvas and image input | [Drawing tools](CANVAS.md), [vision](VISION.md) |
-| Provider and local operations | [Provider setup](FOUNDATION.md), [deployment and configuration](DEPLOYMENT.md) |
-| HTTP and local storage | [API reference](API.md), [data model](DATA_MODEL.md) |
-| Browser | [Frontend behavior](FRONTEND.md), [UI design](UI_DESIGN.md), [frontend setup](../frontend/README.md) |
-| Validation and results | [Testing](TESTING.md), [artifact and HTTP verification](BACKEND_VALIDATION.md), [evaluation](EVALUATION.md), [Painter benchmarks](PAINTER_BENCHMARK.md) |
-| Contributions | [Development](DEVELOPMENT.md), [architecture decisions](decisions/README.md), [changelog](../CHANGELOG.md) |
+| System design | [Architecture](ARCHITECTURE.md) · [Specification](SPEC.md) · [Requirements](REQUIREMENTS.md) |
+| Agent roles | [Agent design](AGENTS.md) · [Workflow](WORKFLOW.md) · [Painter](PAINTER.md) · [Critic](CRITIC.md) |
+| Drawing and vision | [Drawing tools](CANVAS.md) · [Vision](VISION.md) |
+| Data and communication | [API reference](API.md) · [Data model](DATA_MODEL.md) |
 
-Use the [backend module guide](../backend/README.md) to navigate source code and executable diagnostics. Original real artwork is under [examples](../examples/README.md).
+---
+
+<a name="run-and-use-the-project"></a>
+
+## 2. Run and use the project
+
+| Topic | Guide |
+|---|---|
+| Model provider | [Provider setup](FOUNDATION.md) |
+| Execution and configuration | [Deployment](DEPLOYMENT.md) · [Backend guide](../backend/README.md) |
+| Browser | [Frontend behavior](FRONTEND.md) · [UI design](UI_DESIGN.md) · [Frontend setup](../frontend/README.md) |
+| Painting prompts and recorded artwork | [Examples](../examples/README.md) |
+
+---
+
+<a name="verification-and-development"></a>
+
+## 3. Verification and development
+
+| Topic | Guide |
+|---|---|
+| Tests | [Testing](TESTING.md) |
+| Artifacts and API | [Verification](BACKEND_VALIDATION.md) |
+| Results and limitations | [Evaluation](EVALUATION.md) · [Painter benchmarks](PAINTER_BENCHMARK.md) |
+| Contributions | [Development](DEVELOPMENT.md) · [Architecture decisions](decisions/README.md) · [Changelog](../CHANGELOG.md) |

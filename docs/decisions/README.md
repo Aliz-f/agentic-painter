@@ -1,14 +1,16 @@
 # Architecture decision records
 
-These records explain the major accepted architecture choices. Supersede significant decisions explicitly and retain their rationale.
+**Why the project is designed this way.** Each ADR records a choice, its alternatives and consequences.
 
-```mermaid
-flowchart LR
-  Q[Architecture question] --> A[ADR: decision and rationale]
-  A --> R[PR and review]
-  R --> B[Accepted baseline]
-  B --> S[New ADR if superseded]
-```
+## Contents
+
+[1. Accepted decisions](#1-accepted-decisions) · [2. How decisions change](#2-how-decisions-change)
+
+---
+
+<a name="accepted-decisions"></a>
+
+## 1. Accepted decisions
 
 | ADR | Decision |
 |---|---|
@@ -21,3 +23,19 @@ flowchart LR
 | 007 | [Trunk-based development and CI/CD](ADR-007-trunk-based-development.md) |
 | 008 | [uv dependency management and Ruff quality gates](ADR-008-python-tooling.md) |
 | 009 | [Maintain technical documentation with source](ADR-009-durable-project-context.md) |
+
+---
+
+<a name="how-decisions-change"></a>
+
+## 2. How decisions change
+
+```mermaid
+flowchart LR
+  Q[Architecture question] --> A[ADR: decision and rationale]
+  A --> R[PR and review]
+  R --> B[Accepted baseline]
+  B --> S[New ADR if superseded]
+```
+
+Review significant design changes in a PR. If a new decision replaces an older one, record the replacement explicitly and keep the original rationale.

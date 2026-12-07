@@ -5,6 +5,7 @@ Notable changes are grouped by product capability.
 ## Unreleased
 
 ### Documentation
+- Standardize all component README guides with plain language, numbered sections, dividers and consistent navigation while preserving commands and original run evidence.
 - Illustrate the browser studio with seven original Figma design previews and explain the actual Activity, Feedback, Logs, Metrics, history, comparison and export behavior.
 - Simplify the main guide and explain the nested execution hierarchy, timeout examples, and normal versus unsuccessful stopping conditions while retaining architecture decisions and all execution modes.
 - Add twelve reusable example painting prompts grouped by visual complexity, with links from the main guide and evaluation methodology.
