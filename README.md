@@ -319,14 +319,14 @@ sequenceDiagram
     L->>P: Subject + latest feedback + current PNG
     P->>X: Validated drawing tool calls
     X-->>P: Results and fresh image context
-    P->>X: End turn; save numbered PNG
+    P->>X: End turn and save numbered PNG
     L->>C: Subject + exact saved PNG + prior feedback
     C->>C: Visually assess actual pixels
     C->>S: Store validated review and image hash
     alt STOP
       C-->>L: Native exit_loop escalation
     else CONTINUE
-      C-->>L: Finish review; retain feedback
+      C-->>L: Finish review and retain feedback
     end
     Note over L,X: Observer verifies and persists review and completed round
   end
