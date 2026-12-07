@@ -1,0 +1,69 @@
+name: Final documentation audit
+on:
+  push:
+    branches: [audit/final-documentation]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Check tracked paths and credential-shaped strings
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re, subprocess, pathlib
+          files = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
+          files = [p for p in files if p]
+          suspicious = [p for p in files if pathlib.Path(p).name == '.env' or any(x in pathlib.Path(p).parts for x in ('data', '.venv', 'node_modules', '__pycache__'))]
+          print('Unexpected tracked local paths:', suspicious)
+          print('Tracked files:', len(files))
+          matches = [p for p in files if re.search(rb'cm_api_[A-Za-z0-9]{12,}', pathlib.Path(p).read_bytes())]
+          print('Credential-pattern matches (paths only):', matches)
+          if suspicious or matches:
+              raise SystemExit(1)
+          PY
+      - name: Parse every tracked Mermaid diagram
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/mermaid-audit"
+          cd "$RUNNER_TEMP/mermaid-audit"
+          npm install --ignore-scripts --no-audit --no-fund --save-exact mermaid@11.12.2 jsdom@26.1.0
+          cat > parse.mjs <<'JS'
+          import { JSDOM } from 'jsdom';
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const dom = new JSDOM('<!doctype html><html><body></body></html>');
+          globalThis.window = dom.window;
+          globalThis.document = dom.window.document;
+          const { default: mermaid } = await import('mermaid');
+          mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+          const root = process.env.GITHUB_WORKSPACE;
+          const files = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding:'utf8'}).split('\0').filter(p=>p.endsWith('.md'));
+          let count=0, failed=0;
+          for(const file of files) {
+            const md=readFileSync(join(root,file),'utf8');
+            for(const m of md.matchAll(/^\x60\x60\x60mermaid[ \t]*\r?\n([\s\S]*?)^\x60\x60\x60[ \t]*$/gm)) {
+              count++;
+              const line=md.slice(0,m.index).split('\n').length;
+              try {
+                await mermaid.parse(m[1]);
+                console.log('PASS', file+':'+line);
+              } catch(e) {
+                failed++;
+                console.log('FAIL',file+':'+line, String(e.message).slice(0,700));
+              }
+            }
+          }
+          console.log('Mermaid parse summary:', count, 'diagrams,', failed, 'failures,', files.length, 'Markdown files');
+          if (failed || count<12) process.exitCode=1;
+          JS
+          node parse.mjs
