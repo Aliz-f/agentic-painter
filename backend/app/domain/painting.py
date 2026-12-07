@@ -21,17 +21,26 @@ class RunRequest:
     max_painter_calls: int = 12
     max_refinement_calls: int = 8
     max_critic_calls: int = 5
-    painter_turn_seconds: int = 900
-    refinement_turn_seconds: int = 720
-    critic_turn_seconds: int = 600
-    model_request_seconds: int = 600
+    painter_turn_seconds: int = 1800
+    refinement_turn_seconds: int = 1500
+    critic_turn_seconds: int = 1500
+    model_request_seconds: int = 1250
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50
     max_refinement_change: float = 0.35
-    max_model_retries: int = 2
+    max_model_retries: int = 3
     model_retry_backoff_seconds: int = 2
     model_attempt_seconds: int = 300
+
+    @property
+    def minimum_retry_seconds(self) -> int:
+        """Full attempts plus exponential backoff and one second of scheduling margin."""
+        return (
+            (self.max_model_retries + 1) * self.model_attempt_seconds
+            + self.model_retry_backoff_seconds * (2**self.max_model_retries - 1)
+            + 1
+        )
 
     def __post_init__(self):
         if not isinstance(self.subject, str) or not self.subject.strip():
@@ -46,10 +55,10 @@ class RunRequest:
             (self.max_painter_calls, 40),
             (self.max_refinement_calls, 40),
             (self.max_critic_calls, 10),
-            (self.painter_turn_seconds, 1800),
-            (self.refinement_turn_seconds, 1800),
-            (self.critic_turn_seconds, 600),
-            (self.model_request_seconds, 600),
+            (self.painter_turn_seconds, 3600),
+            (self.refinement_turn_seconds, 3600),
+            (self.critic_turn_seconds, 3600),
+            (self.model_request_seconds, 3000),
             (self.max_painter_tools, 300),
             (self.max_painter_primitives, 300),
             (self.max_refinement_primitives, 300),
@@ -61,8 +70,8 @@ class RunRequest:
             or not 0 < self.max_refinement_change <= 1
         ):
             raise ValueError("Invalid refinement pixel change fraction.")
-        if type(self.max_model_retries) is not int or not 0 <= self.max_model_retries <= 2:
-            raise ValueError("Invalid model retry count (0..2).")
+        if type(self.max_model_retries) is not int or not 0 <= self.max_model_retries <= 3:
+            raise ValueError("Invalid model retry count (0..3).")
         if (
             type(self.model_retry_backoff_seconds) is not int
             or not 1 <= self.model_retry_backoff_seconds <= 30

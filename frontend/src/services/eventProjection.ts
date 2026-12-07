@@ -51,7 +51,7 @@ export function applyEvent(previous:EventProjection,e:RunEvent):EventProjection{
   }
   if(e.type==="model.requested"){
     const p=e.payload;
-    next.activeModel=validCount(p.number,3000)&&validSeconds(p.effective_timeout_seconds)&&validCount(p.max_attempts,3)&&e.agent
+    next.activeModel=validCount(p.number,3000)&&validSeconds(p.effective_timeout_seconds)&&validCount(p.max_attempts,4)&&e.agent
       ?{number:p.number,agent:e.agent,roundNumber:e.roundNumber,startedAt:e.timestamp,timeout:p.effective_timeout_seconds,attempt:0,maxAttempts:p.max_attempts,backoff:false}:null;
   }
   const active=next.activeModel;

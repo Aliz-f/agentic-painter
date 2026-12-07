@@ -11,17 +11,17 @@ def clear_execution_environment(monkeypatch):
 
 def test_coordinated_defaults(tmp_path):
     request = load_run_request(tmp_path / "missing.env")
-    assert request.model_request_seconds == 600
-    assert request.painter_turn_seconds == 900
-    assert request.refinement_turn_seconds == 720
-    assert request.critic_turn_seconds == 600
+    assert request.model_request_seconds == 1250
+    assert request.painter_turn_seconds == 1800
+    assert request.refinement_turn_seconds == 1500
+    assert request.critic_turn_seconds == 1500
     assert request.timeout_seconds == 7200
-    assert request.max_model_retries == 2
+    assert request.max_model_retries == 3
 
 
 def test_override_precedence_and_other_limits(tmp_path, monkeypatch):
     path = tmp_path / ".env"
-    path.write_text("MODEL_REQUEST_SECONDS=240\nENABLE_BATCH=false\nMAX_PAINTER_CALLS=9\n")
+    path.write_text("MODEL_REQUEST_SECONDS=240\nMODEL_ATTEMPT_SECONDS=30\nENABLE_BATCH=false\nMAX_PAINTER_CALLS=9\n")
     monkeypatch.setenv("MODEL_REQUEST_SECONDS", "250")
     request = load_run_request(path, model_request_seconds=275)
     assert request.model_request_seconds == 275
@@ -34,7 +34,7 @@ def test_override_precedence_and_other_limits(tmp_path, monkeypatch):
     "name,value",
     [
         ("MODEL_REQUEST_SECONDS", "0"),
-        ("MAX_MODEL_RETRIES", "3"),
+        ("MAX_MODEL_RETRIES", "4"),
         ("ENABLE_BATCH", "maybe"),
         ("MAX_REFINEMENT_CHANGE", "nan"),
         ("RUN_TIMEOUT_SECONDS", "PRIVATE_VALUE"),

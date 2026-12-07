@@ -90,6 +90,7 @@ def classify_failure(exc: Exception) -> ProviderFailure:
         return ProviderFailure(
             "provider_server_error",
             "Provider returned an unexpected server error. Inspect service availability.",
+            retryable=status == 500,
             status_code=status,
         )
     return ProviderFailure(

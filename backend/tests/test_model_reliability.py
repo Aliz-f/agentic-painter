@@ -33,7 +33,7 @@ def http_failure(status, retry_after=None):
         (502, "provider_unavailable", True),
         (503, "provider_unavailable", True),
         (504, "provider_unavailable", True),
-        (500, "provider_server_error", False),
+        (500, "provider_server_error", True),
     ],
 )
 def test_safe_provider_classification(status, code, retryable):

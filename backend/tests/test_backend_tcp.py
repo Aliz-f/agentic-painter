@@ -37,7 +37,7 @@ def server(root, mode="gated"):
         }
         for name in RUN_ENV:
             env.pop(name, None)
-        env["MAX_MODEL_RETRIES"] = "2"
+        env["MAX_MODEL_RETRIES"] = "3"
         env["MODEL_RETRY_BACKOFF_SECONDS"] = "1"
         env["PYTHONPATH"] = str(BACKEND)
         process = subprocess.Popen(
@@ -197,8 +197,8 @@ def test_tcp_provider_failure_is_not_success(mode, status, tmp_path):
         events = list(frames(client.get(path + "/events").text.splitlines()))
         assert events[-1]["type"] == "run." + status
         if mode == "timeout":
-            assert row["summary"]["provider_attempts"] == 3
-            assert row["summary"]["provider_retries"] == 2
+            assert row["summary"]["provider_attempts"] == 4
+            assert row["summary"]["provider_retries"] == 3
             assert row["stop_reason"] == "provider_timeout"
         assert row["summary"]["termination_diagnostic"]["hint"]
         assert not any(e["type"] == "run.completed" for e in events)

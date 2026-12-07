@@ -89,4 +89,18 @@ def load_run_request(env_file: Path | None = None, **overrides) -> RunRequest:
             request = replace(request, **{field_name: value})
         except (ValueError, OverflowError):
             raise ConfigurationError(f"Invalid {name}; check the documented bounds.") from None
-    return replace(request, **overrides)
+    request = replace(request, **overrides)
+    # Validate the fully resolved policy, not intermediate environment overrides.
+    # Direct RunRequest construction still permits deliberately short test budgets.
+    if request.model_request_seconds < request.minimum_retry_seconds:
+        raise ConfigurationError("Invalid MODEL_REQUEST_SECONDS; check the documented bounds.")
+    for name in (
+        "PAINTER_TURN_SECONDS",
+        "REFINEMENT_TURN_SECONDS",
+        "CRITIC_TURN_SECONDS",
+        "RUN_TIMEOUT_SECONDS",
+    ):
+        field_name, _ = RUN_ENV[name]
+        if getattr(request, field_name) < request.model_request_seconds:
+            raise ConfigurationError(f"Invalid {name}; check the documented bounds.")
+    return request

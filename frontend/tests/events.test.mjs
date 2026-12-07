@@ -134,3 +134,18 @@ test("historical requests without timing remain readable and invalid numeric pay
  assert.equal(applyEvent(emptyProjection(),e).activeModel,null);
  assert.equal(applyEvent(emptyProjection(),{...e,payload:{number:1,effective_timeout_seconds:-5,max_attempts:3}}).activeModel,null);
 });
+
+test("four-attempt policy renders all retries and terminal result",()=>{
+  const make=(type,payload)=>({id:"1",runId:id,roundNumber:1,type,timestamp:"2026-12-06T16:00:00Z",agent:"painter",payload});
+  let p=applyEvent(emptyProjection(),make("model.requested",{number:1,effective_timeout_seconds:1250,max_attempts:4}));
+  for(let n=1;n<=4;n++){
+    p=applyEvent(p,make("model.attempt",{number:1,attempt:n,attempt_timeout_seconds:300}));
+    assert.equal(p.activeModel.attempt,n);
+    assert.equal(p.activeModel.maxAttempts,4);
+    assert.equal(p.activeModel.attemptTimeout,300);
+    p=applyEvent(p,make("model.result",{number:1,attempt:n,outcome:"error",failure_kind:"provider_timeout",retrying:n<4,retry_decision:n<4?"retry_scheduled":"retry_limit",retry_delay_seconds:n<4?2**n:null,elapsed_seconds:300}));
+    if(n<4)assert.equal(p.activeModel.backoff,true);
+  }
+  assert.equal(p.activeModel,null);
+  assert.match(p.records.at(-1).message,/Retry limit exhausted/);
+});
