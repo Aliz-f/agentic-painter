@@ -5,6 +5,7 @@ Notable changes are grouped by product capability.
 ## Unreleased
 
 ### Documentation
+- Illustrate the browser studio with seven original Figma design previews and explain the actual Activity, Feedback, Logs, Metrics, history, comparison and export behavior.
 - Simplify the main guide and explain the nested execution hierarchy, timeout examples, and normal versus unsuccessful stopping conditions while retaining architecture decisions and all execution modes.
 - Add twelve reusable example painting prompts grouped by visual complexity, with links from the main guide and evaluation methodology.
 - Reorganize the root guide and illustrate system, layered backend, native agent loop, multimodal drawing, persistence, REST/SSE, deployment and termination behavior. Explain each accepted architecture decision and distinguish successful completion from runtime handoff and interruption.

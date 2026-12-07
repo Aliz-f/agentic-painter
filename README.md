@@ -13,12 +13,12 @@ Built with [Google ADK](https://google.github.io/adk-docs/), LiteLLM, Python, Pi
 
 | Getting started | How it works | Examples and reference |
 |---|---|---|
-| [1. Features](#1-what-you-can-do) | [4. Architecture and design decisions](#4-architecture) | [7. Example prompts and observations](#7-example-artwork-and-observations) |
-| [2. Setup](#2-requirements-and-configuration) | [5. Execution hierarchy and stopping](#5-how-agents-stop) | [8. Saved files and verification](#8-artifacts-and-verification) |
-| [3. Run the project](#3-run-the-project) | [6. Settings and timeouts](#6-configuration-and-timeouts) | [9. Diagnostics](#9-model-and-agent-diagnostics) |
-| | | [10. Testing](#10-development-and-testing) |
-| | | [11. Project guides](#11-repository-guide) |
-| | | [12. License](#12-license) |
+| [1. Features](#1-what-you-can-do) | [4. Browser studio](#4-browser-studio) | [8. Example prompts and observations](#8-example-artwork-and-observations) |
+| [2. Setup](#2-requirements-and-configuration) | [5. Architecture and design decisions](#5-architecture) | [9. Saved files and verification](#9-artifacts-and-verification) |
+| [3. Run the project](#3-run-the-project) | [6. Execution hierarchy and stopping](#6-how-agents-stop) | [10. Diagnostics](#10-model-and-agent-diagnostics) |
+| | [7. Settings and timeouts](#7-configuration-and-timeouts) | [11. Testing](#11-development-and-testing) |
+| | | [12. Project guides](#12-repository-guide) |
+| | | [13. License](#13-license) |
 
 ---
 
@@ -191,17 +191,77 @@ See [frontend setup](frontend/README.md) and [REST/SSE endpoints with curl examp
 
 ---
 
+## 4. Browser studio
+
+The browser is the easiest way to see what the agents are doing, inspect their work and explore the saved history. Start it using [Docker Compose](#run-with-docker-compose).
+
+> [!NOTE]
+> The images in this section are exported from the original Figma design. They illustrate the layout using sample states and historical placeholder values, not screenshots of a new painting run. The descriptions below reflect the current React implementation, which includes additional controls and diagnostics. Actual images, feedback and metrics come from the backend.
+
+### 4.1. Start a painting
+
+![Figma design preview of the three-panel painting studio, with history sidebar, subject form and execution inspector](docs/images/frontend/studio.png)
+
+Enter a subject (up to 2,000 characters), or use the suggested subject. The header shows backend connectivity and whether the model is configured. Only one painting can run at a time; opening or closing the browser does not automatically start or stop inference.
+
+After starting, the central workspace shows the full prompt, run status, timestamps, stop reason, reviewed-round count, saved 200×200 PNG and round timeline. Select a round or follow the latest saved image. Use **Stop generation** to interrupt an active run.
+
+### 4.2. Execution inspector
+
+The four tabs on the right answer different questions about the selected run.
+
+| Activity — What is happening? | Feedback — What does the Critic think? |
+|---|---|
+| ![Figma Activity inspector preview showing agent stages and events](docs/images/frontend/activity.png) | ![Figma Feedback inspector preview showing selected-round review](docs/images/frontend/feedback.png) |
+
+| Logs — What did the agents say and do? | Metrics — How much work was recorded? |
+|---|---|
+| ![Figma Logs inspector preview showing messages and tool payloads](docs/images/frontend/logs.png) | ![Figma Metrics inspector preview showing execution counters and per-round summaries](docs/images/frontend/metrics.png) |
+
+**What the current application displays:**
+
+| Tab | Data and controls |
+|---|---|
+| **Activity** | Painter/Critic stages, ordered events with sequence IDs and timestamps, current agent/round/request number, effective request budget, current attempt and retry backoff, estimated elapsed and remaining seconds, last response duration, transport errors and terminal diagnostics. Includes event pagination and stream reconnection. Timers are estimates; the backend enforces the limits. |
+| **Feedback** | The selected round's recorded strengths, issues, suggestions, rationale, optional score (0–10) and STOP/CONTINUE decision. Pending, incomplete or invalid reviews are clearly distinguished. A STOP decision is not a substitute for checking the overall run status. |
+| **Logs** | Visible user and agent messages, separate tool calls/results, expandable JSON arguments and results, tool call IDs, recorded reviews, runtime handoffs and run-end reasons. Each entry has an author, sequence number and timestamp; refresh and pagination are available. No hidden reasoning is shown. |
+| **Metrics** | Elapsed time, prepared requests, reviewed rounds, tool calls/results/errors, successful primitives, Painter and Critic request counts, provider attempts/retries/errors, per-round status, duration, score and primitive count, plus expandable raw model usage reports when recorded. Metrics are observed checkpoints, not billing records; aggregate token totals and billing data are unavailable. Raw usage reports may overlap and must not be summed. |
+
+The current Activity and Metrics views go beyond the original Figma design: they distinguish a logical request from its provider attempts and retries. The live request timer follows recorded events, while the selected-round feedback stays tied to the saved image. Missing data is displayed as unavailable rather than invented.
+
+### 4.3. Revisit saved paintings
+
+![Figma design preview of the run history screen](docs/images/frontend/history.png)
+
+History lists saved executions newest first, including their subject, creation time, status and stop reason. Open any recorded run, refresh the list or load more records. Failed and interrupted executions remain inspectable and are not presented as successful paintings.
+
+### 4.4. Compare rounds, scores and export
+
+![Figma design preview of side-by-side round comparison and Critic score chart](docs/images/frontend/comparison.png)
+
+Select two intact saved PNGs from the same run to compare them side by side. The current score chart displays recorded subjective scores and decisions per round; selecting a scored round opens its snapshot. Missing or invalid scores are not zero, and higher scores do not prove visual improvement.
+
+Use **Download PNG** for an original saved round, or **Export ZIP** for available terminal execution evidence. Invalid images and affected reviews are withheld rather than replaced with placeholders. These actions read the saved artifacts and do not start a new model request.
+
+See [frontend guide](frontend/README.md), [implementation details](docs/FRONTEND.md) and [Figma design reference](docs/UI_DESIGN.md).
+
+---
+
 <a name="architecture"></a>
 
 <a name="6-architecture"></a>
 
-## 4. Architecture
+<a name="4-architecture"></a>
+
+## 5. Architecture
 
 <a name="1-overall-system"></a>
 
 <a name="61-overall-system"></a>
 
-### 4.1. Overall system
+<a name="41-overall-system"></a>
+
+### 5.1. Overall system
 
 **One shared backend.** Both interfaces use a single Python backend engine. This is a **modular monolith**: the modules have separate responsibilities, but we do not need a separate service for every agent.
 
@@ -224,7 +284,9 @@ flowchart TD
 
 <a name="62-backend-layers"></a>
 
-### 4.2. Backend layers
+<a name="42-backend-layers"></a>
+
+### 5.2. Backend layers
 
 **Separation of responsibilities.** We use a lightweight Clean Architecture to keep the painting rules separate from frameworks and storage.
 
@@ -241,7 +303,9 @@ The CLI and API assemble the concrete adapters. The domain does not depend on AD
 
 <a name="63-multi-agent-orchestration--generatorcritic"></a>
 
-### 4.3. Multi-agent orchestration — Generator–Critic
+<a name="43-multi-agent-orchestration--generatorcritic"></a>
+
+### 5.3. Multi-agent orchestration — Generator–Critic
 
 **Two agents, one native loop.** One native ADK `LoopAgent(max_iterations=30)` manages two distinct `LlmAgent` instances in order. Python observes one Runner event stream; it does not manually invoke the agents in a loop.
 
@@ -280,7 +344,9 @@ sequenceDiagram
 
 <a name="64-images-and-drawing-tools"></a>
 
-### 4.4. Images and drawing tools
+<a name="44-images-and-drawing-tools"></a>
+
+### 5.4. Images and drawing tools
 
 **Actual pixels, not text descriptions.** The model chooses tools, and Pillow renders the result.
 
@@ -312,7 +378,9 @@ Generic tools draw many pixels at once and let the model choose the composition.
 
 <a name="65-storage-and-recovery"></a>
 
-### 4.5. Storage and recovery
+<a name="45-storage-and-recovery"></a>
+
+### 5.5. Storage and recovery
 
 **Keep paintings and history locally.** SQLite tracks the run and its original files.
 
@@ -333,7 +401,9 @@ SQLite stores run history, rounds and ordered events; files store original image
 
 <a name="66-browser-communication"></a>
 
-### 4.6. Browser communication
+<a name="46-browser-communication"></a>
+
+### 5.6. Browser communication
 
 **Commands and live updates.** REST sends commands and SSE streams progress.
 
@@ -352,7 +422,9 @@ REST handles commands, history, reviews, metrics and downloads. SSE sends live u
 
 <a name="67-docker-deployment"></a>
 
-### 4.7. Docker deployment
+<a name="47-docker-deployment"></a>
+
+### 5.7. Docker deployment
 
 **Two containers, one local store.** The frontend connects to the backend over the internal network.
 
@@ -370,7 +442,9 @@ Only the frontend port is exposed to localhost. The backend holds the model conf
 
 <a name="68-architecture-decisions"></a>
 
-### 4.8. Architecture decisions
+<a name="48-architecture-decisions"></a>
+
+### 5.8. Architecture decisions
 
 These are the nine documented architecture decisions (ADRs), in plain language.
 
@@ -394,13 +468,17 @@ Trade-offs: more inference than a single agent, local storage rather than distri
 
 <a name="7-how-agents-stop"></a>
 
-## 5. How agents stop
+<a name="5-how-agents-stop"></a>
+
+## 6. How agents stop
 
 <a name="execution-hierarchy"></a>
 
 <a name="71-execution-hierarchy"></a>
 
-### 5.1. Execution hierarchy
+<a name="51-execution-hierarchy"></a>
+
+### 6.1. Execution hierarchy
 
 A run contains rounds. A round contains exactly one Painter turn followed by one Critic turn. Each turn can make several logical model requests. Each request can use multiple transport attempts.
 
@@ -444,7 +522,9 @@ The arrows between attempts apply only to retryable failures with enough remaini
 
 <a name="72-normal-completion-and-exceptional-stops"></a>
 
-### 5.2. Normal completion and exceptional stops
+<a name="52-normal-completion-and-exceptional-stops"></a>
+
+### 6.2. Normal completion and exceptional stops
 
 ```mermaid
 flowchart TD
@@ -482,7 +562,9 @@ Painter guards include request, time, tool and primitive limits, five consecutiv
 
 <a name="73-examples-of-retries"></a>
 
-### 5.3. Examples of retries
+<a name="53-examples-of-retries"></a>
+
+### 6.3. Examples of retries
 
 | Scenario | Result |
 |---|---|
@@ -503,7 +585,9 @@ See [detailed workflow policies](docs/WORKFLOW.md) and [Critic review validation
 
 <a name="8-configuration-and-timeouts"></a>
 
-## 6. Configuration and timeouts
+<a name="6-configuration-and-timeouts"></a>
+
+## 7. Configuration and timeouts
 
 These are the values in [`.env.example`](.env.example), not required durations or call counts.
 
@@ -534,7 +618,9 @@ Configuration precedence: CLI execution flags > exported environment > root `.en
 
 <a name="9-example-artwork-and-observations"></a>
 
-## 7. Example artwork and observations
+<a name="7-example-artwork-and-observations"></a>
+
+## 8. Example artwork and observations
 
 Try this illustrative subject:
 
@@ -561,7 +647,9 @@ See the [evaluation guide](docs/EVALUATION.md).
 
 <a name="10-artifacts-and-verification"></a>
 
-## 8. Artifacts and verification
+<a name="8-artifacts-and-verification"></a>
+
+## 9. Artifacts and verification
 
 For a run with two reviewed rounds, the default storage looks like this:
 
@@ -603,7 +691,9 @@ See [data model](docs/DATA_MODEL.md) and [verification guide](docs/BACKEND_VALID
 
 <a name="11-model-and-agent-diagnostics"></a>
 
-## 9. Model and agent diagnostics
+<a name="9-model-and-agent-diagnostics"></a>
+
+## 10. Model and agent diagnostics
 
 Run inside the started Docker backend:
 
@@ -623,7 +713,9 @@ For native execution, replace `docker compose exec backend python` with `uv run 
 
 <a name="12-development-and-testing"></a>
 
-## 10. Development and testing
+<a name="10-development-and-testing"></a>
+
+## 11. Development and testing
 
 From the repository root:
 
@@ -662,7 +754,9 @@ See [testing](docs/TESTING.md) and [development](docs/DEVELOPMENT.md).
 
 <a name="13-repository-guide"></a>
 
-## 11. Repository guide
+<a name="11-repository-guide"></a>
+
+## 12. Repository guide
 
 | Area | Detailed guide |
 |---|---|
@@ -683,6 +777,8 @@ See [testing](docs/TESTING.md) and [development](docs/DEVELOPMENT.md).
 
 <a name="14-license"></a>
 
-## 12. License
+<a name="12-license"></a>
+
+## 13. License
 
 [MIT](LICENSE).
