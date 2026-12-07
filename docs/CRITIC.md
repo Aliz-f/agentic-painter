@@ -59,7 +59,7 @@ sequenceDiagram
   end
 ```
 
-Use a Critic-only review tool that calls the pinned native ADK exit_loop function after saving validated state. This avoids separate unguarded exit calls or losing final feedback when native exit_loop skips summarization. Both valid outcomes finish the Critic turn; only STOP sets native escalation. The after-agent guard rejects a completed turn with no valid review. A supplier is run-local and not shared across concurrent invocations. production workflow connects the same state to Painter and enforces ordered rounds, cap and failure handling. The test-only Critic loop harness demonstrates native escalation; it is not the final two-agent workflow.
+Use a Critic-only review tool that calls the pinned native ADK exit_loop function after saving validated state. This avoids separate unguarded exit calls or losing final feedback when native exit_loop skips summarization. Both valid outcomes finish the Critic turn; only STOP sets native escalation. The after-agent guard rejects a completed turn with no valid review. A supplier is run-local and not shared across concurrent invocations. The production workflow connects the same state to Painter and enforces ordered rounds, cap and failure handling. The test-only Critic loop harness demonstrates native escalation; it is not the complete two-agent workflow.
 
 ## Local diagnostic
 

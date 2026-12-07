@@ -20,7 +20,22 @@ The historical source fingerprint differs from the current backend and lacks new
 
 ## Observations from earlier experiments
 
-Earlier recorded live landscape and garden experiments identified practical limitations: broad opaque refinement could obscure previously successful features; multi-image previous/current context could cause the Critic to assess the wrong image; malformed batches or out-of-range points could waste requests; and complex subjects sometimes received optimistic STOP scores despite ambiguous objects or reflections. The runtime now binds the Critic to a single current saved PNG, applies strict atomic tool validation with limited compatibility recovery, and bounds broad refinement. These protections improve software behavior, but cannot ensure artistic judgment or a successful response from a specific provider. Those earlier experimental directories are not bundled here, so their observations are contextual rather than independently re-verifiable examples.
+Recorded results from earlier local real-model experiments (2026-12-05–06) illustrate how subject complexity affects execution. These figures come from earlier saved summaries, logs and recorded visual observations, not new runs on the current checkout. The original directories are not bundled here; unlike the robot example, they cannot all be independently re-verified from this repository.
+
+| Subject / recorded run | Result | Reviewed rounds | Logical requests | Elapsed |
+|---|---|---:|---:|---:|
+| Red circle on blue, `276bb358709147b0925c79a47a9da1dc` | STOP/10 | 1 | 3 | 16.836 s |
+| Mountain sunset, `c3fb31bf2c9a4eb69c25b6af1b8ddc0b` | CONTINUE/6 → STOP/9 | 2 | 22 | 289.014 s |
+| Japanese garden, `fcf2eeb6ce85422598959f5f41fdda1c` | STOP/9 | 10 | 63 | 1230.836 s |
+| Mountain sunset, `6e3a4b0d2c8b4d6893d28c734ac96012` | Interrupted, request timeout | 3 | 15 | 743.094 s |
+| Japanese garden, `0cfc3b61c88f4ff7b1e2a740d315769b` | Interrupted, turn timeout | 2 | 17 | 656.702 s |
+
+- The simple subject was quickly recognizable; a one-round STOP cannot demonstrate feedback-driven refinement.
+- In the two-round landscape, foreground trees became tall dark masses and birds remained unclear despite a higher Critic score. Significant pixel change was recorded as 18.46%, below the 35% refinement limit. A pixel cap does not guarantee semantic improvement.
+- In the ten-round garden, malformed/out-of-range operations were rejected atomically and an incomplete STOP review was recovered. Earlier original-bundle verification was recorded for this run, but its files are not included here. The final bridge, fish and reflections were visually simplified despite STOP/9.
+- The interrupted runs show real execution costs and incomplete outcomes; they are not successful paintings. Original PNG bytes were unavailable for some earlier preview-based observations.
+
+Broad opaque refinement could obscure previously successful features; multi-image previous/current context could cause the Critic to assess the wrong image; malformed batches and out-of-range points could waste requests. The runtime now binds the Critic to one current saved PNG, applies strict atomic tool validation with limited compatibility recovery, and bounds broad refinement. These safeguards cannot guarantee artistic judgment or model availability. Do not compare recorded timings as a controlled experiment: source revisions, settings, workloads and provider conditions differ.
 
 ## Run new experiments
 
