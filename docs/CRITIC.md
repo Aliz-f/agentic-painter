@@ -55,7 +55,7 @@ sequenceDiagram
     T->>S: Store critic_review
     T-->>A: ADK exit_loop escalation
   else Invalid assessment
-    T-->>C: Error; retry possible
+    T-->>C: Error - retry possible
   end
 ```
 
