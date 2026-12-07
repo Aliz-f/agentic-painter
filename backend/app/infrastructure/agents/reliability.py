@@ -63,7 +63,8 @@ def classify_failure(exc: Exception) -> ProviderFailure:
             status,
         )
     if status is None and isinstance(
-        exc, (ConnectionError, openai.APIConnectionError, httpx.NetworkError, httpx.RemoteProtocolError)
+        exc,
+        (ConnectionError, openai.APIConnectionError, httpx.NetworkError, httpx.RemoteProtocolError),
     ):
         return ProviderFailure(
             "provider_connection",
