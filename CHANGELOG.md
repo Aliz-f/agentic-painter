@@ -5,6 +5,7 @@ Notable changes are grouped by product capability.
 ## Unreleased
 
 ### Documentation
+- Add twelve reusable example painting prompts grouped by visual complexity, with links from the main guide and evaluation methodology.
 - Reorganize the root guide and illustrate system, layered backend, native agent loop, multimodal drawing, persistence, REST/SSE, deployment and termination behavior. Explain each accepted architecture decision and distinguish successful completion from runtime handoff and interruption.
 
 ### Added

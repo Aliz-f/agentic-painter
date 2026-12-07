@@ -191,6 +191,8 @@ The following subject illustrates how to use the application and interpret its o
 
 You can enter this subject in the Docker browser studio or run it from the standalone CLI. Each run starts with a new white 200 × 200 RGB canvas.
 
+For more subjects, see the [12 example painting prompts](examples/prompts.md), organized into four easy, four medium and four hard prompts. Use them as inputs for your own runs; they do not represent generated results.
+
 | Step | Illustrative behavior | Artifact produced on successful step completion |
 |---|---|---|
 | Painter, round 1 | Draw the robot's silhouette, face, eyes and antenna using generic drawing tools | `round_001.png` |
@@ -729,7 +731,7 @@ CI tests locked dependencies, deterministic ADK workflows, tool/canvas contracts
 | REST/SSE | [API module](backend/app/presentation/api/README.md), [API reference](docs/API.md) |
 | Browser studio | [frontend/README.md](frontend/README.md), [frontend behavior](docs/FRONTEND.md) |
 | Tests and operations | [backend tests](backend/tests/README.md), [scripts](scripts/README.md), [deployment](docs/DEPLOYMENT.md) |
-| Evaluation | [Evaluation methodology](docs/EVALUATION.md) |
+| Example prompts and evaluation | [12 painting prompts](examples/prompts.md), [evaluation methodology](docs/EVALUATION.md) |
 | Technical reference | [documentation index](docs/README.md), [architecture decisions](docs/decisions/README.md) |
 
 ## License

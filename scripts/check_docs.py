@@ -20,6 +20,7 @@ REQUIRED = [
     "backend/app/infrastructure/persistence/README.md",
     "backend/app/presentation/api/README.md", "backend/prompts/README.md",
     "backend/tests/README.md", "scripts/README.md", "examples/README.md",
+    "examples/prompts.md",
     "examples/robot-portrait/README.md", ".github/pull_request_template.md",
 ]
 paths = {ROOT / name for name in REQUIRED}
