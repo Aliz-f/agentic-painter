@@ -47,11 +47,11 @@ def test_cumulative_preview_blocks_several_individually_small_edits():
     guard.start(2)
     first = {
         "tool": "draw_rectangle",
-        "arguments": {"x1": 0, "y1": 0, "x2": 49, "y2": 199, "color": "#000000"},
+        "arguments": {"x1": 0, "y1": 0, "x2": 39, "y2": 199, "color": "#000000"},
     }
     second = {
         "tool": "draw_rectangle",
-        "arguments": {"x1": 50, "y1": 0, "x2": 99, "y2": 199, "color": "#000000"},
+        "arguments": {"x1": 40, "y1": 0, "x2": 69, "y2": 199, "color": "#000000"},
     }
     assert guard.authorize([first]) is None
     canvas.draw_batch([first])
@@ -60,16 +60,16 @@ def test_cumulative_preview_blocks_several_individually_small_edits():
     rejection = guard.authorize([second])
     assert rejection["stage"] == "turn_guard"
     assert rejection["guard_reason"] == "refinement_pixel_budget"
-    assert rejection["projected_changed_pixels"] == 20000
+    assert rejection["projected_changed_pixels"] == 14000
     assert rejection["refinement_budget"] == {
-        "limit_pixels": 14000,
-        "changed_pixels": 10000,
-        "remaining_net_pixels": 4000,
-        "limit_fraction": 0.35,
+        "limit_pixels": 10000,
+        "changed_pixels": 8000,
+        "remaining_net_pixels": 2000,
+        "limit_fraction": 0.25,
     }
-    assert "4000 net pixels remaining" in rejection["message"]
+    assert "2000 net pixels remaining" in rejection["message"]
     assert canvas.png_bytes() == before
-    assert significant_change(guard.initial_png, before) == 0.25
+    assert significant_change(guard.initial_png, before) == 0.2
 
 
 @pytest.mark.parametrize(

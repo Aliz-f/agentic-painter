@@ -81,6 +81,10 @@ def normalize_value(
         if corrections is not None and type(original) is not int:
             corrections.append(f"{name}: converted to integer")
         if coordinate and normalized_positions:
+            if value == NORMALIZED_COORDINATE_MAX + 1:
+                value = NORMALIZED_COORDINATE_MAX
+                if corrections is not None:
+                    corrections.append(f"{name}: normalized edge 1000 -> 999")
             if not 0 <= value <= NORMALIZED_COORDINATE_MAX:
                 raise CoordinateRangeError(
                     f"{name} must be in 0..999 in normalized_1000 space; received {value}."

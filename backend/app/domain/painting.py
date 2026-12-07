@@ -28,7 +28,7 @@ class RunRequest:
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50
-    max_refinement_change: float = 0.35
+    max_refinement_change: float = 0.25
     max_model_retries: int = 3
     model_retry_backoff_seconds: int = 2
     model_attempt_seconds: int = 120

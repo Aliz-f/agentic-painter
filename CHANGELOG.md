@@ -23,6 +23,7 @@ Notable changes are grouped by product capability.
 
 ### Reliability
 - Bounded tool argument recovery, current-turn context isolation, exact single-image Critic review and preservation of previous successful artwork.
+- Correct the exact normalized-coordinate edge value, clarify arc direction for model tool use and tighten the default refinement pixel-change safeguard to 25% based on preserved experiment evidence.
 - Independent provider-attempt timers, at most three retries, coordinated request/turn/run deadlines, safe status-aware diagnostics and durable attempt accounting.
 - Validated environment precedence, configuration bounds, example/Compose consistency, process recovery and strict transport evidence checks.
 - Scoreless review support and non-successful cancellation/failure semantics.

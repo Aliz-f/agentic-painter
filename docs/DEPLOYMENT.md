@@ -95,7 +95,7 @@ The committed `.env.example` explicitly uses the maximum supported per-turn call
 | `MAX_PAINTER_TOOLS` | 80 | 1–300; outer tool calls per turn |
 | `MAX_PAINTER_PRIMITIVES` | 100 | 1–300; initial turn primitives |
 | `MAX_REFINEMENT_PRIMITIVES` | 50 | 1–300; refinement turn primitives |
-| `MAX_REFINEMENT_CHANGE` | 0.35 | greater than 0, at most 1; changed pixel fraction |
+| `MAX_REFINEMENT_CHANGE` | 0.25 | greater than 0, at most 1; changed pixel fraction |
 | `MAX_MODEL_RETRIES` | 3 | 0–3 additional attempts |
 | `MODEL_RETRY_BACKOFF_SECONDS` | 2 | 1–30; exponential backoff base |
 | `MODEL_ATTEMPT_SECONDS` | 120 | 1–600; individual attempt, clipped to effective remaining deadline |

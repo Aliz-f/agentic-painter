@@ -178,9 +178,9 @@ class CanvasTools:
         opacity: float = 1.0,
         anti_alias: bool = False,
     ) -> ToolResult:
-        """Elliptical arc in degrees clockwise from right; 0..180 is lower half.
+        """Elliptical arc clockwise from right; 0..180 is lower/U-shaped.
 
-        Use 180..360 for an upward arch; the interior stays unfilled.
+        Use 180..360 for the upper/∩-shaped half. The interior stays unfilled.
         """
         return self._invoke(
             self._canvas.draw_arc,

@@ -202,7 +202,7 @@ def drawing_tools(
     if enable_batch:
 
         def draw_batch(operations: str) -> ToolResult:
-            """Apply 1..20 ordered primitives atomically. JSON pixel array (0..199), or object with coordinate_space=normalized_1000 and operations array (all positions 0..999, sizes in pixels). Prefer 2..5. Never send an empty batch."""
+            """Apply 1..20 ordered primitives atomically. JSON pixel array (0..199), or object with coordinate_space=normalized_1000 and operations array (positions 0..999; exact edge 1000 is corrected, sizes stay in pixels). Prefer 2..5. Never send an empty batch."""
             if batch_guard is not None and (rejected := batch_guard.reject_if_disabled()):
                 return rejected
             try:

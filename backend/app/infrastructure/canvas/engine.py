@@ -238,7 +238,7 @@ class Canvas:
         opacity: float = 1.0,
         anti_alias: bool = False,
     ) -> int:
-        """Draw an elliptical arc; degrees 0..360 clockwise from the right, distinct start/end."""
+        """Draw an elliptical arc clockwise from the right; 0..180 is U-shaped, 180..360 is ∩-shaped."""
         bounds = v.box(x1, y1, x2, y2)
         start, end = (
             v.number("start_angle", start_angle, 0, 360),
