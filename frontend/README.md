@@ -1,37 +1,73 @@
 # Browser studio
 
-React and TypeScript interface for the local Agentic Painter API. The frontend displays actual committed backend state; it has no independent drawing engine, simulated run, provider key, direct inference client or hidden automatic start.
+**The React and TypeScript interface for the local Agentic Painter API.** It displays actual saved backend state, not simulated runs. The frontend has no drawing engine, provider key, direct inference client or automatic hidden start.
 
-## Setup and execution
+## Contents
 
-Requires Node.js ≥22.12.0. Start the Python API on 127.0.0.1:8000 first (see [backend](../backend/README.md)), then from this directory:
+[1. Setup and execution](#1-setup-and-execution) · [2. Using the interface](#2-using-the-interface) · [3. Source layout](#3-source-layout) · [4. Verification](#4-verification) · [5. Troubleshooting](#5-troubleshooting)
+
+---
+
+<a name="setup-and-execution"></a>
+
+## 1. Setup and execution
+
+> [!TIP]
+> Use [Docker Compose](../README.md#run-with-docker-compose) to start the full application together. The following is an alternative for native frontend development.
+
+### 1.1. Development server
+
+Requires Node.js 22.12+. Start the Python API on 127.0.0.1:8000 (see [backend](../backend/README.md)), then run from `frontend/`:
 
 ```bash
 npm ci --ignore-scripts
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Vite uses a same-origin `/api` proxy to the local backend. To build and serve the production bundle locally:
+Open http://127.0.0.1:5173. Vite proxies `/api` requests to the local backend.
+
+### 1.2. Production build
 
 ```bash
 npm run build
 npm run preview
 ```
 
-Native preview listens on port 4173. In Docker, `PAINTER_CONTAINER=1` is a server-side switch for proxying to `http://backend:8000` and listening internally on port 5173. Compose publishes only 127.0.0.1:5173. Never expose the unauthenticated service publicly.
+Native preview uses port 4173. In Docker, `PAINTER_CONTAINER=1` configures the proxy to `http://backend:8000` and internal port 5173. Compose publishes only 127.0.0.1:5173.
 
-## Using the interface
+> [!IMPORTANT]
+> Keep this unauthenticated service local. Do not expose it publicly.
 
-- Enter a subject and explicitly start one painting. The start response allocates a run; it does not mean inference has completed.
-- The workspace displays immutable saved round images and the Critic's actual review for the selected round.
-- Activity displays ordered committed events, the current request and individual attempt timer, retry backoff and terminal diagnostics. Timers are estimates from event timestamps.
-- Logs show visible conversation and tool calls/results. Metrics show measured requests, attempts, retries, tools, per-round counts and available usage records.
-- History preserves prior runs. Select two saved rounds of one run to compare; the score chart displays recorded subjective scores, not interpolated values. Missing scores remain missing.
-- Export a saved original PNG or a terminal evidence ZIP. Stop generation requests explicit non-successful cancellation of the matching active API-owned run. Closing the browser does not cancel it.
+---
 
-See [frontend behavior](../docs/FRONTEND.md) and [API](../docs/API.md).
+<a name="using-the-interface"></a>
 
-## Source layout
+## 2. Using the interface
+
+![Figma studio design preview](../docs/images/frontend/studio.png)
+
+The image is a design preview, not a current run screenshot. See the [visual studio guide](../README.md#4-browser-studio) for all four inspector images and descriptions of the implemented features.
+
+| Area | What you can do |
+|---|---|
+| New painting | Enter a subject and explicitly start one run; allocation is not completion |
+| Workspace | Inspect original saved images and the selected round's review |
+| Activity | Follow committed events, request and attempt timers, retries and terminal diagnostics |
+| Feedback | Read strengths, issues, suggestions, rationale, score and decision |
+| Logs | Inspect visible messages and recorded tool calls/results |
+| Metrics | Read requests, attempts, retries, tools, per-round counts and available usage records |
+| History and comparison | Revisit runs and compare two saved rounds of the same run |
+| Score chart | View recorded subjective scores; missing values stay missing |
+| Export | Download original PNG or terminal evidence ZIP |
+| Stop generation | Interrupt the matching active API-owned run |
+
+Timers are estimates from event timestamps. Closing the browser does not cancel the run. See [frontend behavior](../docs/FRONTEND.md) and [API](../docs/API.md).
+
+---
+
+<a name="source-layout"></a>
+
+## 3. Source layout
 
 ```mermaid
 flowchart LR
@@ -60,7 +96,13 @@ flowchart LR
 | `scripts/write-notices.mjs` | Third-party runtime license notices in the production bundle |
 | `tests/` | Offline Node unit/integration tests, proxy and production-source audit, headless browser acceptance |
 
-## Verification
+---
+
+<a name="verification"></a>
+
+## 4. Verification
+
+### 4.1. Local frontend checks
 
 ```bash
 npm ci --ignore-scripts
@@ -71,16 +113,28 @@ node tests/check-production.mjs
 npm audit --omit=dev --audit-level=high
 ```
 
-To exercise the real browser/backend integration with an offline provider fixture, use the [frontend CI workflow](../.github/workflows/frontend-import.yml). From `backend/`:
+### 4.2. Browser acceptance
+
+Use the [frontend CI workflow](../.github/workflows/frontend-import.yml), or run from `backend/` with the frontend built, Playwright browser dependencies installed and test ports free:
 
 ```bash
 PYTHONPATH="$PWD" uv run --locked --with playwright==1.56.0 python ../frontend/tests/browser_acceptance.py
 ```
 
-The test starts an isolated backend/store and local browser preview; it does not call the remote model. It requires the built frontend, Playwright browser dependencies and free local test ports. See [testing](../docs/TESTING.md).
+The test starts an isolated backend, store and browser preview using an offline provider fixture. No remote model calls are made. See [testing](../docs/TESTING.md).
 
-## Troubleshooting
+---
 
-If health fails, check that the backend is listening at the correct local address and stop other Vite processes occupying the port. If health is reachable but the model is not configured, update the ignored root `.env` and recreate/restart the backend as appropriate. A lost POST acknowledgment is not retried automatically: inspect history before starting again. SSE disconnects do not imply painting failure; reconnect and retrieve authoritative status. An artifact integrity error is not resolved by inventing a substitute image.
+<a name="troubleshooting"></a>
 
-The UI uses local system fonts, semantic controls and responsive panels. [Design reference](../docs/UI_DESIGN.md).
+## 5. Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Backend unreachable | Confirm the local API address and stop other Vite processes using the port |
+| Model not configured | Update the ignored root `.env` and recreate/restart the backend |
+| Start response lost | Inspect history first; the POST is not automatically repeated |
+| SSE disconnected | Reconnect and retrieve authoritative status; disconnect does not mean painting failed |
+| Invalid artifact | Inspect the integrity error; never substitute an invented image |
+
+The UI uses local system fonts, semantic controls and responsive panels. See [design reference](../docs/UI_DESIGN.md).

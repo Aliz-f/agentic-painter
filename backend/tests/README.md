@@ -1,12 +1,30 @@
 # Backend tests
 
-Run from `backend/` after `uv sync --locked`:
+**Offline checks for the backend, including the actual native ADK workflow.** No test calls the remote model.
+
+## Contents
+
+[1. Run the tests](#1-run-the-tests) · [2. Test coverage](#2-test-coverage) · [3. How tests work](#3-how-tests-work)
+
+---
+
+<a name="run-the-tests"></a>
+
+## 1. Run the tests
+
+From `backend/` after `uv sync --locked`:
 
 ```bash
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 ```
+
+---
+
+<a name="test-coverage"></a>
+
+## 2. Test coverage
 
 | Coverage | Test modules |
 |---|---|
@@ -18,6 +36,14 @@ uv run --locked ruff format --check .
 | Durable artifacts, crash recovery and verification | `test_persistence.py`, `test_evidence.py` |
 | Local API, TCP/SSE, cancellation and export | `test_api.py`, `test_backend_tcp.py`, `test_backend_acceptance.py` |
 
-Fixtures isolate environment variables and temporary stores. Native ADK tests replace external completion, not the native loop. The local HTTP adapter test sends only loopback traffic. Recorded tool payload fixtures reproduce concrete earlier failures without new provider calls. No test-generated drawing is presented as real model artwork.
+---
 
-The preserved robot example is independently checked by CI. See [testing](../../docs/TESTING.md) and [evidence validation](../../docs/BACKEND_VALIDATION.md).
+<a name="how-tests-work"></a>
+
+## 3. How tests work
+
+Fixtures isolate environment variables and temporary stores. Native ADK tests replace external completions, not the native loop. The local HTTP adapter test sends only loopback traffic. Recorded tool payloads reproduce earlier failures without new provider calls.
+
+Test-generated drawings are never presented as real model artwork. CI also verifies the preserved robot example.
+
+See [testing](../../docs/TESTING.md) and [evidence validation](../../docs/BACKEND_VALIDATION.md).

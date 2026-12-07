@@ -1,21 +1,45 @@
 # Examples
 
-## Painting prompts
+**Reusable painting subjects and preserved real-model artwork.** Prompts are inputs, not generated results.
 
-See [12 example painting prompts](prompts.md) for four easy, four medium and four hard subjects to use in the CLI or browser studio. These are reusable inputs, separate from recorded artwork.
+## Contents
 
-## Recorded example
+[1. Painting prompts](#1-painting-prompts) · [2. Recorded example](#2-recorded-example) · [3. Verify the example](#3-verify-the-example)
 
-The [robot portrait](robot-portrait/README.md) is a preserved real-model two-round run. Its original PNGs, structured feedback, conversation, events and summary are included. No generated test artifacts are mixed into this directory.
+---
+
+<a name="painting-prompts"></a>
+
+## 1. Painting prompts
+
+Choose from [12 example painting prompts](prompts.md), grouped into four easy, four medium and four hard subjects. Use any prompt in the CLI or browser studio.
+
+See [how to run the project](../README.md#3-run-the-project).
+
+---
+
+<a name="recorded-example"></a>
+
+## 2. Recorded example
+
+The [robot portrait](robot-portrait/README.md) preserves a real two-round run, including original PNGs, structured feedback, conversation, events and summary. No generated test artifacts are mixed into this directory.
 
 | Example | Round count | Outcome |
 |---|---:|---|
 | [Friendly blue robot](robot-portrait/README.md) | 2 | Critic STOP; smile and antenna strengthened |
 
-To verify the original bundle from `backend/`:
+---
+
+<a name="verify-the-example"></a>
+
+## 3. Verify the example
+
+From `backend/`:
 
 ```bash
 uv run --locked python -m app.verify_run ../examples/robot-portrait
 ```
 
-The original example is from an earlier source revision, so ordinary internal verification is appropriate; strict current-source/reference configuration checks are intended for new matching runs. See [evaluation](../docs/EVALUATION.md) for observations and additional experiment prompts. Do not edit historical PNGs, reviews or provenance to make a run appear current.
+The original run predates the current source, so ordinary internal verification is appropriate. Strict current-source and reference-configuration checks are for new matching runs. Never change historical PNGs, reviews or provenance to make a run appear current.
+
+See [evaluation](../docs/EVALUATION.md).
