@@ -25,10 +25,17 @@ services:
       MAX_MODEL_RETRIES: "${MAX_MODEL_RETRIES-3}"
       MODEL_RETRY_BACKOFF_SECONDS: "${MODEL_RETRY_BACKOFF_SECONDS-2}"
       MODEL_ATTEMPT_SECONDS: "${MODEL_ATTEMPT_SECONDS-120}"
+      PAINTER_SEED_DATA_DIR: /app/seed-data
     volumes:
       - type: bind
         source: "${PAINTER_DATA_DIR:-./data}"
         target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./examples/seed-data
+        target: /app/seed-data
+        read_only: true
         bind:
           create_host_path: false
     init: true

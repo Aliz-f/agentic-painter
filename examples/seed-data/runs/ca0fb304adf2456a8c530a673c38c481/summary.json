@@ -1,0 +1,264 @@
+{
+  "evidence_version": 1,
+  "provenance": {
+    "source_sha256": "1a0502e2c4c6326bc9280730b95964dc30f900740f81f9772fa7b14176def58b",
+    "lock_sha256": "61a84d5cea17e7ed5e81126b2f1299a34199fd4624922656d07e2b6511a830dc",
+    "api_base": "https://api.lehmus-ai.oulu.fi/v1",
+    "painter_instruction_sha256": "c3d970e0fd6917dd397dfec9d9e6380fa2ad02d1fe2811bafc78121b2de43aed",
+    "critic_instruction_sha256": "2aed3b9d1dc16848f5b3a3a4aa3abaabee6d89269805677257b852d4a0d5f7e0",
+    "python": "3.11.18",
+    "packages": {
+      "google-adk": "2.14.1",
+      "litellm": "1.109.1",
+      "pillow": "13.0.0"
+    }
+  },
+  "batch_enabled": true,
+  "critic_previous_image_comparison": false,
+  "run_id": "ca0fb304adf2456a8c530a673c38c481",
+  "subject": "Draw a small wooden sailboat floating on calm blue water. Give it a brown hull, a tall mast, and two white triangular sails. Include a clear horizon and a yellow sun in the sky.",
+  "style": "",
+  "status": "interrupted",
+  "stop_reason": "cancelled_by_user",
+  "created_at": "2026-12-07T08:53:29.564277+00:00",
+  "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+  "elapsed_seconds": 1545.766,
+  "model_requests_prepared": 31,
+  "provider_attempts": 33,
+  "provider_retries": 2,
+  "provider_errors": 2,
+  "transport_evidence_version": 1,
+  "last_provider_error": null,
+  "termination_diagnostic": {
+    "reason": "cancelled_by_user",
+    "hint": "User interrupted the run; existing evidence is retained.",
+    "round_number": 5,
+    "stage": "painting",
+    "request_number": 31,
+    "agent": "painter",
+    "attempt": 1,
+    "model_error": null,
+    "request_elapsed_seconds": 8.161
+  },
+  "rounds_completed": 4,
+  "active_round": 5,
+  "active_stage": "painting",
+  "painter_progress": {
+    "tool_attempts": 0,
+    "tool_invocations": 0,
+    "blocked_tools": 0,
+    "successful_primitives": 0,
+    "repeated_operations": 0,
+    "tool_errors": 0,
+    "dispatch_errors": 0,
+    "deferred_tools": 0,
+    "committed_tool_counts": {},
+    "changed_bounds": null,
+    "background_reset_allowed": false,
+    "background_operations_remaining": 0,
+    "significant_pixel_change": 0.0,
+    "refinement_budget": {
+      "limit_pixels": 14000,
+      "changed_pixels": 0,
+      "remaining_net_pixels": 14000,
+      "limit_fraction": 0.35
+    }
+  },
+  "critic_progress": {
+    "model_requests": 0,
+    "rejected_reviews": 0,
+    "last_rejection": null
+  },
+  "rounds": [
+    {
+      "round_number": 1,
+      "image": "round_001.png",
+      "review": "review_001.json",
+      "image_sha256": "fe09fd48ab2a9f4ad7abaf9acfd7f49097410a4dcb69654c37c2b8e00df65f41",
+      "decision": "CONTINUE",
+      "score": 6.0,
+      "painter": {
+        "tool_attempts": 2,
+        "tool_invocations": 2,
+        "blocked_tools": 0,
+        "successful_primitives": 8,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "fill_background": 1,
+          "draw_rectangle": 1,
+          "draw_line": 2,
+          "draw_ellipse": 1,
+          "draw_polygon": 3
+        },
+        "changed_bounds": [
+          0,
+          0,
+          200,
+          200
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.9738,
+        "refinement_budget": null,
+        "model_requests": 3,
+        "elapsed_seconds": 64.521,
+        "end_reason": "model_summary"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 27.415
+    },
+    {
+      "round_number": 2,
+      "image": "round_002.png",
+      "review": "review_002.json",
+      "image_sha256": "a588339ce6727522cc68f07ee740e2d656af43b9c1d7fafaee9777f90573b8b8",
+      "decision": "CONTINUE",
+      "score": 5.0,
+      "painter": {
+        "tool_attempts": 2,
+        "tool_invocations": 2,
+        "blocked_tools": 0,
+        "successful_primitives": 3,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_line": 1,
+          "draw_polygon": 2
+        },
+        "changed_bounds": [
+          0,
+          70,
+          200,
+          131
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.0351,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 1405,
+          "remaining_net_pixels": 12595,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 2,
+        "elapsed_seconds": 391.052,
+        "end_reason": "painter_time_reserve"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 16.006
+    },
+    {
+      "round_number": 3,
+      "image": "round_003.png",
+      "review": "review_003.json",
+      "image_sha256": "c0d67ed6fc17a57bdb2841fcd5715662c59220d356f6e3bdf51b6a2edc0315f1",
+      "decision": "CONTINUE",
+      "score": 4.0,
+      "painter": {
+        "tool_attempts": 10,
+        "tool_invocations": 10,
+        "blocked_tools": 0,
+        "successful_primitives": 31,
+        "repeated_operations": 2,
+        "tool_errors": 1,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_line": 18,
+          "draw_polygon": 13
+        },
+        "changed_bounds": [
+          0,
+          40,
+          200,
+          156
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.2,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 8000,
+          "remaining_net_pixels": 6000,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 10,
+        "elapsed_seconds": 495.661,
+        "end_reason": "painter_request_time_reserve"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 22.728
+    },
+    {
+      "round_number": 4,
+      "image": "round_004.png",
+      "review": "review_004.json",
+      "image_sha256": "66857100cfd82c46051d095e809ade3f0860ad6b57a98fc4e8da8276c980ea1d",
+      "decision": "CONTINUE",
+      "score": 6.0,
+      "painter": {
+        "tool_attempts": 11,
+        "tool_invocations": 11,
+        "blocked_tools": 0,
+        "successful_primitives": 47,
+        "repeated_operations": 5,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_line": 30,
+          "draw_polygon": 17
+        },
+        "changed_bounds": [
+          0,
+          30,
+          200,
+          196
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.2938,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 11751,
+          "remaining_net_pixels": 2249,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 11,
+        "elapsed_seconds": 491.925,
+        "end_reason": "painter_time_reserve"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 27.878
+    }
+  ],
+  "limits": {
+    "max_rounds": 30,
+    "max_llm_calls": 900,
+    "timeout_seconds": 1800,
+    "max_painter_calls": 40,
+    "max_refinement_calls": 40,
+    "max_critic_calls": 10,
+    "painter_turn_seconds": 600,
+    "refinement_turn_seconds": 540,
+    "critic_turn_seconds": 540,
+    "model_request_seconds": 510,
+    "model_attempt_seconds": 120,
+    "max_model_retries": 3,
+    "model_retry_backoff_seconds": 2,
+    "turn_grace_seconds": 60,
+    "max_painter_tools": 80,
+    "max_painter_primitives": 100,
+    "max_refinement_primitives": 50,
+    "max_refinement_change": 0.35
+  }
+}

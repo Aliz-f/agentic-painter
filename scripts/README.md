@@ -36,3 +36,23 @@ The script resolves Compose settings, sets host ownership defaults, creates the 
 > Compose smoke testing needs Docker, free local port 5173 and the locked backend environment. Stop existing containers to avoid conflicts. It uses a fresh temporary store and offline completion fixtures; never point it at personal run data.
 
 See [development](../docs/DEVELOPMENT.md).
+
+## 3. Historical examples and delivery
+
+The selection helper works only on the committed example bundle, not `data/`. The source archive is made from the exact clean checked-out Git commit, not the working directory. Release preparation does not invoke models or publish anything. Review raw logs, SQLite content and the original evidence for private information before approving distribution. The release-only README template is outside the runtime in `submission/README.md`.
+
+From `backend/`:
+
+```bash
+uv run --locked python ../scripts/select_submission_seed.py
+# Apply the explicitly displayed eight-run selection to the committed example directory:
+uv run --locked python ../scripts/select_submission_seed.py --apply
+```
+
+Review and commit the selected snapshot, run tests and obtain review/CI approval before packaging the verified commit. Then, only after inspecting the private-data audit:
+
+```bash
+uv run --locked python ../scripts/prepare_submission.py --approve-data
+```
+
+The package is written outside the repository by default. Existing output directories are refused; no release is published. SHA256SUMS covers the source ZIP, all raw result files and the separate submission README.

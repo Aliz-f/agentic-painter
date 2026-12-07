@@ -83,7 +83,31 @@ def main():
             health = json.loads(read("/api/health")[0])
             assert health == {"status": "ok", "model_configured": False,
                               "configuration_error": "Set LEHMUS_API_KEY in the root .env or environment."}
-            assert json.loads(read("/api/v1/runs")[0])["items"] == []
+            seed_root = ROOT / "examples" / "seed-data"
+            manifest = json.loads((seed_root / "manifest.json").read_text())
+            seeded_ids = [r["id"] for r in reversed(manifest["runs"])]
+            seeded = json.loads(read("/api/v1/runs")[0])["items"]
+            assert [r["id"] for r in seeded] == seeded_ids
+            for record in manifest["runs"]:
+                base = "/api/v1/runs/" + record["id"]
+                detail = json.loads(read(base)[0])
+                assert detail["status"] == record["status"]
+                assert detail["stop_reason"] == record["stop_reason"]
+                for row in json.loads(read(base + "/rounds")[0]):
+                    if row.get("image_url") and row["status"] != "error":
+                        original = seed_root / "runs" / record["id"] / (
+                            f"round_{row['round_number']:03d}.png"
+                        )
+                        assert read(row["image_url"])[0] == original.read_bytes()
+                assert json.loads(read(base + "/conversation")[0])
+                assert json.loads(read(base + "/metrics")[0])
+                assert read(base + "/events")[0]
+                with zipfile.ZipFile(io.BytesIO(read(base + "/export")[0])) as archive:
+                    for name in archive.namelist():
+                        if name.endswith(".png"):
+                            assert archive.read(name) == (
+                                seed_root / "runs" / record["id"] / name
+                            ).read_bytes()
             # The deployed API is read-only. An isolated host fixture uses the
             # same actual store, proving cross-process access and live streaming.
             with server(data / "runs", "gated") as (client, _, gate, _):
@@ -106,7 +130,7 @@ def main():
                 original = client.get(path + "/rounds/2/image").content
             run_id = path.rsplit("/", 1)[-1]
             history = json.loads(read("/api/v1/runs")[0])
-            assert [r["id"] for r in history["items"]] == [run_id]
+            assert [r["id"] for r in history["items"]] == [run_id] + seeded_ids
             assert json.loads(read(path)[0])["status"] == "completed"
             rounds = json.loads(read(path + "/rounds")[0])
             assert len(rounds) == 2
@@ -148,9 +172,9 @@ def main():
             compose("down")
             compose("up", "-d", "--wait", "--wait-timeout", "120")
             assert read(path + "/rounds/2/image")[0] == original
-            assert json.loads(read("/api/v1/runs")[0])["items"][0]["id"] == run_id
+            assert [r["id"] for r in json.loads(read("/api/v1/runs")[0])["items"]] == [run_id] + seeded_ids
             print("Compose smoke passed: both healthy, local-only exposure, no credentials, "
-                  "empty boot, live SSE before gate release, persisted REST and original exports, "
+                  "seeded boot, live SSE before gate release, persisted REST and original exports, "
                   "locked provenance, down/up persistence.")
         except Exception:
             compose("logs", "--no-color", "--tail", "100")

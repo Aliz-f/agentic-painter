@@ -57,3 +57,7 @@ flowchart LR
 For each run, record model, source fingerprint, terminal reason, number of rounds, actual elapsed time, logical requests, measured provider attempts/retries where available, tool counts/errors, Critic feedback and specific changes visible in subsequent PNGs. Evaluate completeness, visual clarity, composition, preservation of earlier strengths and actual application of feedback. Note regressions and discrepancies between subjective score and the pixels. Interrupted or failed runs can expose reliability limits but are not successful paintings.
 
 Use [verification](BACKEND_VALIDATION.md). Preserve original files and never fabricate, redraw, or modify evidence. Current-source and reference-configuration verification are independent of artistic assessment.
+
+## Additional historical subject experiments
+
+The [preloaded history](../examples/README.md#4-preloaded-history) preserves original Muse-Glimmer experiments, including failed and interrupted executions. The eight distinct subjects include three one-round STOP results and five unsuccessful multi-round attempts. The original source fingerprint and older 35% refinement limit remain recorded. A separate submission guide presents the measured results and actual round comparisons; neither these records nor offline verification establishes successful final-source reference-model execution. The original curated Gemma robot example remains separate.

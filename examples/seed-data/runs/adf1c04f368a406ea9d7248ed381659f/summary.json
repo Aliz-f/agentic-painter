@@ -1,0 +1,209 @@
+{
+  "evidence_version": 1,
+  "provenance": {
+    "source_sha256": "1a0502e2c4c6326bc9280730b95964dc30f900740f81f9772fa7b14176def58b",
+    "lock_sha256": "61a84d5cea17e7ed5e81126b2f1299a34199fd4624922656d07e2b6511a830dc",
+    "api_base": "https://api.lehmus-ai.oulu.fi/v1",
+    "painter_instruction_sha256": "c3d970e0fd6917dd397dfec9d9e6380fa2ad02d1fe2811bafc78121b2de43aed",
+    "critic_instruction_sha256": "2aed3b9d1dc16848f5b3a3a4aa3abaabee6d89269805677257b852d4a0d5f7e0",
+    "python": "3.11.18",
+    "packages": {
+      "google-adk": "2.14.1",
+      "litellm": "1.109.1",
+      "pillow": "13.0.0"
+    }
+  },
+  "batch_enabled": true,
+  "critic_previous_image_comparison": false,
+  "run_id": "adf1c04f368a406ea9d7248ed381659f",
+  "subject": "Create a friendly blue robot portrait centered on a pale gray background. Include a rounded rectangular head, glowing yellow eyes, a curved smile, a small antenna, circular ear bolts, metallic highlights, dark blue panel lines, and a soft shadow.",
+  "style": "",
+  "status": "failed",
+  "stop_reason": "provider_server_error",
+  "created_at": "2026-12-07T09:19:31.095733+00:00",
+  "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+  "elapsed_seconds": 1185.809,
+  "model_requests_prepared": 44,
+  "provider_attempts": 47,
+  "provider_retries": 3,
+  "provider_errors": 4,
+  "transport_evidence_version": 1,
+  "last_provider_error": {
+    "attempt": 4,
+    "outcome": "error",
+    "elapsed_seconds": 0.085,
+    "retrying": false,
+    "retry_decision": "retry_limit",
+    "retry_delay_seconds": null,
+    "failure_kind": "provider_server_error",
+    "hint": "Provider returned an unexpected server error. Inspect service availability.",
+    "http_status": 500,
+    "author": "painter",
+    "number": 44
+  },
+  "termination_diagnostic": {
+    "reason": "provider_server_error",
+    "hint": "Provider returned an unexpected server error. Inspect service availability.",
+    "round_number": 3,
+    "stage": "painting",
+    "request_number": 44,
+    "agent": "painter",
+    "attempt": 4,
+    "model_error": null,
+    "request_elapsed_seconds": 20.448
+  },
+  "rounds_completed": 2,
+  "active_round": 3,
+  "active_stage": "painting",
+  "painter_progress": {
+    "tool_attempts": 3,
+    "tool_invocations": 3,
+    "blocked_tools": 0,
+    "successful_primitives": 20,
+    "repeated_operations": 0,
+    "tool_errors": 0,
+    "dispatch_errors": 0,
+    "deferred_tools": 0,
+    "committed_tool_counts": {
+      "draw_rounded_rectangle": 2,
+      "draw_rectangle": 1,
+      "draw_ellipse": 7,
+      "draw_points": 3,
+      "draw_bezier_curve": 1,
+      "draw_line": 6
+    },
+    "changed_bounds": [
+      60,
+      38,
+      141,
+      162
+    ],
+    "background_reset_allowed": false,
+    "background_operations_remaining": 0,
+    "significant_pixel_change": 0.127,
+    "refinement_budget": {
+      "limit_pixels": 14000,
+      "changed_pixels": 5082,
+      "remaining_net_pixels": 8918,
+      "limit_fraction": 0.35
+    }
+  },
+  "critic_progress": {
+    "model_requests": 0,
+    "rejected_reviews": 0,
+    "last_rejection": null
+  },
+  "rounds": [
+    {
+      "round_number": 1,
+      "image": "round_001.png",
+      "review": "review_001.json",
+      "image_sha256": "35f98d9651d671ea2c4945bfe551ebb4ea78955b1c0e2975f7936b6c7e9fa0bb",
+      "decision": "CONTINUE",
+      "score": 4.0,
+      "painter": {
+        "tool_attempts": 24,
+        "tool_invocations": 24,
+        "blocked_tools": 0,
+        "successful_primitives": 100,
+        "repeated_operations": 10,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "fill_background": 1,
+          "draw_radial_gradient": 31,
+          "draw_rounded_rectangle": 2,
+          "draw_ellipse": 17,
+          "draw_line": 4,
+          "draw_arc": 1,
+          "draw_rectangle": 22,
+          "draw_bezier_curve": 22
+        },
+        "changed_bounds": [
+          0,
+          0,
+          200,
+          200
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 1.0,
+        "refinement_budget": null,
+        "model_requests": 24,
+        "elapsed_seconds": 490.166,
+        "end_reason": "painter_primitive_limit"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 16.001
+    },
+    {
+      "round_number": 2,
+      "image": "round_002.png",
+      "review": "review_002.json",
+      "image_sha256": "9672c96f8aec7480dec05630c11d283091312f75259c5527dbeebd56bd12c3c2",
+      "decision": "CONTINUE",
+      "score": 6.0,
+      "painter": {
+        "tool_attempts": 14,
+        "tool_invocations": 14,
+        "blocked_tools": 0,
+        "successful_primitives": 29,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_rectangle": 1,
+          "draw_rounded_rectangle": 1,
+          "draw_ellipse": 15,
+          "draw_arc": 2,
+          "draw_line": 5,
+          "draw_points": 5
+        },
+        "changed_bounds": [
+          35,
+          28,
+          166,
+          199
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.3495,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 13981,
+          "remaining_net_pixels": 19,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 14,
+        "elapsed_seconds": 488.826,
+        "end_reason": "painter_request_time_reserve"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 35.532
+    }
+  ],
+  "limits": {
+    "max_rounds": 30,
+    "max_llm_calls": 900,
+    "timeout_seconds": 1800,
+    "max_painter_calls": 40,
+    "max_refinement_calls": 40,
+    "max_critic_calls": 10,
+    "painter_turn_seconds": 600,
+    "refinement_turn_seconds": 540,
+    "critic_turn_seconds": 540,
+    "model_request_seconds": 510,
+    "model_attempt_seconds": 120,
+    "max_model_retries": 3,
+    "model_retry_backoff_seconds": 2,
+    "turn_grace_seconds": 60,
+    "max_painter_tools": 80,
+    "max_painter_primitives": 100,
+    "max_refinement_primitives": 50,
+    "max_refinement_change": 0.35
+  }
+}
