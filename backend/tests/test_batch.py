@@ -189,7 +189,7 @@ def test_explicit_normalized_batch_maps_only_positions():
         "coordinate_space": "normalized_1000",
         "operations": [
             op("draw_line", x1=260, y1=560, x2=700, y2=540, color="#000000", width=2),
-            op("draw_points", points=[[0, 999], [999, 0]], color="#FF0000", radius=3),
+            op("draw_points", points=[[0, 1000], [1000, 0]], color="#FF0000", radius=3),
             op(
                 "draw_arc",
                 x1=0,
@@ -217,11 +217,12 @@ def test_explicit_normalized_batch_maps_only_positions():
     assert normalized[1]["arguments"]["radius"] == 3
     assert normalized[2]["arguments"]["end_angle"] == 360
     assert "explicit normalized_1000" in corrections[0]
+    assert "normalized edge 1000 -> 999" in "; ".join(corrections)
     assert batch(canvas)(payload)["status"] == "ok"
     assert payload["operations"][0]["arguments"]["y1"] == 560
 
 
-@pytest.mark.parametrize("value", [-1, 1000, True, 560.5])
+@pytest.mark.parametrize("value", [-1, 1001, True, 560.5])
 def test_explicit_normalized_batch_rejects_invalid_positions_atomically(value):
     canvas = Canvas()
     initial = canvas.png_bytes()

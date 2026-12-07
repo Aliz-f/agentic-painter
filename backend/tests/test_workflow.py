@@ -349,7 +349,7 @@ def test_refinement_rejects_broad_occlusion_and_preserves_local_edit(
     second = (result.path / "round_002.png").read_bytes()
     assert pixel(second, (0, 0)) == (0, 0, 255)
     assert pixel(second, (100, 100)) == (255, 0, 0)
-    assert summary(result.path)["rounds"][1]["painter"]["significant_pixel_change"] <= 0.35
+    assert summary(result.path)["rounds"][1]["painter"]["significant_pixel_change"] <= 0.25
 
 
 def test_tool_errors_cannot_consume_entire_turn(monkeypatch, settings, tmp_path):
@@ -981,11 +981,11 @@ def test_refinement_budget_recovery_and_polyline_validation(monkeypatch, setting
     for index in (4, 5, 6):
         assert "draw_batch" in {t["function"]["name"] for t in captured[index]["tools"]}
     assert "refinement_budget" in json.dumps(captured[3]["messages"])
-    assert "14000 net pixels remaining" in json.dumps(captured[4]["messages"])
+    assert "10000 net pixels remaining" in json.dumps(captured[4]["messages"])
     assert "Outside interior vertex indices" in json.dumps(captured[6]["messages"])
     metrics = summary(result.path)["rounds"][1]["painter"]
     assert metrics["tool_errors"] == 2
-    assert metrics["refinement_budget"]["changed_pixels"] <= 14000
+    assert metrics["refinement_budget"]["changed_pixels"] <= 10000
     assert verify_run(result.path)["rounds"] == 2
 
 

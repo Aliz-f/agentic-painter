@@ -48,7 +48,7 @@ The example environment file selects 40/40/10 per-turn call caps, while the tabl
 | Outer drawing tool attempts per turn | 80 | --painter-tools |
 | First Painter committed primitives | 100 | --painter-primitives |
 | Refinement committed primitives | 50 | --refinement-primitives |
-| Refinement cumulative significant pixel change | 35% | --refinement-change |
+| Refinement cumulative significant pixel change | 25% | --refinement-change |
 
 The native before-model boundary uses recent request latency to avoid starting another expensive Painter request near the turn target or the run deadline; reserves room for genuine Critic evaluation when possible. After at least one request in the Painter turn, if existing artwork is present and the remaining hard turn deadline cannot accommodate even one full configured provider attempt (or a shorter logical request budget), a truthful native handoff occurs with reason painter_request_time_reserve. The remaining logical/turn/run budget may truncate or prevent later retries. A reschedulable asyncio watchdog on the single Runner invocation enforces the earliest of global deadline, active model-request deadline and per-turn target plus 60 seconds grace. If an in-flight call or native activity hangs, cancellation interrupts the entire run (agent-specific request/turn timeout); it cannot safely resume the canceled ADK invocation. Cleanup callbacks must not overwrite the timeout, falsely save an incomplete turn or fabricate review. The watchdog is cooperative, not a guarantee against a blocked process, provider-side continued execution, or disk failure.
 

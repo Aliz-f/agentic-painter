@@ -556,7 +556,7 @@ flowchart TD
 | 30 reviewed rounds | Complete the run even if Critic says CONTINUE |
 | Exhausted timeout/retries, invalid review budget, cancellation or stalled refinement | Unsuccessful interruption/failure; keep committed evidence |
 
-Painter guards include request, time, tool and primitive limits, five consecutive tool errors, three repeated/unchanged request-boundary images and two repetition-heavy responses. The Painter may hand off earlier to leave time and calls for Critic review. The 35% refinement pixel-change guard rejects overly broad changes; it is not an approval condition. Three consecutive revisits of previously reviewed image hashes with CONTINUE can interrupt stalled refinement. Valid STOP and the round cap have priority over this stall check.
+Painter guards include request, time, tool and primitive limits, five consecutive tool errors, three repeated/unchanged request-boundary images and two repetition-heavy responses. The Painter may hand off earlier to leave time and calls for Critic review. The 25% refinement pixel-change guard rejects overly broad changes; it is not an approval condition. Three consecutive revisits of previously reviewed image hashes with CONTINUE can interrupt stalled refinement. Valid STOP and the round cap have priority over this stall check.
 
 <a name="examples-of-retries"></a>
 
@@ -606,7 +606,7 @@ These are the values in [`.env.example`](.env.example), not required durations o
 | `ENABLE_BATCH` | true |
 | `MAX_PAINTER_TOOLS` | 80 per turn |
 | `MAX_PAINTER_PRIMITIVES` / `MAX_REFINEMENT_PRIMITIVES` | 100 / 50 |
-| `MAX_REFINEMENT_CHANGE` | 0.35 (35%) |
+| `MAX_REFINEMENT_CHANGE` | 0.25 (25%) |
 
 The request budget must cover all configured attempts, backoff and one second of margin (495s minimum with these settings). The configured turn and run budgets must each be at least the request budget. If the three per-agent call caps are omitted, native/Compose fallbacks are 12/8/5. Remaining time can still shorten any request or attempt.
 

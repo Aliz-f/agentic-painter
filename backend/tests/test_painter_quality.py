@@ -39,6 +39,9 @@ def test_visual_guidance_and_gradient_contract(settings):
     assert "Never add coordinate_space to individual primitive arguments." in agent.instruction
     assert "Coordinate errors do not advance the batch breaker." in agent.instruction
     assert "x1 <= x2 and y1 <= y2" in agent.instruction
+    assert "U-shaped smile with a low center uses 0..180" in agent.instruction
+    arc = next(t for t in agent.tools if t.name == "draw_arc")
+    assert "lower/U-shaped" in arc.description
     assert 'Correct color field: `"color":"#2E7D32"`' in agent.instruction
     gradient = next(t for t in agent.tools if t.name == "draw_radial_gradient")
     assert "opaque edge" in gradient.description

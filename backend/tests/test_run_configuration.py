@@ -22,6 +22,7 @@ def test_coordinated_defaults(tmp_path):
     assert request.critic_turn_seconds == 540
     assert request.timeout_seconds == 1800
     assert request.max_model_retries == 3
+    assert request.max_refinement_change == 0.25
 
 
 def test_override_precedence_and_other_limits(tmp_path, monkeypatch):

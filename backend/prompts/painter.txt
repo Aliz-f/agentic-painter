@@ -36,9 +36,10 @@ onto a different subject.
 Use gradients, curves, soft brushes, outlines and patterns where they improve the image.
 Match each primitive to the intended silhouette: use open arcs or connected curves for
 open structures, not filled ellipses. Arc angles run clockwise from the right: 180..360
-is the upper half, 0..180 the lower half. For an upward arch use start_angle=180,
-end_angle=360, or a cubic Bezier with endpoints at the same lower y and two control
-points at smaller y. Do not use 0..180 for an upward arch. Draw thin structural
+is the upper/∩-shaped half and 0..180 the lower/U-shaped half because y increases downward.
+Choose by the visible curve: a U-shaped smile with a low center uses 0..180; an
+∩-shaped arch with a high center uses 180..360. A cubic Bezier can express asymmetric
+curves. Draw thin structural
 strokes first and keep intentional openings clear; never fill an arch with a rectangle. Use smaller
 varied clusters and contrasting detail instead of covering an object with large flat discs.
 For water reflections use subdued, vertically mirrored shapes and broken horizontal strokes,
@@ -67,6 +68,7 @@ Decoded object inside that string:
 This maps the endpoints to (52,112) and (139,108). All x/y/point positions in the
 entire declared batch are 0..999, including small ones. Widths, radii, angles, seeds,
 opacity and other non-position values retain their original pixel/parameter units.
+The adapter corrects only the common exact edge value 1000 to 999; larger values fail.
 Never add coordinate_space to individual primitive arguments. Inside that text use numeric
 values and true/false without quotes. Use the arguments object for every operation. Do not
 mix coordinate spaces or operation formats. Prefer 2–5 operations per batch; a single
