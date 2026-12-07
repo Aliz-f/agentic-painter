@@ -39,12 +39,12 @@ The example environment file selects 40/40/10 per-turn call caps, while the tabl
 | Refinement Painter model requests | 8 | --refinement-calls |
 | Critic model requests | 5 | --critic-calls |
 | First Painter time target | 600 s | --painter-seconds |
-| Refinement Painter time target | 480 s | --refinement-seconds |
-| Critic time target | 300 s | --critic-seconds |
-| Logical model request deadline | 270 s | --model-request-seconds |
+| Refinement Painter time target | 540 s | --refinement-seconds |
+| Critic time target | 540 s | --critic-seconds |
+| Logical model request deadline | 510 s | --model-request-seconds |
 | Additional transport attempts | 3 | --model-retries |
 | Initial retry backoff | 2 s | --retry-backoff-seconds |
-| Individual transport attempt timeout | 60 s | --model-attempt-seconds |
+| Individual transport attempt timeout | 120 s | --model-attempt-seconds |
 | Outer drawing tool attempts per turn | 80 | --painter-tools |
 | First Painter committed primitives | 100 | --painter-primitives |
 | Refinement committed primitives | 50 | --refinement-primitives |
@@ -245,8 +245,8 @@ Phase 09 exposes the shared application service through the local REST/SSE backe
 
 Owner authorized this phase after PR #17 was merged at `e3a22012ec51c5c40766df9464ff89aeb64b27f6`. Preserve the two actual-image ADK agents, immutable evidence, Critic-only successful early exit, 30 rounds, original course pins and local deployment. Scope: centralized validated environment/CLI limits, bounded transport retries before response dispatch, safe actionable failure classification and durable timing events with live inspector, deterministic regression tests and Compose verification. The logical request deadline is total across all retries, never reset by backoff; the existing turn/run watchdog remains authoritative. Retries must never replay a tool call or a whole agent turn. No retry on authentication, invalid request, user cancellation or exhausted budget. No model calls in CI. Final live evidence remains Phase 14.
 
-Phase 13.1 initially raised the defaults; the latest owner-authorized shorter profile uses 1800 seconds per run, 600/480/300 seconds for initial/refinement/Critic turns, 270 seconds per logical request and 60 seconds per transport attempt; the primary policy table above reflects these current values. Earlier evidence sections retain the limits actually used by those historical experiments. All execution budgets are configurable through validated environment settings, but the fixed 30-round cap is not.
+Phase 13.1 initially raised the defaults; the latest owner-authorized shorter profile uses 1800 seconds per run, 600/540/540 seconds for initial/refinement/Critic turns, 510 seconds per logical request and 120 seconds per transport attempt; the primary policy table above reflects these current values. Earlier evidence sections retain the limits actually used by those historical experiments. All execution budgets are configurable through validated environment settings, but the fixed 30-round cap is not.
 
 Implementation: [reliability transport](../backend/app/infrastructure/agents/reliability.py) wraps only the run-local ADK LiteLLM client before response dispatch. The logical request timer is not restarted for retries. Each actual application transport attempt consumes the shared attempt budget, while native ADK counts logical calls separately. Successful tool operations remain committed exactly once and are not replayed by transport recovery. Both provider error classification and terminal reasons remain distinct; provider cancellation/billing and remote completion cannot be guaranteed. See [settings](DEPLOYMENT.md#execution-settings-phase-131) and [API diagnostics](API.md#phase-131-additive-execution-diagnostics).
 
-Four-attempt follow-up: 60 seconds independently per attempt, 2/4/8-second backoff, total 254 seconds before scheduling margin. The validated 270-second request default accommodates this; no whole-turn replay. HTTP 500 is now bounded-retry eligible. Remaining turn/run limits, Retry-After, cancellation and physical attempt cap still take precedence. CLI/web reject inconsistent configured deadlines. The standalone probe shares this transport policy and does not create painting evidence.
+Four-attempt follow-up: 120 seconds independently per attempt, 2/4/8-second backoff, total 494 seconds before scheduling margin. The validated 510-second request default accommodates this; no whole-turn replay. HTTP 500 is now bounded-retry eligible. Remaining turn/run limits, Retry-After, cancellation and physical attempt cap still take precedence. CLI/web reject inconsistent configured deadlines. The standalone probe shares this transport policy and does not create painting evidence.

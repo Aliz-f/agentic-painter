@@ -14,11 +14,11 @@ def clear_execution_environment(monkeypatch):
 
 def test_coordinated_defaults(tmp_path):
     request = load_run_request(tmp_path / "missing.env")
-    assert request.model_request_seconds == 270
-    assert request.model_attempt_seconds == 60
+    assert request.model_request_seconds == 510
+    assert request.model_attempt_seconds == 120
     assert request.painter_turn_seconds == 600
-    assert request.refinement_turn_seconds == 480
-    assert request.critic_turn_seconds == 300
+    assert request.refinement_turn_seconds == 540
+    assert request.critic_turn_seconds == 540
     assert request.timeout_seconds == 1800
     assert request.max_model_retries == 3
 
@@ -86,7 +86,7 @@ def test_committed_example_is_complete_and_valid(tmp_path):
     for field_name, _ in RUN_ENV.values():
         if field_name not in {"max_painter_calls", "max_refinement_calls", "max_critic_calls"}:
             assert getattr(request, field_name) == getattr(fallback, field_name)
-    assert request.minimum_retry_seconds == 255
+    assert request.minimum_retry_seconds == 495
     assert request.model_request_seconds >= request.minimum_retry_seconds
     assert request.timeout_seconds >= request.model_request_seconds
 
@@ -97,11 +97,11 @@ def test_committed_example_is_complete_and_valid(tmp_path):
         ("MAX_PAINTER_CALLS", "200"),
         ("MAX_REFINEMENT_CALLS", "100"),
         ("MAX_CRITIC_CALLS", "200"),
-        ("MODEL_REQUEST_SECONDS", "254"),
-        ("PAINTER_TURN_SECONDS", "269"),
-        ("REFINEMENT_TURN_SECONDS", "269"),
-        ("CRITIC_TURN_SECONDS", "269"),
-        ("RUN_TIMEOUT_SECONDS", "269"),
+        ("MODEL_REQUEST_SECONDS", "494"),
+        ("PAINTER_TURN_SECONDS", "509"),
+        ("REFINEMENT_TURN_SECONDS", "509"),
+        ("CRITIC_TURN_SECONDS", "509"),
+        ("RUN_TIMEOUT_SECONDS", "509"),
     ],
 )
 def test_incompatible_example_overrides_are_rejected(monkeypatch, name, value):

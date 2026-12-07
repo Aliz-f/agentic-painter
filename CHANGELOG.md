@@ -199,3 +199,5 @@ Earlier entries are historical development records.
 - Correct the example environment profile to 40/40/10 maximum supported per-turn call limits, document timeout relationships and unset fallback values, and validate the committed template and incompatible overrides in offline tests.
 
 - Shorten default run/turn/request/attempt time budgets to 1800/600/480/300/270/60 seconds respectively (run, Painter, refinement, Critic, logical request, individual attempt), retaining four attempts and deadline validation. Synchronize example, Compose and documentation; test the complete four-timeout sequence against a simulated remaining budget.
+
+- Increase per-attempt timeout to 120 seconds as requested; synchronize logical request (510 seconds), refinement and Critic turn targets (540 seconds each), example, Compose, tests and documentation. Keep initial Painter at 600 seconds, total run at 1800 seconds and three retries.

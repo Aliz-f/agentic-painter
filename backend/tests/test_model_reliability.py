@@ -259,7 +259,7 @@ def test_default_four_full_attempt_budgets_with_accelerated_clock(monkeypatch):
     )
     with pytest.raises(TimeoutError):
         asyncio.run(client.acompletion("model", [], []))
-    assert timeouts == [60] * 4
+    assert timeouts == [120] * 4
     assert waits == [2, 4, 8]
     assert remaining == 16
     assert events[-1][1]["retry_decision"] == "retry_limit"

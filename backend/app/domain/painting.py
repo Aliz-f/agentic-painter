@@ -22,16 +22,16 @@ class RunRequest:
     max_refinement_calls: int = 8
     max_critic_calls: int = 5
     painter_turn_seconds: int = 600
-    refinement_turn_seconds: int = 480
-    critic_turn_seconds: int = 300
-    model_request_seconds: int = 270
+    refinement_turn_seconds: int = 540
+    critic_turn_seconds: int = 540
+    model_request_seconds: int = 510
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50
     max_refinement_change: float = 0.35
     max_model_retries: int = 3
     model_retry_backoff_seconds: int = 2
-    model_attempt_seconds: int = 60
+    model_attempt_seconds: int = 120
 
     @property
     def minimum_retry_seconds(self) -> int:

@@ -54,8 +54,8 @@ def test_probe_installs_same_transport_policy(monkeypatch, settings):
             client = agent.model.llm_client
             assert isinstance(client, ReliableLiteLLMClient)
             assert client.request.max_model_retries == 3
-            assert client.request.model_attempt_seconds == 60
-            assert 0 < client.remaining() <= 270
+            assert client.request.model_attempt_seconds == 120
+            assert 0 < client.remaining() <= 510
             assert client.attempts_left() == 4
 
         async def run_async(self, **kwargs):
