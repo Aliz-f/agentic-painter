@@ -185,9 +185,7 @@ def validate_seed_store(seed_root: Path) -> dict:
                     "WHERE run_id = ? ORDER BY sequence",
                     (run_id,),
                 ).fetchall()
-                if [row["sequence"] for row in event_rows] != list(
-                    range(1, len(event_rows) + 1)
-                ):
+                if [row["sequence"] for row in event_rows] != list(range(1, len(event_rows) + 1)):
                     raise SeedDataError(f"Example event sequence is incomplete: {run_id}")
                 events = [json.loads(row["payload_json"]) for row in event_rows]
                 if _json_lines(run_path / "events.jsonl") != events:
@@ -214,9 +212,7 @@ def validate_seed_store(seed_root: Path) -> dict:
                     if round_row["review_path"]:
                         review = json.loads((run_path / round_row["review_path"]).read_text())
                         if review != json.loads(round_row["critic_feedback_json"]):
-                            raise SeedDataError(
-                                f"Example review differs from database: {run_id}"
-                            )
+                            raise SeedDataError(f"Example review differs from database: {run_id}")
                         if review["image_sha256"] != round_row["image_sha256"]:
                             raise SeedDataError(
                                 f"Example review references the wrong image: {run_id}"

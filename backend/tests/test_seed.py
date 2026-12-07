@@ -134,9 +134,7 @@ def test_seeded_examples_are_available_without_model_configuration(monkeypatch, 
                 image = await client.get(rounds[0]["image_url"])
                 assert image.status_code == 200
                 assert sha256(image.content).hexdigest() == rounds[0]["image_sha256"]
-                assert (
-                    await client.get(f"/api/v1/runs/{run_id}/conversation")
-                ).status_code == 200
+                assert (await client.get(f"/api/v1/runs/{run_id}/conversation")).status_code == 200
                 assert (await client.get(f"/api/v1/runs/{run_id}/metrics")).status_code == 200
                 exported = await client.get(f"/api/v1/runs/{run_id}/export")
                 assert exported.status_code == 200

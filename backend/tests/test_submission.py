@@ -91,8 +91,7 @@ def test_package_builds_verified_source_and_raw_results(monkeypatch, tmp_path):
     template = repository / "submission" / "README.md"
     template.parent.mkdir()
     template.write_text(
-        "Source: {{SOURCE_COMMIT}}\n"
-        "![Original](results/01-geometric-shapes/round_001.png)\n"
+        "Source: {{SOURCE_COMMIT}}\n![Original](results/01-geometric-shapes/round_001.png)\n"
     )
     subprocess.run(["git", "init", "-q", str(repository)], check=True)
     subprocess.run(["git", "add", "."], cwd=repository, check=True)
@@ -120,9 +119,10 @@ def test_package_builds_verified_source_and_raw_results(monkeypatch, tmp_path):
         assert sha256((output / name).read_bytes()).hexdigest() == digest
     with zipfile.ZipFile(output / "agentic-painter-source.zip") as archive:
         assert archive.testzip() is None
-        assert archive.read("examples/seed-data/manifest.json") == (
-            seed / "manifest.json"
-        ).read_bytes()
+        assert (
+            archive.read("examples/seed-data/manifest.json")
+            == (seed / "manifest.json").read_bytes()
+        )
     assert "{{SOURCE_COMMIT}}" not in (output / "README.md").read_text()
     with pytest.raises(ValueError, match="already exists"):
         prepare_submission.package(output, approve_data=True)
