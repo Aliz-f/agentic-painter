@@ -201,3 +201,10 @@ Earlier entries are historical development records.
 - Shorten default run/turn/request/attempt time budgets to 1800/600/480/300/270/60 seconds respectively (run, Painter, refinement, Critic, logical request, individual attempt), retaining four attempts and deadline validation. Synchronize example, Compose and documentation; test the complete four-timeout sequence against a simulated remaining budget.
 
 - Increase per-attempt timeout to 120 seconds as requested; synchronize logical request (510 seconds), refinement and Critic turn targets (540 seconds each), example, Compose, tests and documentation. Keep initial Painter at 600 seconds, total run at 1800 seconds and three retries.
+
+## Phase 13.1 — Final consistency review
+
+- Verified the 120-second attempt / 510-second logical request / 1800-second run profile across the environment example, native domain, Compose and documentation. No course pin or dependency changes.
+- Avoid premature Painter handoff by reserving one attempt rather than the full retry sequence; earlier enclosing deadlines still bound attempts. Classify HTTP 408 and remote disconnects as retryable; retain nonretryable authentication/invalid/unsupported errors.
+- Strengthen strict current-source transport evidence validation and negative tests; verify success on any of four attempts and Compose fallback consistency. Preserve historical evidence.
+- Owner authorized squash merge of PR #18 following exact-head green CI. Phase 14 checklist is ready; real provider connectivity and genuine final-source painting evidence remain unverified. No new live inference or Phase 14 implementation.

@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose provides a local two-container deployment.
 
-**Status:** Phases 00–13 merged and closed. Phase 13.1 reliability is under review in PR #18; Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–13 merged and closed. Phase 13.1 reliability implementation and final review are recorded in [PR #18](https://github.com/Aliz-f/agentic-painter/pull/18). After its merge, [Phase 14 final assignment delivery](docs/ROADMAP.md#phase-14-delivery-checklist) is next; live final-source evidence remains required. See [project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ Default CLI subject: stylized northern lights over a snowy Finnish landscape wit
 | Iterative feedback | [Robot portrait evidence](examples/robot-portrait) records two rounds, both reviews, all events and the full visible conversation. |
 | Reproducible submission | [Locked backend requirements](backend/requirements.txt), CLI instructions below, offline verifier, README observations and exported run ZIP support. |
 
-The committed robot bundle demonstrates real feedback-driven improvement but predates the latest source/configuration fingerprint. Before final submission, generate one replacement-key run from the final revision and pass both strict verifier flags as described under [offline evidence verification](#offline-evidence-verification). Do not alter historical evidence to make it appear current.
+The committed robot bundle demonstrates real feedback-driven improvement but predates the latest source/configuration fingerprint. Before final submission, generate a completed, current-source run with a valid replacement key that demonstrates actual feedback-driven refinement, and pass both strict verifier flags as described under [offline evidence verification](#offline-evidence-verification). Do not alter historical evidence to make it appear current.
 
 ## Run with Docker Compose (recommended)
 
@@ -192,8 +192,8 @@ Use `--port` for a non-default local port. It performs only GET requests to 127.
 
 ## Model reliability settings (Phase 13.1)
 
-The CLI and Docker/web backend share validated settings from the root `.env`. See [execution settings](docs/DEPLOYMENT.md#execution-settings-phase-131) and `.env.example`. Existing files need not be overwritten: unset options use the new defaults, but explicitly configured older timeouts must be updated to use the current profile. The example file explicitly selects 40/40/10 per-turn call caps; omitted keys retain conservative 12/8/5 fallback limits. Defaults now allow four 120-second attempts with 2/4/8-second backoff inside a 510-second logical request, with a 30-minute overall run cap; startup rejects insufficient configured deadlines. Stop any active run before applying settings and rebuild/recreate the services using `sh scripts/start.sh`. Longer budgets do not guarantee provider availability. The Activity inspector distinguishes transport waiting, retries and terminal failure; a cancelled or interrupted run never counts as assignment success.
+The CLI and Docker/web backend share validated settings from the root `.env`. See [execution settings](docs/DEPLOYMENT.md#execution-settings-phase-131) and `.env.example`. Existing files need not be overwritten: unset options use the new defaults, but explicitly configured older timeouts must be updated to use the current profile. The example file explicitly selects 40/40/10 per-turn call caps; omitted keys retain conservative 12/8/5 fallback limits. Defaults now allow four 120-second attempts with 2/4/8-second backoff inside a 510-second logical request, with a 30-minute overall run cap. Initial/refinement/Critic turn targets are 600/540/540 seconds; the existing 60-second hard-turn grace remains. Startup rejects inconsistent budgets. During a turn, the Painter can continue if one full attempt fits; a full four-attempt sequence is not guaranteed late in a turn. Stop any active run before applying settings and rebuild/recreate the services using `sh scripts/start.sh`. Longer budgets do not guarantee provider availability. The Activity inspector distinguishes transport waiting, retries and terminal failure; a cancelled or interrupted run never counts as assignment success.
 
 ### Diagnose first-call failures
 
-After updating the existing root `.env` values (do not overwrite the credential), recreate the backend and run `docker compose exec backend python -m app.connectivity`. The command checks DNS/TCP/TLS and authenticated model metadata without inference. See [the troubleshooting procedure](docs/DEPLOYMENT.md#first-call-failure-diagnosis). A real model response remains an owner-side acceptance check.
+After updating the existing root `.env` values (do not overwrite the credential), recreate the backend and run `docker compose exec backend python -m app.connectivity`. The command checks DNS/TCP/TLS and authenticated model metadata without inference. See [the troubleshooting procedure](docs/DEPLOYMENT.md#first-call-failure-diagnosis). A real model response remains an owner-side acceptance check. The explicit `docker compose exec backend python -m app.probe` text probe uses the same bounded retry policy; it is not a vision or painting test. Follow the [Phase 14 checklist](docs/ROADMAP.md#phase-14-delivery-checklist) after successful connectivity.

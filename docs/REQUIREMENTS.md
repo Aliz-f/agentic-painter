@@ -63,10 +63,10 @@ No numerical quality score alone determines success. The Critic decides based on
 
 | ID | Priority | Requirement | Acceptance evidence |
 |---|---|---|---|
-| NFR-14 | P1 | Configurable coordinated execution deadlines and bounded transport retries before dispatch | Slow first-attempt regression, real local HTTP adapter test |
+| NFR-14 | P1 | Configurable coordinated execution deadlines and bounded transport retries before dispatch | Slow first-attempt regression, four-attempt exhaustion/success, one-attempt reserve, real local HTTP adapter test |
 | NFR-15 | P1 | Safe status-aware diagnostics, retry decisions, request and attempt timing | SDK exception, activity projection, restart and connectivity tests |
-| NFR-16 | P1 | Verify newly instrumented completed transport evidence and preserve historical bundles | Corruption tests and API counter comparison |
-| NFR-17 | P1 | Test isolation and shared backend/frontend configuration contract | Isolated .env fixtures, custom Compose path/UID/GID, cross-layer CI |
+| NFR-16 | P1 | Verify newly instrumented completed transport evidence and preserve historical bundles | Corruption tests (marker, sequence, budget, timing, counters) and API counter comparison |
+| NFR-17 | P1 | Test isolation and shared backend/frontend configuration contract | Isolated .env fixtures, example/Compose/native default consistency, custom Compose path/UID/GID, cross-layer CI |
 | FR-21 | P1 | Valid scoreless review remains readable, with independent STOP/CONTINUE decision | Null-score decoder and local HTTP-provider regression |
 
 These requirements extend the original assignment without changing its agents, drawing model, canvas, image bindings, termination or dependency pins.
