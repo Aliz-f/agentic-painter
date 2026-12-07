@@ -211,7 +211,7 @@ The geometric image contains distinct red circle, yellow square and green triang
 
 ### 9.2. Sailboat and robot
 
-| Subject | First round | Intermediate or last reviewed round | Last reviewed round |
+| Subject | First round | Intermediate or last reviewed round | Last available image |
 |---|---|---|---|
 | Sailboat | ![Round 1](results/03-sailboat/round_001.png) | ![Round 3](results/03-sailboat/round_003.png) | ![Round 4](results/03-sailboat/round_004.png) |
 | Robot | ![Round 1](results/04-blue-robot/round_001.png) | ![Round 2](results/04-blue-robot/round_002.png) | ![Unreviewed partial](results/04-blue-robot/partial.png) |
