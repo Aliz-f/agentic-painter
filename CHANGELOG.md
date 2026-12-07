@@ -4,6 +4,9 @@ Notable changes are grouped by product capability.
 
 ## Unreleased
 
+### Documentation
+- Reorganize the root guide and illustrate system, layered backend, native agent loop, multimodal drawing, persistence, REST/SSE, deployment and termination behavior. Explain each accepted architecture decision and distinguish successful completion from runtime handoff and interruption.
+
 ### Added
 - Native ADK Painter–Critic drawing with a persistent 200×200 RGB canvas, distinct role prompts, actual PNG input to both agents and validated feedback.
 - Fourteen generic drawing primitives and atomic batching, with shape/effect controls and strict validation.

@@ -37,6 +37,14 @@ for path in sorted(paths):
     if re.search(r"\bphases?[\s_-]+\d|\bphase\d|\bPROJECT_STATE\.md\b|\bROADMAP\.md\b",
                  content, re.I):
         errors.append(f"Obsolete project-planning reference: {path.relative_to(ROOT)}")
+    for diagram in re.findall(r"```mermaid\s*\n([\s\S]*?)```", content):
+        if diagram.lstrip().startswith("sequenceDiagram"):
+            for line in diagram.splitlines():
+                if ";" in line:
+                    errors.append(
+                        f"Sequence diagram uses a literal semicolon: {path.relative_to(ROOT)}"
+                    )
+                    break
     for link in re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", content):
         if "://" in link or link.startswith(("#", "mailto:")):
             continue
