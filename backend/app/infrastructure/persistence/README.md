@@ -33,6 +33,7 @@ Completed runs have consecutive numbered PNGs and reviews, with matching committ
 |---|---|
 | `sqlite.py` | Schema, run and round state, advisory lock, ordered events, read snapshots and reconciliation |
 | `files.py` | Durable atomic file publication and safe original-file handling |
+| `seed.py` | Validates and stages a read-only historical example snapshot for an uninitialized Docker store |
 | `export.py` | Terminal evidence archive with an explicit allowlist and integrity checks |
 
 ---
@@ -49,3 +50,5 @@ Default locations: `data/painter.sqlite3` and `data/runs/<uuid>/`.
 > Use a local POSIX filesystem, keep the advisory lock file intact and stop processes before backing up the complete store. Never publish private data or credentials.
 
 See [data model](../../../../docs/DATA_MODEL.md) and [validation](../../../../docs/BACKEND_VALIDATION.md).
+
+For a fresh Docker store only, the seed initializer publishes a validated snapshot under the same run lock. It skips existing databases and unrelated history. See [seed-data decision](../../../../docs/decisions/ADR-010-example-seed.md).

@@ -13,6 +13,8 @@ Notable changes are grouped by product capability.
 - Reorganize the root guide and illustrate system, layered backend, native agent loop, multimodal drawing, persistence, REST/SSE, deployment and termination behavior. Explain each accepted architecture decision and distinguish successful completion from runtime handoff and interruption.
 
 ### Added
+- Validated first-start historical example initialization for Docker, with original artifacts, SQLite snapshot, no-key history access and preservation of existing stores.
+- Reproducible release preparation helpers and a separate submission guide; historical experiment provenance remains unchanged.
 - Native ADK Painter–Critic drawing with a persistent 200×200 RGB canvas, distinct role prompts, actual PNG input to both agents and validated feedback.
 - Fourteen generic drawing primitives and atomic batching, with shape/effect controls and strict validation.
 - Standalone CLI, text/vision probes, Painter/Critic diagnostics and original-file/HTTP evidence verification.

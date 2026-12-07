@@ -73,7 +73,7 @@ Set a valid key. The `openai/` prefix selects the OpenAI-compatible adapter. Oth
 > [!IMPORTANT]
 > Connect to the university network or VPN for Lehmus inference. Never commit your credential.
 
-You can browse existing local history without a model key. See [provider setup](docs/FOUNDATION.md).
+You can browse bundled example runs and existing local history without a model key. See [provider setup](docs/FOUNDATION.md).
 
 ---
 
@@ -103,11 +103,11 @@ sh scripts/start.sh
 
 Open **http://127.0.0.1:5173**.
 
-1. Enter a subject from the [12 example prompts](examples/prompts.md) and start a painting.
+1. Open History to explore the bundled recorded examples without inference, or enter a subject from the [12 example prompts](examples/prompts.md) and start a painting with a valid model key.
 2. Watch the agents work and inspect saved rounds, feedback and metrics.
 3. Open History to revisit earlier runs in the same store. Compare rounds or export their files.
 
-The script builds and starts both containers, creates the data directory and waits for health checks. Data stays in `data/` (or `PAINTER_DATA_DIR`) when containers stop. History displays recorded local runs; it does not automatically import file-only examples.
+The script builds and starts both containers, creates the data directory and waits for health checks. Data stays in `data/` (or `PAINTER_DATA_DIR`) when containers stop. On first Docker startup with an uninitialized store, the validated [example seed](examples/README.md#4-preloaded-history) supplies real historical runs. Existing stores are never replaced or merged with the examples. The separate file-only robot example is not automatically imported.
 
 | Operation | Command |
 |---|---|

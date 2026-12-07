@@ -23,6 +23,7 @@
 | 007 | [Trunk-based development and CI/CD](ADR-007-trunk-based-development.md) |
 | 008 | [uv dependency management and Ruff quality gates](ADR-008-python-tooling.md) |
 | 009 | [Maintain technical documentation with source](ADR-009-durable-project-context.md) |
+| 010 | [First-start historical example snapshot](ADR-010-example-seed.md) |
 
 ---
 
