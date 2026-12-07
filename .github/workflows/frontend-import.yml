@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/**"
+      - "compose.yaml"
+      - ".env.example"
+      - "docs/API.md"
       - ".github/workflows/frontend-import.yml"
 
 permissions:
@@ -18,8 +22,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Install locked dependencies
@@ -34,10 +38,10 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Audit all dependencies
         run: npm audit --audit-level=high
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.13"
       - name: Browser acceptance with isolated offline backend
@@ -46,7 +50,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/backend
           BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/agentic-painter-browser
         run: uv run --locked --with playwright==1.56.0 python ../frontend/tests/browser_acceptance.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: frontend-browser-acceptance

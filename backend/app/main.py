@@ -8,8 +8,8 @@ from pathlib import Path
 
 from app.application.painting import paint
 from app.application.runs import ActiveRunError, RunService
-from app.config import ConfigurationError, load_settings
-from app.domain.painting import DEFAULT_SUBJECT, RunRequest
+from app.config import ConfigurationError, load_run_request, load_settings
+from app.domain.painting import DEFAULT_SUBJECT
 from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.infrastructure.persistence.sqlite import SQLiteRunStore
 
@@ -21,40 +21,49 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--subject", default=DEFAULT_SUBJECT)
     parser.add_argument("--style", default="")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--max-llm-calls", type=int, default=900)
-    parser.add_argument("--timeout", type=int, default=3600)
-    parser.add_argument("--painter-calls", type=int, default=12)
-    parser.add_argument("--refinement-calls", type=int, default=8)
-    parser.add_argument("--critic-calls", type=int, default=5)
-    parser.add_argument("--painter-seconds", type=int, default=300)
-    parser.add_argument("--refinement-seconds", type=int, default=180)
-    parser.add_argument("--critic-seconds", type=int, default=150)
-    parser.add_argument("--model-request-seconds", type=int, default=150)
-    parser.add_argument("--painter-tools", type=int, default=80)
-    parser.add_argument("--painter-primitives", type=int, default=100)
-    parser.add_argument("--refinement-primitives", type=int, default=50)
-    parser.add_argument("--refinement-change", type=float, default=0.35)
-    parser.add_argument("--no-batch", action="store_true")
+    parser.add_argument("--max-llm-calls", type=int)
+    parser.add_argument("--timeout", type=int)
+    parser.add_argument("--painter-calls", type=int)
+    parser.add_argument("--refinement-calls", type=int)
+    parser.add_argument("--critic-calls", type=int)
+    parser.add_argument("--painter-seconds", type=int)
+    parser.add_argument("--refinement-seconds", type=int)
+    parser.add_argument("--critic-seconds", type=int)
+    parser.add_argument("--model-request-seconds", type=int)
+    parser.add_argument("--painter-tools", type=int)
+    parser.add_argument("--painter-primitives", type=int)
+    parser.add_argument("--refinement-primitives", type=int)
+    parser.add_argument("--refinement-change", type=float)
+    parser.add_argument("--batch", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--model-retries", type=int)
+    parser.add_argument("--retry-backoff-seconds", type=int)
+    parser.add_argument("--model-attempt-seconds", type=int)
     args = parser.parse_args(argv)
     logging.disable(logging.CRITICAL)
     try:
-        request = RunRequest(
-            subject=args.subject,
-            style=args.style,
-            max_llm_calls=args.max_llm_calls,
-            timeout_seconds=args.timeout,
-            enable_batch=not args.no_batch,
-            max_painter_calls=args.painter_calls,
-            max_refinement_calls=args.refinement_calls,
-            max_critic_calls=args.critic_calls,
-            painter_turn_seconds=args.painter_seconds,
-            refinement_turn_seconds=args.refinement_seconds,
-            critic_turn_seconds=args.critic_seconds,
-            model_request_seconds=args.model_request_seconds,
-            max_painter_tools=args.painter_tools,
-            max_painter_primitives=args.painter_primitives,
-            max_refinement_primitives=args.refinement_primitives,
-            max_refinement_change=args.refinement_change,
+        overrides = {
+            "subject": args.subject,
+            "style": args.style,
+            "max_llm_calls": args.max_llm_calls,
+            "timeout_seconds": args.timeout,
+            "enable_batch": args.batch,
+            "max_painter_calls": args.painter_calls,
+            "max_refinement_calls": args.refinement_calls,
+            "max_critic_calls": args.critic_calls,
+            "painter_turn_seconds": args.painter_seconds,
+            "refinement_turn_seconds": args.refinement_seconds,
+            "critic_turn_seconds": args.critic_seconds,
+            "model_request_seconds": args.model_request_seconds,
+            "max_painter_tools": args.painter_tools,
+            "max_painter_primitives": args.painter_primitives,
+            "max_refinement_primitives": args.refinement_primitives,
+            "max_refinement_change": args.refinement_change,
+            "max_model_retries": args.model_retries,
+            "model_retry_backoff_seconds": args.retry_backoff_seconds,
+            "model_attempt_seconds": args.model_attempt_seconds,
+        }
+        request = load_run_request(
+            **{name: value for name, value in overrides.items() if value is not None}
         )
     except ValueError as exc:
         print(f"Invalid painting request: {exc}", file=sys.stderr)

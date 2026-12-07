@@ -58,3 +58,15 @@ No numerical quality score alone determines success. The Critic decides based on
 
 - FR-19 (P1): Confirmed local user interruption of the matching API-owned active run; persisted `cancelled_by_user` reason and non-successful `interrupted` status, retained valid saved evidence, no normal manual approval or resume. Reject non-owned/terminal runs. Preserve the existing single-owner and local-origin restrictions.
 - FR-20 (P1): Compact display-only subject labels with full subject disclosure, clearly labeled scores, bounded paginated activity/conversation/usage displays, and explicit recorded incomplete-run reasons.
+
+## Phase 13.1 hardening traceability
+
+| ID | Priority | Requirement | Acceptance evidence |
+|---|---|---|---|
+| NFR-14 | P1 | Configurable coordinated execution deadlines and bounded transport retries before dispatch | Slow first-attempt regression, four-attempt exhaustion/success, one-attempt reserve, real local HTTP adapter test |
+| NFR-15 | P1 | Safe status-aware diagnostics, retry decisions, request and attempt timing | SDK exception, activity projection, restart and connectivity tests |
+| NFR-16 | P1 | Verify newly instrumented completed transport evidence and preserve historical bundles | Corruption tests (marker, sequence, budget, timing, counters) and API counter comparison |
+| NFR-17 | P1 | Test isolation and shared backend/frontend configuration contract | Isolated .env fixtures, example/Compose/native default consistency, custom Compose path/UID/GID, cross-layer CI |
+| FR-21 | P1 | Valid scoreless review remains readable, with independent STOP/CONTINUE decision | Null-score decoder and local HTTP-provider regression |
+
+These requirements extend the original assignment without changing its agents, drawing model, canvas, image bindings, termination or dependency pins.

@@ -3,6 +3,7 @@
 import logging
 import re
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -18,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.application.metrics import run_metrics
 from app.application.run_tasks import RunTaskOwner
 from app.application.runs import ActiveRunError, RunService
-from app.config import ConfigurationError, Settings, load_settings
+from app.config import ConfigurationError, Settings, load_run_request, load_settings
 from app.domain.painting import MAX_ROUNDS, RunRequest
 from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.infrastructure.persistence.export import ExportNotReady, build_export
@@ -149,11 +150,26 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app):
         configured = settings
+        config_error = None
+        execution_config_error = None
+        try:
+            app.state.run_defaults = load_run_request()
+        except ConfigurationError as exc:
+            app.state.run_defaults = RunRequest()
+            config_error = execution_config_error = str(exc)
         if configured is None:
             try:
                 configured = load_settings()
-            except ConfigurationError:
-                configured = None
+            except ConfigurationError as exc:
+                name = exc.missing_setting
+                if name in ("LEHMUS_API_KEY", "MODEL_ID", "API_BASE"):
+                    config_error = config_error or f"Set {name} in the root .env or environment."
+                else:
+                    config_error = config_error or "Model configuration is unavailable."
+        app.state.config_error = config_error
+        app.state.execution_config_error = execution_config_error
+        if config_error and config_error != "Model configuration is unavailable.":
+            app.state.execution_config_error = config_error
         store = SQLiteRunStore(output_root, configured.api_key if configured else "")
         try:
             store.reconcile()
@@ -163,7 +179,7 @@ def create_app(
         app.state.store = store
         app.state.owner = (
             RunTaskOwner(RunService(AdkPaintingEngine(configured, store.root), store))
-            if configured
+            if configured and config_error is None
             else None
         )
         try:
@@ -185,7 +201,10 @@ def create_app(
     @app.get("/api/health")
     def health():
         app.state.store.list_runs(limit=1)
-        return {"status": "ok", "model_configured": app.state.owner is not None}
+        result = {"status": "ok", "model_configured": app.state.owner is not None}
+        if app.state.execution_config_error is not None:
+            result["configuration_error"] = app.state.execution_config_error
+        return result
 
     @app.post("/api/v1/runs", status_code=202)
     async def start_run(body: StartRun, request: Request):
@@ -195,11 +214,13 @@ def create_app(
         ):
             raise HTTPException(415, "Use application/json.")
         try:
-            run_request = RunRequest(subject=body.subject)
+            run_request = replace(app.state.run_defaults, subject=body.subject)
         except ValueError:
             raise HTTPException(422, "Invalid subject.") from None
         if app.state.owner is None:
-            raise HTTPException(503, "Model configuration is unavailable.")
+            raise HTTPException(
+                503, app.state.config_error or "Model configuration is unavailable."
+            )
         run_id = await app.state.owner.start(run_request)
         return {"run_id": run_id, "status": "queued", "max_rounds": MAX_ROUNDS}
 

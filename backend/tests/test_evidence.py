@@ -62,6 +62,13 @@ def test_evidence_verifier_cli(completed, capsys):
         "sequence",
         "decision",
         "extra_png",
+        "transport_counter",
+        "transport_attempt",
+        "transport_marker",
+        "missing_transport_marker",
+        "transport_max_attempts",
+        "transport_deadline",
+        "transport_duration",
     ],
 )
 def test_reject_inconsistent_bundle(completed, corruption):
@@ -79,6 +86,16 @@ def test_reject_inconsistent_bundle(completed, corruption):
         data = json.loads(path.read_text())
         data["stop_reason"] = "max_rounds"
         path.write_text(json.dumps(data))
+    elif corruption in ("transport_counter", "transport_marker", "missing_transport_marker"):
+        path = completed / "summary.json"
+        data = json.loads(path.read_text())
+        if corruption == "transport_counter":
+            data["provider_attempts"] += 1
+        elif corruption == "transport_marker":
+            data["transport_evidence_version"] = 0
+        else:
+            del data["transport_evidence_version"]
+        path.write_text(json.dumps(data))
     elif corruption == "extra_png":
         (completed / "round_003.png").write_bytes((completed / "round_001.png").read_bytes())
     else:
@@ -86,6 +103,18 @@ def test_reject_inconsistent_bundle(completed, corruption):
         events = [json.loads(line) for line in path.read_text().splitlines()]
         if corruption == "sequence":
             events[-1]["sequence"] += 1
+        elif corruption in ("transport_attempt", "transport_deadline", "transport_max_attempts"):
+            attempt = next(e for e in events if e["kind"] == "model_attempt")
+            if corruption == "transport_attempt":
+                attempt["attempt"] = 2
+            elif corruption == "transport_deadline":
+                attempt["attempt_timeout_seconds"] = 9999
+            else:
+                request = next(e for e in events if e["kind"] == "model_request")
+                request["max_attempts"] = attempt["max_attempts"] = 5
+        elif corruption == "transport_duration":
+            result = next(e for e in events if e["kind"] == "model_result")
+            result["elapsed_seconds"] = float("inf")
         else:
             critic = next(
                 e

@@ -1016,13 +1016,18 @@ def test_painter_request_excludes_old_turn_history_and_keeps_current_tools(
     assert verify_run(result.path)["rounds"] == 2
 
 
-def test_painter_hands_off_when_full_request_cannot_fit_hard_turn_deadline(
+def test_painter_hands_off_when_one_attempt_cannot_fit_hard_turn_deadline(
     monkeypatch, settings, tmp_path
 ):
     captured = fake_provider(monkeypatch, [drawing(), submit("STOP")])
     result = asyncio.run(
         AdkPaintingEngine(settings, tmp_path).run(
-            RunRequest("Circle", painter_turn_seconds=80, model_request_seconds=150)
+            RunRequest(
+                "Circle",
+                painter_turn_seconds=80,
+                model_request_seconds=150,
+                model_attempt_seconds=150,
+            )
         )
     )
     assert len(captured) == 2
@@ -1030,6 +1035,22 @@ def test_painter_hands_off_when_full_request_cannot_fit_hard_turn_deadline(
         "painter_request_time_reserve"
     )
     assert verify_run(result.path)["rounds"] == 1
+
+
+def test_painter_can_continue_when_one_attempt_fits_but_all_retries_do_not(
+    monkeypatch, settings, tmp_path
+):
+    captured = fake_provider(monkeypatch, [drawing(), response("Complete"), submit("STOP")])
+    result = asyncio.run(
+        AdkPaintingEngine(settings, tmp_path).run(
+            RunRequest("Circle", painter_turn_seconds=80, model_request_seconds=510)
+        )
+    )
+    assert len(captured) == 3
+    assert verify_run(result.path)["rounds"] == 1
+    assert summary(result.path)["rounds"][0]["painter"]["end_reason"] != (
+        "painter_request_time_reserve"
+    )
 
 
 def _parallel_response(tool, arguments, count):

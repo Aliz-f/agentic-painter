@@ -101,6 +101,7 @@ httpcore2==2.18.0 ; sys_platform != 'emscripten'
     # via httpx2
 httpx==0.29.0
     # via
+    #   agentic-painter
     #   google-adk
     #   google-genai
     #   huggingface-hub
@@ -149,7 +150,9 @@ multidict==7.2.1
     #   aiohttp
     #   yarl
 openai==3.65.0
-    # via litellm
+    # via
+    #   agentic-painter
+    #   litellm
 opentelemetry-api==1.45.2
     # via
     #   fastapi

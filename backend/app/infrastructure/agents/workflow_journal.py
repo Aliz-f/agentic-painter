@@ -59,6 +59,11 @@ class WorkflowJournal:
             terminal_summary=safe_trace(summary, self.secret),
             status=summary["status"],
             reason=summary["stop_reason"],
+            **(
+                {"diagnostic": summary["termination_diagnostic"]}
+                if summary.get("termination_diagnostic") is not None
+                else {}
+            ),
         )
 
     def emit(self, kind: str, round_number: int, **payload):
@@ -91,6 +96,8 @@ class WorkflowJournal:
             "turn_start",
             "painter_handoff",
             "model_request",
+            "model_attempt",
+            "model_result",
             "tool_result",
             "review",
             "run_end",
@@ -101,6 +108,21 @@ class WorkflowJournal:
                 detail = entry["review"]["decision"]
             elif kind == "model_request":
                 detail = f"#{entry['number']} (turn #{entry['turn_request']})"
+            elif kind == "model_attempt":
+                detail = (
+                    f"request #{entry['number']} attempt {entry['attempt']}/{entry['max_attempts']}"
+                    f" (up to {entry['attempt_timeout_seconds']}s)"
+                )
+            elif kind == "model_result":
+                detail = (
+                    f"request #{entry['number']} attempt {entry['attempt']}: "
+                    f"{entry['outcome']} after {entry['elapsed_seconds']}s"
+                )
+                if entry["outcome"] == "error":
+                    detail += f" — {entry['failure_kind']}: {entry['hint']}"
+                    detail += f" ({entry['retry_decision']})"
+                    if entry["retrying"]:
+                        detail += f"; retry in {entry['retry_delay_seconds']}s"
             elif kind == "tool_result":
                 result = entry.get("result", {})
                 state = result.get("status", "error" if "error" in result else "unknown")

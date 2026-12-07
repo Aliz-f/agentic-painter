@@ -171,3 +171,40 @@ Owner authorized all of Phase 13 on 2026-12-06. Branch `build/phase-13-compose`,
 ## Phase 13 closure and startup message
 
 Phase 13 closed: PR #16 merged at `69fc1da6f2404140bfdec31a438e8ab242c2f3f8`; [main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47701108839) and [main Compose smoke](https://github.com/Aliz-f/agentic-painter/actions/runs/47701108796) passed. Owner requested a startup console message. `sh scripts/start.sh` launches the same two-service deployment and prints the browser URL, proxied API/health URL and internal backend address only after Compose `--wait` succeeds. Failure exit code is propagated without a success banner. No direct backend port exposure, provider calls, runtime/dependency changes or Phase 14 work. The original Docker Compose command remains available without the custom console banner.
+
+- Phase 13.1 in progress: centralized validated execution settings shared by CLI, API and Compose; reliability and timing work is reviewed separately before merge.
+
+## Phase 13.1 — Reliability candidate
+
+- PR #17 squash-merged at `e3a2201`, post-merge CI and Compose passed.
+- Draft PR #18: longer coordinated deadlines, 17 validated environment execution settings shared by CLI/API/Compose, bounded transport retries within the existing deadline, safe diagnostics, durable attempt metrics, restart counter recovery, and live request timer.
+- Regression checks distinguish persistent timeout from successful transient recovery and verify no replay after committed Painter operations or Critic requests. Browser pagination supports the added journal entries.
+- No changes to course model/versions, native ADK turn orchestration, real-image binding, immutable evidence, 30 rounds, or successful termination semantics. Exact head `f7daf9b` passed all five GitHub checks. Final audit adds direct safe classification/transient-retry coverage, corrects stale current-default/setup text, and moves CI actions to current Node 24 releases after exact-head jobs exposed Node 20 deprecation annotations. The first maintenance run failed during setup because `setup-uv` does not publish a floating `v10` tag; the workflow now uses verified release tag `v10.4.2`.
+- Read-only audit covered 47 ignored workflow runs, four Painter demos, eight Critic demos and 230 project/run PNGs: all 21 completed bundles verify internally, all images satisfy the 200×200 RGB contract, six completed bundles match assignment configuration, and none matches current source. Several complex Critic approvals remain visually optimistic; historical artifacts were not rewritten. Final replacement-key current-source evidence and owner review remain pending; no live inference or existing user-data change.
+
+## Unreleased — Phase 13.1 audit hardening
+
+- Separate logical 600-second request and 300-second attempt budgets, increase coordinated turn targets, pass HTTP timeout to the SDK, and preserve real SDK HTTP status/retry metadata.
+- Report distinct response/transport failures and retry decisions, account for physical attempts, recover diagnostics from durable events, verify new transport evidence and preserve historical bundles.
+- Support scoreless Critic reviews in the frontend; isolate tests from developer configuration, honor Compose startup overrides and run cross-layer CI.
+- Add an explicit metadata connectivity diagnostic and local HTTP adapter regression; real provider response still requires owner verification. No agent redesign, new paid request or live acceptance claim.
+
+Earlier entries are historical development records.
+
+## Unreleased — four-attempt follow-up
+
+- Raise retries to three, retain the transport-only retry architecture, independently bound each attempt, and validate fully resolved request/turn/run deadlines; default request 1250 seconds, turn targets 1800/1500/1500, attempt 300 seconds. Retry HTTP 500 within the same budgets.
+- Share the retry policy with the explicit live text probe and display all four attempts in the frontend. Add tests for recovery on every attempt, full exhaustion and invalid coordinated settings. Historical run limits are unchanged.
+
+- Correct the example environment profile to 40/40/10 maximum supported per-turn call limits, document timeout relationships and unset fallback values, and validate the committed template and incompatible overrides in offline tests.
+
+- Shorten default run/turn/request/attempt time budgets to 1800/600/480/300/270/60 seconds respectively (run, Painter, refinement, Critic, logical request, individual attempt), retaining four attempts and deadline validation. Synchronize example, Compose and documentation; test the complete four-timeout sequence against a simulated remaining budget.
+
+- Increase per-attempt timeout to 120 seconds as requested; synchronize logical request (510 seconds), refinement and Critic turn targets (540 seconds each), example, Compose, tests and documentation. Keep initial Painter at 600 seconds, total run at 1800 seconds and three retries.
+
+## Phase 13.1 — Final consistency review
+
+- Verified the 120-second attempt / 510-second logical request / 1800-second run profile across the environment example, native domain, Compose and documentation. No course pin or dependency changes.
+- Avoid premature Painter handoff by reserving one attempt rather than the full retry sequence; earlier enclosing deadlines still bound attempts. Classify HTTP 408 and remote disconnects as retryable; retain nonretryable authentication/invalid/unsupported errors.
+- Strengthen strict current-source transport evidence validation and negative tests; verify success on any of four attempts and Compose fallback consistency. Preserve historical evidence.
+- Owner authorized squash merge of PR #18 following exact-head green CI. Phase 14 checklist is ready; real provider connectivity and genuine final-source painting evidence remain unverified. No new live inference or Phase 14 implementation.

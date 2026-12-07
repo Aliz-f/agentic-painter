@@ -84,7 +84,14 @@ def layout(page, out):
         expect(page.get_by_role("button", name="Download PNG")).to_be_visible()
         expect(page.get_by_role("button", name="Export ZIP")).to_be_visible()
         page.get_by_role("button", name="Activity", exact=True).click()
-        assert page.locator(".event-list .event-item:visible").count() > 1
+        rows = page.locator(".event-list .event-item:visible")
+        expect(rows.first).to_be_visible()
+        if rows.count() == 1:
+            # A final page containing only the terminal event is valid.
+            page.get_by_role("navigation", name="Activity pagination").get_by_role(
+                "button", name="Previous", exact=True
+            ).click()
+        assert rows.count() > 1
         page.get_by_role("button", name="Feedback", exact=True).focus()
         page.keyboard.press("Enter")
         expect(page.get_by_role("button", name="Feedback", exact=True)).to_have_attribute("aria-pressed", "true")
@@ -121,6 +128,10 @@ def run_browser(browser, root, out, *, cancel=False):
             expect(page.get_by_role("button", name="Stop generation")).to_be_enabled()
             expect(page.get_by_role("button", name="Export ZIP")).to_be_disabled()
             expect(page.get_by_alt_text("Original saved painting, round 1")).to_be_visible()
+            timing = page.get_by_role("region", name="Model request timing")
+            expect(timing).to_be_visible()
+            expect(timing).to_contain_text("Waiting for provider response")
+            expect(timing).to_contain_text("Attempt 1 / 4")
             if cancel:
                 page.get_by_role("button", name="Stop generation").click()
                 page.get_by_role("button", name="Keep generating").click()
@@ -136,6 +147,7 @@ def run_browser(browser, root, out, *, cancel=False):
                 assert wait_state(client, path)["status"] == "completed"
                 expect(page.get_by_alt_text("Original saved painting, round 2")).to_be_visible()
                 expect(page.get_by_text("History drained", exact=True)).to_be_visible()
+                expect(timing).to_have_count(0)
                 page.get_by_role("button", name="Feedback", exact=True).click()
                 expect(page.locator(".score-decision")).to_contain_text("STOP")
                 page.get_by_role("button", name="Logs", exact=True).click()

@@ -2,7 +2,7 @@
 
 A multimodal multi-agent AI painting application built with Google ADK. The native CLI and local REST/SSE backend share the same autonomous Painter–Critic workflow, SQLite history and independently verifiable evidence bundles. The browser dashboard provides live activity, saved images, reviews, history, comparison and evidence exports. Docker Compose provides a local two-container deployment.
 
-**Status:** Phases 00–13 merged and closed. Phase 14 final assignment delivery remains separate. See [project state](docs/PROJECT_STATE.md).
+**Status:** Phases 00–13 merged and closed. Phase 13.1 reliability implementation and final review are recorded in [PR #18](https://github.com/Aliz-f/agentic-painter/pull/18). After its merge, [Phase 14 final assignment delivery](docs/ROADMAP.md#phase-14-delivery-checklist) is next; live final-source evidence remains required. See [project state](docs/PROJECT_STATE.md).
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,18 @@ flowchart LR
 The assignment implementation uses Python, Google ADK 2.14.1, LiteLLM 1.109.1, the required Gemma 4 model through Lehmus AI, and Pillow. Python dependencies are managed by uv; Ruff handles linting and formatting. FastAPI, SQLite, React/TypeScript/Vite, Figma and local Docker Compose belong to the agreed P1 local application roadmap, beyond the course's P0 minimum; P2 alone is optional. No Nginx or production infrastructure is implemented or planned.
 
 Default CLI subject: stylized northern lights over a snowy Finnish landscape with a moon, mountains, pine trees and a partially frozen lake. The curated assignment evidence uses a friendly blue robot portrait so feedback can be applied through safe local edits rather than destructive scene repainting.
+
+## Assignment checklist
+
+| Requirement | Implementation / evidence |
+|---|---|
+| Two ADK agents and native orchestration | Painter and Critic are distinct `LlmAgent` instances inside one `LoopAgent(max_iterations=30)` invocation. |
+| Actual multimodal input | Both agents receive an inline `image/png`; Critic is bound to the exact immutable saved round bytes. |
+| 200×200 drawing and tools | One persistent RGB canvas, fourteen generic pixel primitives plus atomic batch, and one numbered PNG per completed Painter turn. |
+| Iterative feedback | [Robot portrait evidence](examples/robot-portrait) records two rounds, both reviews, all events and the full visible conversation. |
+| Reproducible submission | [Locked backend requirements](backend/requirements.txt), CLI instructions below, offline verifier, README observations and exported run ZIP support. |
+
+The committed robot bundle demonstrates real feedback-driven improvement but predates the latest source/configuration fingerprint. Before final submission, generate a completed, current-source run with a valid replacement key that demonstrates actual feedback-driven refinement, and pass both strict verifier flags as described under [offline evidence verification](#offline-evidence-verification). Do not alter historical evidence to make it appear current.
 
 ## Run with Docker Compose (recommended)
 
@@ -134,7 +146,7 @@ The verifier checks original PNG bytes and hashes, numbered reviews and their sc
 
 ## Durable local run history (Phase 08)
 
-The existing CLI now uses the application run service and a local SQLite store. Default artifacts remain in `data/runs/<uuid>/`; metadata and canonical ordered events live in `data/painter.sqlite3`. A nonstandard `--output-dir` has its own store (`painter.sqlite3` inside that directory, or beside it when its basename is `runs`). One active owner per store is enforced by an exclusive POSIX file lock plus a database constraint; separate stores may run independently. A later CLI start reconciles abandoned queued/running runs as interrupted, never resumes them, quarantines unreferenced numbered artifacts and flags missing/corrupt references. JSONL, conversation and summary files remain independently verifiable evidence projections. Earlier file-only run directories are left intact and are not automatically imported into SQLite. Phase 08 introduced storage; Phase 09 adds the API described below. UI remains future work. See [persistence contract](docs/DATA_MODEL.md).
+The existing CLI now uses the application run service and a local SQLite store. Default artifacts remain in `data/runs/<uuid>/`; metadata and canonical ordered events live in `data/painter.sqlite3`. A nonstandard `--output-dir` has its own store (`painter.sqlite3` inside that directory, or beside it when its basename is `runs`). One active owner per store is enforced by an exclusive POSIX file lock plus a database constraint; separate stores may run independently. A later CLI start reconciles abandoned queued/running runs as interrupted, never resumes them, quarantines unreferenced numbered artifacts and flags missing/corrupt references. JSONL, conversation and summary files remain independently verifiable evidence projections. Earlier file-only run directories are left intact and are not automatically imported into SQLite. Phase 08 introduced storage and Phase 09 added the API described below; the current browser UI and Compose deployment use that same persisted backend. See [persistence contract](docs/DATA_MODEL.md).
 
 History queries initialize an absent/empty database automatically. Reconciliation keeps historical review counts even when an artifact later becomes invalid; inspect the run's summary.artifact_integrity field for detected affected rounds and valid reviewed count. Read queries do not reconcile active or abandoned runs implicitly. See [data model](docs/DATA_MODEL.md).
 
@@ -146,7 +158,7 @@ From `backend/`, after `uv sync --locked`:
 uv run --locked uvicorn app.presentation.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-graceful-shutdown 10 --no-access-log
 ```
 
-Open http://127.0.0.1:8000/docs for interactive OpenAPI documentation. Health and history require no model call. New runs require valid root `.env` or exported settings and network access to Lehmus; replace the exposed credential before further live requests. If model configuration is absent, history remains readable but POST returns 503; restart the server after configuring it. Use one worker and localhost only. Browser requests must use a loopback origin and a trusted Host (localhost or 127.0.0.1; internal backend host is reserved for the future Vite proxy). Non-browser local clients without Origin remain supported. No cross-origin CORS access is enabled. No `--reload` while painting. The CLI and API share the default data store and exclusive run lock.
+Open http://127.0.0.1:8000/docs for interactive OpenAPI documentation. Health and history require no model call. New runs require valid root `.env` or exported settings and network access to Lehmus; replace the exposed credential before further live requests. If model configuration is absent, history remains readable but POST returns 503; restart the server after configuring it. Use one worker and localhost only. Browser requests must use a loopback origin and a trusted Host (localhost or 127.0.0.1; internal backend host is reserved for the Compose Vite proxy). Non-browser local clients without Origin remain supported. No cross-origin CORS access is enabled. No `--reload` while painting. The CLI and API share the default data store and exclusive run lock.
 
 ```bash
 curl -sS http://127.0.0.1:8000/api/health
@@ -177,3 +189,11 @@ uv run --locked python -m app.validate_backend --run-id RUN_ID
 ```
 
 Use `--port` for a non-default local port. It performs only GET requests to 127.0.0.1, checks the current source and recorded assignment configuration, verifies the ZIP with the independent evidence verifier, and compares HTTP round/review/image bytes, ordered SSE and reconnect history, conversation, metrics and terminal state. It uses temporary files and does not change run data or trigger a new painting. A completed run from older source (including an earlier phase) fails the strict source check by design. Inspect the original saved images and Critic feedback manually; a successful mechanical check is not proof of artistic quality or external provider authenticity. See [backend validation](docs/BACKEND_VALIDATION.md).
+
+## Model reliability settings (Phase 13.1)
+
+The CLI and Docker/web backend share validated settings from the root `.env`. See [execution settings](docs/DEPLOYMENT.md#execution-settings-phase-131) and `.env.example`. Existing files need not be overwritten: unset options use the new defaults, but explicitly configured older timeouts must be updated to use the current profile. The example file explicitly selects 40/40/10 per-turn call caps; omitted keys retain conservative 12/8/5 fallback limits. Defaults now allow four 120-second attempts with 2/4/8-second backoff inside a 510-second logical request, with a 30-minute overall run cap. Initial/refinement/Critic turn targets are 600/540/540 seconds; the existing 60-second hard-turn grace remains. Startup rejects inconsistent budgets. During a turn, the Painter can continue if one full attempt fits; a full four-attempt sequence is not guaranteed late in a turn. Stop any active run before applying settings and rebuild/recreate the services using `sh scripts/start.sh`. Longer budgets do not guarantee provider availability. The Activity inspector distinguishes transport waiting, retries and terminal failure; a cancelled or interrupted run never counts as assignment success.
+
+### Diagnose first-call failures
+
+After updating the existing root `.env` values (do not overwrite the credential), recreate the backend and run `docker compose exec backend python -m app.connectivity`. The command checks DNS/TCP/TLS and authenticated model metadata without inference. See [the troubleshooting procedure](docs/DEPLOYMENT.md#first-call-failure-diagnosis). A real model response remains an owner-side acceptance check. The explicit `docker compose exec backend python -m app.probe` text probe uses the same bounded retry policy; it is not a vision or painting test. Follow the [Phase 14 checklist](docs/ROADMAP.md#phase-14-delivery-checklist) after successful connectivity.

@@ -84,6 +84,8 @@ def event_type(entry):
         "snapshot": "canvas.updated",
         "review": "critic.feedback",
         "model_request": "model.requested",
+        "model_attempt": "model.attempt",
+        "model_result": "model.result",
         "message": "agent.message",
         "painter_handoff": "painter.handoff",
         "usage": "model.usage",
@@ -671,6 +673,35 @@ class SQLiteRunStore:
             rounds=recovered_rounds,
             model_requests_prepared=sum(e["kind"] == "model_request" for e in raw),
         )
+        attempts = [e for e in raw if e["kind"] == "model_attempt"]
+        if attempts or "provider_attempts" in manifest:
+            manifest["provider_attempts"] = len(attempts)
+            manifest["provider_retries"] = sum(e["attempt"] > 1 for e in attempts)
+            results = [e for e in raw if e["kind"] == "model_result"]
+            manifest["provider_errors"] = sum(e["outcome"] == "error" for e in results)
+            last = results[-1] if results else None
+            latest = attempts[-1] if attempts else {}
+            manifest["last_provider_error"] = (
+                {
+                    k: v
+                    for k, v in last.items()
+                    if k not in ("sequence", "timestamp", "kind", "round_number")
+                }
+                if last
+                and last["outcome"] == "error"
+                and latest.get("number") == last["number"]
+                and latest.get("attempt") == last["attempt"]
+                else None
+            )
+            manifest["termination_diagnostic"] = {
+                "reason": reason,
+                "hint": "Execution interrupted or abandoned; inspect the last committed request.",
+                "round_number": manifest["active_round"],
+                "stage": manifest.get("active_stage"),
+                "request_number": manifest["model_requests_prepared"] or None,
+                "agent": latest.get("author"),
+                "attempt": latest.get("attempt"),
+            }
         entry = {
             "sequence": len(raw) + 1,
             "timestamp": utc_now(),
@@ -678,6 +709,11 @@ class SQLiteRunStore:
             "round_number": manifest["active_round"],
             "status": status,
             "reason": reason,
+            **(
+                {"diagnostic": manifest["termination_diagnostic"]}
+                if manifest.get("termination_diagnostic") is not None
+                else {}
+            ),
         }
         self.append(run_id, entry, manifest)
         self.project(run_id)

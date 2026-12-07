@@ -61,6 +61,7 @@ export interface UsageReport {eventId:string;roundNumber:number|null;agent:Retur
 export interface ObservedMetrics {
   runId:string;status:RunStatus;elapsedSeconds:number|null;reviewedRounds:number;completedRoundEvents:number;
   preparedRequests:number;painterRequests:number;criticRequests:number;toolCalls:number;toolResults:number;toolErrors:number;
+  providerAttempts?:number|null;providerRetries?:number|null;providerErrors?:number|null;
   successfulPrimitives:number|null;inputTokens:null;outputTokens:null;totalTokens:null;usageReports:UsageReport[];
   rounds:ObservedRound[];integrityFailed:boolean;affectedRounds:number[];
 }
@@ -87,6 +88,9 @@ export function decodeMetrics(value:unknown,expectedId:string):ObservedMetrics{
     reviewedRounds:count(r.rounds_reviewed),completedRoundEvents:count(r.rounds_completed_events),preparedRequests:count(r.model_requests_prepared),
     painterRequests:count(r.painter_model_requests),criticRequests:count(r.critic_model_requests),toolCalls:count(r.tool_calls),
     toolResults:count(r.tool_results),toolErrors:count(r.tool_errors),successfulPrimitives:nullableCount(r.reported_successful_primitives),
+    ...(r.provider_attempts===undefined?{}:{providerAttempts:nullableCount(r.provider_attempts)}),
+    ...(r.provider_retries===undefined?{}:{providerRetries:nullableCount(r.provider_retries)}),
+    ...(r.provider_errors===undefined?{}:{providerErrors:nullableCount(r.provider_errors)}),
     inputTokens:null,outputTokens:null,totalTokens:null,usageReports,rounds,integrityFailed:integrity!==null,affectedRounds:[...new Set(affected)]};
 }
 export function createInspectorService(client=createApiClient()){
@@ -100,7 +104,7 @@ export function createInspectorService(client=createApiClient()){
   };
 }
 export const inspectorService=createInspectorService();
-export const invalidatesInspector=(type:string)=>["run.started","round.started","painter.completed","critic.completed","tool.called","tool.completed","agent.message","painter.handoff","model.requested","model.usage","canvas.updated","critic.feedback","round.completed","run.completed","run.failed","run.interrupted"].includes(type);
+export const invalidatesInspector=(type:string)=>["run.started","round.started","painter.completed","critic.completed","tool.called","tool.completed","agent.message","painter.handoff","model.requested","model.result","model.usage","canvas.updated","critic.feedback","round.completed","run.completed","run.failed","run.interrupted"].includes(type);
 export function formatObserved(value:number|null,suffix=""){return value===null?"Unavailable":`${value}${suffix}`;}
 export function maskMetricRounds(metrics:ObservedMetrics,affected:readonly number[]):ObservedRound[]{
   const invalid=new Set([...metrics.affectedRounds,...affected]);

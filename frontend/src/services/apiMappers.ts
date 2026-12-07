@@ -1,6 +1,6 @@
 import type { HealthDto, HistoryDto, RunDetailDto, RunRowDto, StartRunDto } from "../types/api.ts";
 import type { HealthState, HistoryResponse, HistoryRun, RunStatus } from "../types/studio.ts";
-import { protocolError } from "./apiClient.ts";
+import { executionConfigError, protocolError } from "./apiClient.ts";
 
 const states: readonly RunStatus[] = ["queued", "running", "completed", "failed", "interrupted"];
 export const isRunId = (id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
@@ -36,7 +36,9 @@ function status(value: unknown): RunStatus {
 export function decodeHealth(value: unknown): HealthDto {
   const r = object(value);
   if (r.status !== "ok" || typeof r.model_configured !== "boolean") throw protocolError();
-  return { status: "ok", model_configured: r.model_configured };
+  if(r.configuration_error!==undefined && (!executionConfigError(r.configuration_error)||r.model_configured))throw protocolError();
+  return { status: "ok", model_configured: r.model_configured,
+    ...(executionConfigError(r.configuration_error)?{configuration_error:r.configuration_error}:{}) };
 }
 export function decodeStart(value: unknown): StartRunDto {
   const r = object(value);
@@ -65,7 +67,8 @@ export function decodeHistory(value: unknown): HistoryDto {
 }
 
 export function mapHealth(dto: HealthDto): HealthState {
-  return { server: "connected", modelConfigured: dto.model_configured };
+  return { server: "connected", modelConfigured: dto.model_configured,
+    ...(dto.configuration_error?{configurationError:dto.configuration_error}:{}) };
 }
 export function stopReasonLabel(reason: string | null): string | null {
   if (reason === null) return null;
@@ -78,6 +81,12 @@ export function stopReasonLabel(reason: string | null): string | null {
     model_call_limit: "Model request limit reached", painter_request_timeout: "Painter request timed out",
     critic_request_timeout: "Critic request timed out", painter_turn_timeout: "Painter turn timed out",
     critic_turn_timeout: "Critic turn timed out",
+    provider_connection: "Provider connection failed — check VPN, DNS and TLS",
+    provider_authentication: "Provider authentication or permission failed",
+    provider_rate_limit: "Provider rate or capacity limit",
+    provider_unavailable: "Provider service unavailable",
+    provider_request_rejected: "Provider rejected the request",
+    provider_server_error: "Provider server error",
   };
   return Object.prototype.hasOwnProperty.call(labels, reason) ? labels[reason] :
     /^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(reason) ? `Recorded reason: ${reason}` : "Other recorded stop reason";

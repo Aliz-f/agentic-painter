@@ -26,7 +26,7 @@ docker compose ps
 
 The startup script sets host UID/GID defaults (export explicit overrides if needed), starts Compose with `--wait`, and prints browser/API addresses only on success. Direct `docker compose up --build -d --wait` remains available with the usual Compose output, but does not print the custom banner. Open http://127.0.0.1:5173. For reading history no API key is required; leave the key blank for read-only mode. To generate actual artwork, configure a valid replacement credential in the ignored root .env, connect to the campus network/VPN, and recreate the backend. Model defaults are the pinned course model and API base. Never paste secrets into commands or share docker inspect/config output containing them. Compose interpolation uses exported environment variables first. Only the backend gets these settings; no key is baked into images or passed to frontend. The frontend is served as a built application by Vite preview, used only for local deployment.
 
-The UID/GID override defaults to 1000:1000. The startup script defaults to your current user IDs; for direct Compose use, export `PAINTER_UID` and `PAINTER_GID` to match your host IDs; you may persist the non-secret values in .env. Do not run as root to bypass permission issues; fix ownership of your own data directory deliberately. The bind mount refuses to create a missing host path, preventing Docker from silently creating a root-owned data directory. On Docker Desktop check file-sharing permissions. Existing history is not migrated or copied: the default bind maps the same ./data directory to /app/data (database and runs). Optional PAINTER_DATA_DIR changes the complete store location, not only the PNG path.
+The UID/GID override defaults to 1000:1000. The startup script defaults to your current user IDs; for direct Compose use, export `PAINTER_UID` and `PAINTER_GID` to match your host IDs; you may persist the non-secret values in .env. The startup script resolves these overrides and the data directory through Compose's interpolation environment, without sourcing .env as shell code or printing its contents. Do not run as root to bypass permission issues; fix ownership of your own data directory deliberately. The bind mount refuses to create a missing host path, preventing Docker from silently creating a root-owned data directory. On Docker Desktop check file-sharing permissions. Existing history is not migrated or copied: the default bind maps the same ./data directory to /app/data (database and runs). Optional PAINTER_DATA_DIR changes the complete store location, not only the PNG path.
 
 ## Operations
 
@@ -73,3 +73,61 @@ If these fail with VPN active, compare host DNS/routing with container routing; 
 ## Validation
 
 CI runs [Compose smoke test](../scripts/compose_smoke.py) on a fresh empty isolated temporary store. After container startup, a separate local test-only backend seeds the shared store using offline model responses. The Compose proxy must deliver the first live Critic review before the test releases the next model turn, then replay identical durable events after completion. It checks container health, exact host exposure, runtime dependency pins, source provenance, REST/SSE, original artifact downloads, no-key behavior and persistence across down/up. Do not run the smoke test against your own data directory. The test harness assumes a free local port 5173 and Linux Docker Engine. No live model call is made; real VPN/model connectivity and final assignment evidence remain owner-side delivery requirements. Base images use explicit major/minor OS tags and pinned uv; dependency locks are exact, but base image tags may receive security updates rather than being digest-pinned.
+
+## Execution settings (Phase 13.1)
+
+The root `.env` and exported environment configure the CLI and web API. Explicit CLI flags override their matching settings; exported variables override the file; unset values use domain defaults. Compose forwards every setting below to the backend only. Recreate the backend after changes; the API takes a configuration snapshot at startup, and invalid settings disable starts without removing read-only access. The 30-round cap, course model and image requirements remain unchanged. The run-wide and per-turn budgets still interrupt or hand off according to existing policy.
+
+The committed `.env.example` explicitly uses the maximum supported per-turn call limits (40/40/10), as requested by the owner. If these keys are omitted, native/Compose fallback limits remain 12/8/5. These are caps, not required numbers of calls; time, tool and handoff limits still apply. The other example values match the fallback defaults.
+
+| Variable | Fallback if unset | Purpose |
+|---|---:|---|
+| `MAX_LLM_CALLS` | 900 | 1–3000; logical requests and separately total transport attempts |
+| `RUN_TIMEOUT_SECONDS` | 1800 | 1–86400; total run |
+| `ENABLE_BATCH` | true | true/false or 1/0 |
+| `MAX_PAINTER_CALLS` | 12 | 1–40; initial Painter turn |
+| `MAX_REFINEMENT_CALLS` | 8 | 1–40; refinement turn |
+| `MAX_CRITIC_CALLS` | 5 | 1–10; Critic turn |
+| `PAINTER_TURN_SECONDS` | 600 | 1–3600; initial Painter soft budget |
+| `REFINEMENT_TURN_SECONDS` | 540 | 1–3600; refinement soft budget |
+| `CRITIC_TURN_SECONDS` | 540 | 1–3600; Critic budget |
+| `MODEL_REQUEST_SECONDS` | 510 | 1–3000; total logical request including retries/backoff |
+| `MAX_PAINTER_TOOLS` | 80 | 1–300; outer tool calls per turn |
+| `MAX_PAINTER_PRIMITIVES` | 100 | 1–300; initial turn primitives |
+| `MAX_REFINEMENT_PRIMITIVES` | 50 | 1–300; refinement turn primitives |
+| `MAX_REFINEMENT_CHANGE` | 0.35 | greater than 0, at most 1; changed pixel fraction |
+| `MAX_MODEL_RETRIES` | 3 | 0–3 additional attempts |
+| `MODEL_RETRY_BACKOFF_SECONDS` | 2 | 1–30; exponential backoff base |
+| `MODEL_ATTEMPT_SECONDS` | 120 | 1–600; individual attempt, clipped to effective remaining deadline |
+
+Timeouts are seconds. Retry settings bound the transport work, not the native agent loop. See the Phase 13.1 specification for retry semantics and validation.
+
+All time values are seconds. The 510-second logical budget and fresh 120-second attempt limit fit one initial attempt and three retries, including 2/4/8-second backoff (494 seconds if every attempt times out). Configuration validation requires the full attempt and backoff sum plus at least one second of margin; each configured turn and run budget must be at least the logical request limit. This check is applied after resolving CLI/environment/file precedence. Inconsistent settings are rejected with an actionable setting name instead of silently preventing configured retries. Existing explicit values are not automatically replaced; update your local .env to use this profile. In an ongoing turn the remaining deadline can still shorten later requests. The Painter's existing-artwork preflight reserves one full attempt rather than the entire 510-second worst-case sequence, and can hand off earlier under other existing safeguards. This allows useful normal calls within the 10/9-minute turn targets without guaranteeing all retries for every late-turn request. A shorter attempt setting can interrupt otherwise successful slow inference. Backoff and Retry-After consume the same deadline; the earliest run/turn/request limit wins. The hard 30-round cap and 60-second turn grace remain fixed.
+
+Check `/api/health` for invalid execution setting names and the Activity/Metrics inspector for provider attempts, retry decisions and errors. Configuration changes require backend recreation, not just a container restart. Provider authentication/authorization errors require credential/access correction; connectivity errors (including a remote disconnect) require host/container VPN, DNS and TLS checks; HTTP 408/429/500/502/503/504 and other classified transient connection/timeouts may recover if budget remains. Use one active run at a time; no automatic restart of a failed painting. Never paste the credential or raw environment output into logs or issue reports.
+
+## First-call failure diagnosis
+
+When no first Painter response arrives, do not immediately start another run. Stop the active run if necessary; inspect the saved attempt events and terminal reason. Existing .env values override the new defaults, so edit only these settings if your file contains old values (preserve the key):
+
+```dotenv
+MAX_PAINTER_CALLS=40
+MAX_REFINEMENT_CALLS=40
+MAX_CRITIC_CALLS=10
+MODEL_REQUEST_SECONDS=510
+MODEL_ATTEMPT_SECONDS=120
+PAINTER_TURN_SECONDS=600
+REFINEMENT_TURN_SECONDS=540
+CRITIC_TURN_SECONDS=540
+RUN_TIMEOUT_SECONDS=1800
+MAX_MODEL_RETRIES=3
+MODEL_RETRY_BACKOFF_SECONDS=2
+```
+
+Connect to campus VPN and recreate the backend with `sh scripts/start.sh`. With the valid replacement credential configured, explicitly run the no-completion metadata diagnostic inside Docker:
+
+```sh
+docker compose exec backend python -m app.connectivity
+```
+
+Or from backend/ in native mode: `uv run --locked python -m app.connectivity`. It checks DNS, TCP, certificate-verified TLS and authenticated GET /models. It sends no completion or painting request and never prints credentials or provider response bodies. It intentionally tests the direct network path; proxy-only configurations and providers without /models can fail this diagnostic even when inference is possible. A successful metadata response does not prove model inference, quota, vision or tool support. The existing `python -m app.probe` is an explicit real text inference diagnostic using the same four-attempt policy and safe attempt reporting as the workflow. It can consume provider quota and may run until the configured logical deadline; use only after metadata checks succeed. The new timeout defaults are engineering safeguards, not measured optimums.

@@ -15,6 +15,9 @@ export class ApiError extends Error {
   }
 }
 
+export function executionConfigError(value:unknown):value is string {
+  return typeof value==="string" && (/^Invalid [A-Z_]{1,60}; check the documented bounds\.$/.test(value)||/^Set (LEHMUS_API_KEY|MODEL_ID|API_BASE) in the root \.env or environment\.$/.test(value));
+}
 export function protocolError(): ApiError {
   return new ApiError("protocol", "The backend returned an unexpected response.");
 }
@@ -33,8 +36,8 @@ async function httpError(response: Response, start: boolean): Promise<ApiError> 
     try {
       const body: unknown = await response.json();
       if (typeof body === "object" && body !== null && "detail" in body &&
-          body.detail === "Model configuration is unavailable.") {
-        return new ApiError("configuration", "Model configuration is missing. Configure and restart the local backend; history remains readable.", s);
+          (body.detail === "Model configuration is unavailable." || executionConfigError(body.detail))) {
+        return new ApiError("configuration", executionConfigError(body.detail)?`${body.detail} Recreate or restart the backend.`:"Model configuration is missing. Configure and restart the local backend; history remains readable.", s);
       }
     } catch { /* An unknown/proxy 503 cannot establish the outcome of POST. */ }
   }

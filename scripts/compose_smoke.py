@@ -81,7 +81,8 @@ def main():
             html, _ = read("/")
             assert b"Agentic Painter" in html
             health = json.loads(read("/api/health")[0])
-            assert health == {"status": "ok", "model_configured": False}
+            assert health == {"status": "ok", "model_configured": False,
+                              "configuration_error": "Set LEHMUS_API_KEY in the root .env or environment."}
             assert json.loads(read("/api/v1/runs")[0])["items"] == []
             # The deployed API is read-only. An isolated host fixture uses the
             # same actual store, proving cross-process access and live streaming.

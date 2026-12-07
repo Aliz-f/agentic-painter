@@ -122,7 +122,7 @@ export default function RestApp() {
   };
   const availability = starting ? "Starting run…" : uncertain ? "Start outcome unknown — inspect history." :
     status.server !== "connected" ? "Check local backend readiness." :
-    !status.modelConfigured ? "Model configuration unavailable." :
+    !status.modelConfigured ? (status.configurationError??"Model configuration unavailable.") :
     hasActive ? "A run is active. Refresh saved status or open the run." :
     !history.loaded || history.loading || history.error ? "History must be available before starting." :
     "Ready to start · no active run known";

@@ -52,6 +52,11 @@ export function RealMetrics({state,refreshing,onRefresh,affected,unverified}:{st
       </div>
       {(m.integrityFailed||affected.length>0)&&<p role="alert">Artifact integrity failure: affected scores are unavailable. Historical counters remain observed counts, not valid-artifact counts.</p>}
       {unverified.length>0&&<p role="status">Local image verification unavailable; affected scores withheld pending retry.</p>}
+      <div className="observed-details">
+        <div><span>Provider attempts</span><strong>{formatObserved(m.providerAttempts??null)}</strong></div>
+        <div><span>Transport retries</span><strong>{formatObserved(m.providerRetries??null)}</strong></div>
+        <div><span>Observed transport errors</span><strong>{formatObserved(m.providerErrors??null)}</strong></div>
+      </div>
       <h3 className="metrics-heading">Per-round summary</h3>
       <div className="round-metrics">{maskMetricRounds(m,[...affected,...unverified]).map(r=><div className="round-metric" key={r.roundNumber}>
         <span>Round {r.roundNumber} · {unverified.includes(r.roundNumber)&&!affected.includes(r.roundNumber)?"image verification unavailable":r.status.replace(/_/g," ")}</span>

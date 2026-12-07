@@ -13,6 +13,7 @@ from time import monotonic, sleep
 import httpx
 import pytest
 
+from app.config import RUN_ENV
 from app.infrastructure.agents.evidence import EvidenceError
 from app.validate_backend import validate_backend
 
@@ -34,6 +35,10 @@ def server(root, mode="gated"):
             for k, v in os.environ.items()
             if k not in ("LEHMUS_API_KEY", "MODEL_ID", "API_BASE", "OPENAI_API_KEY")
         }
+        for name in RUN_ENV:
+            env.pop(name, None)
+        env["MAX_MODEL_RETRIES"] = "3"
+        env["MODEL_RETRY_BACKOFF_SECONDS"] = "1"
         env["PYTHONPATH"] = str(BACKEND)
         process = subprocess.Popen(
             [
@@ -170,6 +175,10 @@ def test_tcp_kill_restart_preserves_review_and_releases_lock(tmp_path):
         assert sha256(png).hexdigest() == before["image_sha256"]
         events = list(frames(client.get(path + "/events").text.splitlines()))
         assert events[-1]["type"] == "run.interrupted"
+        attempts = [e["payload"] for e in events if e["type"] == "model.attempt"]
+        assert len(attempts) >= 4
+        assert row["summary"]["provider_attempts"] == len(attempts)
+        assert row["summary"]["provider_retries"] == sum(e["attempt"] > 1 for e in attempts)
         assert client.get(path + "/export").status_code == 200
         new_path = start(client)
         assert new_path != path
@@ -187,6 +196,11 @@ def test_tcp_provider_failure_is_not_success(mode, status, tmp_path):
         assert row["status"] == status
         events = list(frames(client.get(path + "/events").text.splitlines()))
         assert events[-1]["type"] == "run." + status
+        if mode == "timeout":
+            assert row["summary"]["provider_attempts"] == 4
+            assert row["summary"]["provider_retries"] == 3
+            assert row["stop_reason"] == "provider_timeout"
+        assert row["summary"]["termination_diagnostic"]["hint"]
         assert not any(e["type"] == "run.completed" for e in events)
         assert "fixture-only" not in json.dumps(row) + json.dumps(events)
         assert client.get(path + "/export").status_code == 200
@@ -208,3 +222,49 @@ def test_tcp_graceful_shutdown_interrupts_owned_run(tmp_path):
         assert row["summary"]["rounds_completed"] == 1
         trace = list(frames(client.get(path + "/events").text.splitlines()))
         assert trace[-1]["type"] == "run.interrupted"
+
+
+@pytest.mark.parametrize("mode", ["transient_timeout", "painter_retry", "critic_retry"])
+def test_tcp_transient_timeout_recovers_without_replaying_tools(tmp_path, mode):
+    with server(tmp_path / "runs", mode) as (client, _, _, _):
+        path = start(client)
+        row = wait_state(client, path)
+        assert row["status"] == "completed"
+        summary = row["summary"]
+        assert summary["model_requests_prepared"] == 6
+        assert summary["provider_attempts"] == 7
+        assert summary["provider_retries"] == 1
+        events = list(frames(client.get(path + "/events").text.splitlines()))
+        errors = [
+            e["payload"]
+            for e in events
+            if e["type"] == "model.result" and e["payload"]["outcome"] == "error"
+        ]
+        assert len(errors) == 1 and errors[0]["retrying"]
+        assert errors[0]["failure_kind"] == "provider_timeout"
+        assert sum(e["type"] == "tool.called" for e in events) == 4
+        metrics = client.get(path + "/metrics").json()
+        assert metrics["provider_attempts"] == 7
+        assert metrics["provider_retries"] == 1
+        assert metrics["provider_errors"] == 1
+
+
+def test_tcp_fourth_attempt_recovers_with_one_logical_request(tmp_path):
+    with server(tmp_path / "runs", "fourth_attempt") as (client, _, _, port):
+        path = start(client)
+        row = wait_state(client, path)
+        assert row["status"] == "completed"
+        summary = row["summary"]
+        assert summary["model_requests_prepared"] == 6
+        assert summary["provider_attempts"] == 9
+        assert summary["provider_retries"] == 3
+        trace = list(frames(client.get(path + "/events").text.splitlines()))
+        first = [
+            e["payload"]
+            for e in trace
+            if e["type"] == "model.attempt" and e["payload"]["number"] == 1
+        ]
+        assert [e["attempt"] for e in first] == [1, 2, 3, 4]
+        assert all(e["max_attempts"] == 4 for e in first)
+        assert sum(e["type"] == "tool.called" for e in trace) == 4
+        validate_backend(path.rsplit("/", 1)[-1], port, require_assignment=False)

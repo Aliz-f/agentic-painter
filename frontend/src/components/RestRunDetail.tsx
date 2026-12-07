@@ -94,7 +94,7 @@ export function RestRunDetail({ id, live }: { id:string;live:ReturnType<typeof u
       <RealScoreChart id={id} rounds={rounds} affected={affected} unverified={locallyBlocked} selected={selectedNumber} onSelect={setManual}/>
       <p><a href="/runs">Back to history</a></p>
     </section>
-    <RestRoundFeedback round={showSelected?feedbackRound:null} loading={showSelected?selectedLoading:state.kind==="loading"} error={showSelected?(localFailure?"Saved image could not be verified. Retry the image before using its review.":selectedError):state.kind==="error"?state.error.message:null} projection={projection} connection={connection} onReconnect={reconnect} inspector={live.inspector} affected={affected} unverified={locallyBlocked}/>
+    <RestRoundFeedback round={showSelected?feedbackRound:null} loading={showSelected?selectedLoading:state.kind==="loading"} error={showSelected?(localFailure?"Saved image could not be verified. Retry the image before using its review.":selectedError):state.kind==="error"?state.error.message:null} projection={projection} connection={connection} runActive={run?.status==="running"||run?.status==="queued"} onReconnect={reconnect} inspector={live.inspector} affected={affected} unverified={locallyBlocked}/>
   </>;
 }
 

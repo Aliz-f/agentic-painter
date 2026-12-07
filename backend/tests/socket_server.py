@@ -11,6 +11,7 @@ from test_critic import submit
 from test_painter import response
 from test_workflow import circle, drawing
 
+from app import config
 from app.config import Settings
 from app.presentation.api.main import create_app
 
@@ -18,6 +19,7 @@ from app.presentation.api.main import create_app
 def main():
     fd, root, mode, gate = sys.argv[1:]
     gate = Path(gate)
+    config.ROOT_ENV = Path(root) / "fixture-only.env"
     replies = iter(
         [
             drawing(),
@@ -33,7 +35,12 @@ def main():
     async def complete(*args, **kwargs):
         nonlocal count
         count += 1
-        if mode == "timeout" and count == 1:
+        transient_at = {"transient_timeout": 1, "painter_retry": 2, "critic_retry": 3}
+        if (
+            mode == "timeout"
+            or count == transient_at.get(mode)
+            or (mode == "fourth_attempt" and count <= 3)
+        ):
             raise TimeoutError("Fixture timeout")
         if mode == "failure" and count == 1:
             raise RuntimeError("Private fixture-only error")

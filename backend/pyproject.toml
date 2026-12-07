@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
     "google-adk==2.14.1",
     "litellm==1.109.1",
+    "httpx==0.29.0",
+    "openai==3.65.0",
     "python-dotenv>=1.0,<2",
     "pillow>=11,<14",
     "fastapi==0.165.1",
@@ -15,7 +17,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx==0.29.0",
     "pytest>=8,<10",
     "ruff>=0.11,<1",
 ]

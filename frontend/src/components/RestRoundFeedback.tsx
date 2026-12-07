@@ -6,7 +6,7 @@ import type {EventProjection} from "../services/eventProjection";
 import type {StreamState} from "../services/eventStream";
 import type { SavedRound } from "../services/roundMappers";
 
-export function RestRoundFeedback({ round, loading, error, projection, connection, onReconnect, inspector, affected, unverified }: { round: SavedRound | null; loading: boolean; error: string | null; projection:EventProjection;connection:StreamState;onReconnect:()=>void;inspector:ReturnType<typeof useLiveInspector>;affected:readonly number[];unverified:readonly number[] }) {
+export function RestRoundFeedback({ round, loading, error, projection, connection, onReconnect, inspector, affected, unverified, runActive }: { round: SavedRound | null; loading: boolean; error: string | null; projection:EventProjection;connection:StreamState;onReconnect:()=>void;inspector:ReturnType<typeof useLiveInspector>;affected:readonly number[];unverified:readonly number[];runActive:boolean }) {
   const feedback = round?.feedback;
   const [tab,setTab]=useState<"activity"|"feedback"|"logs"|"metrics">("activity");
   return <aside className="execution-inspector" aria-label="Execution inspector">
@@ -19,11 +19,11 @@ export function RestRoundFeedback({ round, loading, error, projection, connectio
     </div>
     <div className="divider"/>
     <StreamNotice connection={connection} onReconnect={onReconnect}/>
-    {tab==="activity"?<LiveActivity projection={projection}/>:tab==="logs"?<RealConversation state={inspector.conversation.state} refreshing={inspector.conversation.refreshing} onRefresh={inspector.conversation.request} affected={affected} unverified={unverified}/>:tab==="metrics"?<RealMetrics state={inspector.metrics.state} refreshing={inspector.metrics.refreshing} onRefresh={inspector.metrics.request} affected={affected} unverified={unverified}/>:<div className="feedback-panel">
+    {tab==="activity"?<LiveActivity projection={projection} connection={connection} runActive={runActive}/>:tab==="logs"?<RealConversation state={inspector.conversation.state} refreshing={inspector.conversation.refreshing} onRefresh={inspector.conversation.request} affected={affected} unverified={unverified}/>:tab==="metrics"?<RealMetrics state={inspector.metrics.state} refreshing={inspector.metrics.refreshing} onRefresh={inspector.metrics.request} affected={affected} unverified={unverified}/>:<div className="feedback-panel">
       <p className="eyebrow">{round ? `SELECTED ROUND · ${String(round.number).padStart(2,"0")}` : "SELECTED ROUND"}</p>
       {loading ? <p role="status">Loading selected round…</p> : error ? <p role="alert">{error}</p> :
       feedback ? <>
-        <div className={`score-decision ${feedback.decision === "STOP" ? "stop" : "continue"}`}><strong>{feedback.score} / 10</strong><span>{feedback.decision}</span></div>
+        <div className={`score-decision ${feedback.decision === "STOP" ? "stop" : "continue"}`}><strong>{feedback.score===null?"Not scored":`${feedback.score} / 10`}</strong><span>{feedback.decision}</span></div>
         <p className="subjective-note">Subjective Critic evaluation · recorded review</p>
         <div className="divider"/>
         {([["Strengths",feedback.strengths],["Issues",feedback.issues],["Suggestions",feedback.suggestions]] as const).map(([label,items]) =>

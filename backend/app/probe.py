@@ -10,8 +10,10 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from app.config import ConfigurationError, Settings, load_settings
+from app.config import ConfigurationError, Settings, load_run_request, load_settings
+from app.domain.painting import RunRequest
 from app.infrastructure.agents.model import create_model
+from app.infrastructure.agents.reliability import ReliableLiteLLMClient, classify_failure
 
 APP_NAME = "agentic_painter_probe"
 USER_ID = "local_probe"
@@ -30,11 +32,42 @@ def build_agent(settings: Settings) -> LlmAgent:
     )
 
 
-async def run_probe(settings: Settings) -> None:
+async def run_probe(settings: Settings, request: RunRequest | None = None) -> None:
+    request = request or load_run_request()
     session_service = InMemorySessionService()
     session = await session_service.create_session(app_name=APP_NAME, user_id=USER_ID)
+    agent = build_agent(settings)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + request.model_request_seconds
+    attempts = 0
+
+    def report(kind, **payload):
+        nonlocal attempts
+        if kind == "model_attempt":
+            attempts += 1
+            print(
+                f"Attempt {payload['attempt']}/{payload['max_attempts']} "
+                f"(timeout {payload['attempt_timeout_seconds']}s)",
+                flush=True,
+            )
+        elif payload["outcome"] == "error":
+            print(
+                f"{payload['failure_kind']}; {payload['retry_decision']}; "
+                f"elapsed {payload['elapsed_seconds']}s; "
+                f"retry delay {payload['retry_delay_seconds']}s",
+                flush=True,
+            )
+        else:
+            print(f"Response received in {payload['elapsed_seconds']}s.", flush=True)
+
+    agent.model.llm_client = ReliableLiteLLMClient(
+        request,
+        lambda: max(0.0, deadline - loop.time()),
+        lambda: min(request.max_llm_calls, request.max_model_retries + 1) - attempts,
+        report,
+    )
     runner = Runner(
-        agent=build_agent(settings),
+        agent=agent,
         app_name=APP_NAME,
         session_service=session_service,
     )
@@ -43,13 +76,14 @@ async def run_probe(settings: Settings) -> None:
         parts=[types.Part(text="What is the capital of France?")],
     )
     final_text = ""
-    async for event in runner.run_async(
-        user_id=USER_ID, session_id=session.id, new_message=message
-    ):
-        if event.is_final_response() and event.content:
-            final_text = "".join(
-                part.text or "" for part in (event.content.parts or []) if not part.thought
-            )
+    async with asyncio.timeout_at(deadline):
+        async for event in runner.run_async(
+            user_id=USER_ID, session_id=session.id, new_message=message
+        ):
+            if event.is_final_response() and event.content:
+                final_text = "".join(
+                    part.text or "" for part in (event.content.parts or []) if not part.thought
+                )
     if final_text.strip().rstrip(".").casefold() != EXPECTED:
         raise ProbeError("Unexpected or empty response to the text probe.")
 
@@ -61,7 +95,8 @@ def main() -> int:
     try:
         settings = load_settings()
         print(f"Google ADK {version('google-adk')} | LiteLLM {version('litellm')}")
-        asyncio.run(asyncio.wait_for(run_probe(settings), timeout=120))
+        request = load_run_request()
+        asyncio.run(run_probe(settings, request))
     except ConfigurationError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -73,7 +108,7 @@ def main() -> int:
         return 1
     except Exception as exc:
         print(
-            f"Probe failed ({type(exc).__name__}). Check VPN, key and model access.",
+            f"Probe failed: {classify_failure(exc).hint}",
             file=sys.stderr,
         )
         return 1

@@ -14,8 +14,12 @@ with tempfile.TemporaryDirectory() as tmp:
     docker = root / "docker"
     docker.write_text(
         '#!/bin/sh\n'
+        'if [ "$*" = "compose config --environment" ]; then\n'
+        '  printf "%s\\n" "PAINTER_UID=1234" "PAINTER_GID=5678" "PAINTER_DATA_DIR=custom-data" "LEHMUS_API_KEY=secret-fixture"\n'
+        '  exit 0\n'
+        'fi\n'
         '[ "$*" = "compose up --build -d --wait --wait-timeout 120" ] || exit 99\n'
-        '[ -d data ] && [ -n "$PAINTER_UID" ] && [ -n "$PAINTER_GID" ] || exit 98\n'
+        '[ -d custom-data ] && [ "$PAINTER_UID" = 1234 ] && [ "$PAINTER_GID" = 5678 ] || exit 98\n'
         'exit "$TEST_EXIT"\n',
         encoding="utf-8",
     )
@@ -31,6 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
             capture_output=True,
         )
         assert result.returncode == code, result
+        assert "secret-fixture" not in result.stdout + result.stderr
         if code == 0:
             assert "Both containers are healthy." in result.stdout
             assert "http://127.0.0.1:5173" in result.stdout
