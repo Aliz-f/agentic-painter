@@ -52,7 +52,10 @@ def classify_failure(exc: Exception) -> ProviderFailure:
             True,
             status,
         )
-    if isinstance(exc, (TimeoutError, openai.APITimeoutError, httpx.TimeoutException)):
+    if status == 408 or (
+        status is None
+        and isinstance(exc, (TimeoutError, openai.APITimeoutError, httpx.TimeoutException))
+    ):
         return ProviderFailure(
             "provider_timeout",
             "The provider attempt timed out. Check model load, VPN and execution limits.",
@@ -60,7 +63,7 @@ def classify_failure(exc: Exception) -> ProviderFailure:
             status,
         )
     if status is None and isinstance(
-        exc, (ConnectionError, openai.APIConnectionError, httpx.NetworkError)
+        exc, (ConnectionError, openai.APIConnectionError, httpx.NetworkError, httpx.RemoteProtocolError)
     ):
         return ProviderFailure(
             "provider_connection",

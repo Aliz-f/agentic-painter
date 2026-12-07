@@ -102,20 +102,33 @@ def verify_run(
         raise EvidenceError("Missing or invalid evidence file/field.") from exc
 
 
-def verify_transport(events, manifest):
+def verify_transport(events, manifest, *, require_marker=False):
     """Check instrumented completed requests without changing historical evidence."""
-    if not manifest.get("transport_evidence_version"):
+    if "transport_evidence_version" not in manifest:
+        require(not require_marker, "Current source requires transport evidence.")
         return
-    require(manifest["transport_evidence_version"] == 1, "Unknown transport evidence version.")
+    marker = manifest["transport_evidence_version"]
+    require(type(marker) is int and marker == 1, "Unknown transport evidence version.")
     active = None
     attempt = None
     expected = 1
     count = retries = errors = 0
     limits = manifest["limits"]
+
+    def bounded(value, maximum):
+        return type(value) in (int, float) and 0 <= value <= maximum
+
     for event in events:
         kind = event["kind"]
         if kind == "model_request":
             require(active is None, "Previous model request has no successful result.")
+            require(
+                type(event["max_attempts"]) is int
+                and event["max_attempts"] == limits["max_model_retries"] + 1
+                and event["request_timeout_seconds"] == limits["model_request_seconds"]
+                and bounded(event["effective_timeout_seconds"], limits["model_request_seconds"]),
+                "Invalid logical request budget.",
+            )
             active = event
             attempt = None
             expected = 1
@@ -131,26 +144,42 @@ def verify_transport(events, manifest):
                     and type(event["attempt"]) is int
                     and event["attempt"] == expected
                     and expected <= limits["max_model_retries"] + 1
+                    and type(event["max_attempts"]) is int
                     and event["max_attempts"] == active["max_attempts"],
                     "Invalid transport attempt sequence.",
+                )
+                require(
+                    bounded(event["remaining_seconds"], active["effective_timeout_seconds"])
+                    and bounded(
+                        event["attempt_timeout_seconds"],
+                        min(event["remaining_seconds"], limits["model_attempt_seconds"]),
+                    ),
+                    "Invalid transport attempt deadline.",
                 )
                 attempt = event
                 count += 1
                 retries += expected > 1
             else:
                 require(
-                    attempt is not None and event["attempt"] == attempt["attempt"],
+                    attempt is not None
+                    and type(event["attempt"]) is int
+                    and event["attempt"] == attempt["attempt"],
                     "Transport result has no matching attempt.",
                 )
                 require(
                     type(event["elapsed_seconds"]) in (int, float)
-                    and event["elapsed_seconds"] >= 0,
+                    and 0 <= event["elapsed_seconds"] < float("inf"),
                     "Invalid transport duration.",
                 )
                 if event["outcome"] == "error":
                     errors += 1
                     require(
-                        event["retrying"] is True and event["retry_decision"] == "retry_scheduled",
+                        event["retrying"] is True
+                        and event["retry_decision"] == "retry_scheduled"
+                        and expected < active["max_attempts"]
+                        and bounded(event["retry_delay_seconds"], attempt["remaining_seconds"])
+                        and event["retry_delay_seconds"]
+                        >= limits["model_retry_backoff_seconds"] * 2 ** (expected - 1),
                         "Completed run contains an unrecovered transport error.",
                     )
                     expected += 1
@@ -250,7 +279,7 @@ def _verify_run(path, manifest, pending_completion, require_current_source, requ
         and len(requests) == manifest["model_requests_prepared"],
         "Prepared model request count/order mismatch.",
     )
-    verify_transport(events, manifest)
+    verify_transport(events, manifest, require_marker=source_matches_current)
     snapshots = [event for event in events if event["kind"] == "snapshot"]
     reviews = [event for event in events if event["kind"] == "review"]
     require(len(snapshots) == len(reviews) == count, "Snapshot/review count mismatch.")

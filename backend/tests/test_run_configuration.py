@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -109,3 +110,16 @@ def test_incompatible_example_overrides_are_rejected(monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(ConfigurationError, match=name):
         load_run_request(example)
+
+
+def test_compose_execution_fallbacks_match_native_defaults(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    compose = (root / "compose.yaml").read_text()
+    fallback_lines = []
+    for name in RUN_ENV:
+        matches = re.findall(rf'^\s*{name}: "\$\{{{name}-([^}}]+)\}}"$', compose, re.M)
+        assert len(matches) == 1, name
+        fallback_lines.append(f"{name}={matches[0]}")
+    path = tmp_path / "compose-fallbacks.env"
+    path.write_text("\n".join(fallback_lines) + "\n")
+    assert load_run_request(path) == load_run_request(tmp_path / "missing.env")

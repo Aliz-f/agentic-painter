@@ -29,6 +29,8 @@ def http_failure(status, retry_after=None):
         (401, "provider_authentication", False),
         (403, "provider_authentication", False),
         (400, "provider_request_rejected", False),
+        (408, "provider_timeout", True),
+        (501, "provider_server_error", False),
         (429, "provider_rate_limit", True),
         (502, "provider_unavailable", True),
         (503, "provider_unavailable", True),
@@ -55,6 +57,7 @@ def test_retry_after_parses_seconds_and_ignores_invalid():
     [
         (TimeoutError("private timeout"), "provider_timeout"),
         (httpx.ConnectError("private connection"), "provider_connection"),
+        (httpx.RemoteProtocolError("private disconnect"), "provider_connection"),
         (RuntimeError("private unknown"), "provider_unclassified"),
     ],
 )
@@ -263,3 +266,35 @@ def test_default_four_full_attempt_budgets_with_accelerated_clock(monkeypatch):
     assert waits == [2, 4, 8]
     assert remaining == 16
     assert events[-1][1]["retry_decision"] == "retry_limit"
+
+
+@pytest.mark.parametrize("successful_attempt", [1, 2, 3, 4])
+def test_success_on_any_attempt_stops_retries(monkeypatch, successful_attempt):
+    request = RunRequest()
+    calls = []
+    waits = []
+    events = []
+
+    async def complete(self, **kwargs):
+        calls.append(kwargs)
+        if len(calls) < successful_attempt:
+            raise TimeoutError("simulated timeout")
+        return "response"
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", complete)
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    client = ReliableLiteLLMClient(
+        request,
+        lambda: request.model_request_seconds,
+        lambda: 10 - len(calls),
+        lambda kind, **payload: events.append((kind, payload)),
+    )
+    assert asyncio.run(client.acompletion("model", [], [])) == "response"
+    assert len(calls) == successful_attempt
+    assert all(call["timeout"] == 120 for call in calls)
+    assert waits == [2, 4, 8][: successful_attempt - 1]
+    assert events[-1][1]["outcome"] == "response_received"
+    assert events[-1][1]["retrying"] is False

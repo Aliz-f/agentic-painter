@@ -579,7 +579,10 @@ class AdkPaintingEngine:
                     reason is None
                     and turn_requests
                     and png != blank_png
-                    and turn_deadline - loop.time() <= request.model_request_seconds
+                    # A retry sequence may use less than its full request budget.
+                    # Reserve one complete attempt; the watchdog still bounds retries.
+                    and turn_deadline - loop.time()
+                    <= min(request.model_attempt_seconds, request.model_request_seconds)
                 ):
                     reason = "painter_request_time_reserve"
                 if reason:
