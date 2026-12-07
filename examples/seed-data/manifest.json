@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Ten inspected real-model painting experiments; terminal states preserved.",
+  "description": "Inspected real-model painting experiments; terminal states preserved.",
   "runs": [
     {
       "id": "c894abc73c8d46dc8f577b02676de0a1",
@@ -81,32 +81,12 @@
       "reviewed_rounds": 4,
       "model_id": "openai/Muse-Glimmer-30B-NVFP4",
       "elapsed_seconds": 1800.013
-    },
-    {
-      "id": "c33c817961754a3886411af3133f0ba3",
-      "subject": "Illustrate a red-and-white striped lighthouse standing on a rocky coastal cliff. Include a blue ocean, white waves breaking against the rocks, a light beam from the lighthouse, a cloudy evening sky, and a small path leading toward the tower.",
-      "status": "interrupted",
-      "stop_reason": "cancelled_by_user",
-      "created_at": "2026-12-07T14:49:16.770469+00:00",
-      "reviewed_rounds": 2,
-      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
-      "elapsed_seconds": 1138.17
-    },
-    {
-      "id": "643c854f99b741dd95c0c3403092ff24",
-      "subject": "A mountain landscape at sunset with layered mountains, an orange sun, a reflective lake, pine trees and birds.",
-      "status": "interrupted",
-      "stop_reason": "process_restart",
-      "created_at": "2026-12-07T15:08:18.879381+00:00",
-      "reviewed_rounds": 3,
-      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
-      "elapsed_seconds": 1309.554
     }
   ],
   "files": {
     "painter.sqlite3": {
-      "size": 1642496,
-      "sha256": "1faf670b61f7233a013b0d33b32aa96b2df155434d180bd3a482496661604610"
+      "size": 1224704,
+      "sha256": "4f226d3dedd0cee8c71ec1c56c1bd9ecf14230617757c69daa629592747e54df"
     },
     "runs/1a54b88c908b405ca74c6251439f4244/conversation.log": {
       "size": 87034,
@@ -212,46 +192,6 @@
       "size": 8459,
       "sha256": "b43c9fb2c3575fc1846bffd0f9c8323ac7d54b6217ceaed21153241e0f54ee6d"
     },
-    "runs/643c854f99b741dd95c0c3403092ff24/conversation.log": {
-      "size": 64128,
-      "sha256": "f9dd201ee2064405c995ea8e078dd9be7fde2b2bfc1ca87d2108e504ef3a9be2"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/events.jsonl": {
-      "size": 126746,
-      "sha256": "190aa67697b975f7212c0da31371c7fbd5ca373d1fafe794d3b414d729beb750"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/partial.png": {
-      "size": 24346,
-      "sha256": "b33af68ea761453a9829143e3ce1477b5c9a137ccb21c63ff33fa61e372d1766"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/review_001.json": {
-      "size": 1334,
-      "sha256": "64e2422a658b9e31605dd839b0c8a220eb638b319173c5f5e5ac4c2089c42471"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/review_002.json": {
-      "size": 1353,
-      "sha256": "9e2aa44455c0e1e34d13cd606842918bff0b89a6da48cef7ed23f980ea9f13d0"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/review_003.json": {
-      "size": 1511,
-      "sha256": "b78ec1f220da86f795dd274e981ebb81da0d00c15b46f200497173884df3ef4b"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/round_001.png": {
-      "size": 6616,
-      "sha256": "c3907a418ca74a440a0d1d4af5a4e88095b023872c15d0b66ec691d01d7bf3b2"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/round_002.png": {
-      "size": 10620,
-      "sha256": "b95f217de2c5053f8e9443e27ccdee0bf45bb4c05ed4fa64738cf546838737aa"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/round_003.png": {
-      "size": 15728,
-      "sha256": "460807e16ce84a60b1c36a270248deba04802cc2277a95ce071556824f961f56"
-    },
-    "runs/643c854f99b741dd95c0c3403092ff24/summary.json": {
-      "size": 6766,
-      "sha256": "c081e383ee2a6142c3b9e4016593267022a2c144d058ded8b884c9d4910676b6"
-    },
     "runs/71097c4d03c64d598499880ef8a4c42e/conversation.log": {
       "size": 79754,
       "sha256": "79f4489d9c986114830fc411325e106b7fca3459232db4877dda2c537503ee2f"
@@ -339,38 +279,6 @@
     "runs/adf1c04f368a406ea9d7248ed381659f/summary.json": {
       "size": 6350,
       "sha256": "614f46f8dc1a790f0e98fa871245e2ffda4e6f72397064396295d89c8cadc69d"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/conversation.log": {
-      "size": 55706,
-      "sha256": "fb9edbaaedf385bd251aa2c123147976b60e5bf7a26055a40e4e2ace20da4edb"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/events.jsonl": {
-      "size": 112418,
-      "sha256": "11603b45d42a1a5c2975d089475f0e63c42c3533ec2153f483784ce478b8de0e"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/partial.png": {
-      "size": 24631,
-      "sha256": "ba260bbf18f52448e52cd585f71cb344d84016de26fa125ce24b07fb42d55113"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/review_001.json": {
-      "size": 1457,
-      "sha256": "555cca103fc910f026e3f7ef721d0ff402a83270b5323622f34d6c863a8a7f74"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/review_002.json": {
-      "size": 1586,
-      "sha256": "cb2d920d4cc4c715c3ea9e20d8299f6f1ec0b13281f6e3213b4b6dd324968b1c"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/round_001.png": {
-      "size": 30947,
-      "sha256": "b9d734ea8949c7168aad16ca01039adbf632534b9bcf023044b8ed228af525c7"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/round_002.png": {
-      "size": 25773,
-      "sha256": "30bfaca26ba8b874fff0854991b35703aaf6004850e3de946bbc15f639a83c98"
-    },
-    "runs/c33c817961754a3886411af3133f0ba3/summary.json": {
-      "size": 5800,
-      "sha256": "7cd3e17b121c69d46611629b00158c0abd0d1d7103bd680913a993d8058c42c9"
     },
     "runs/c81f77500ea94911a38d2084ae6a03b2/conversation.log": {
       "size": 5461,
