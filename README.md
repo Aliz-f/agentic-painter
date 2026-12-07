@@ -2,7 +2,7 @@
 
 **An autonomous, multimodal painting studio powered by Google ADK.**
 
-Give the system a subject. A **Painter** creates a drawing with pixel tools, a **Critic** evaluates the actual image, and the two agents refine the same canvas over successive rounds. Native ADK orchestration controls their collaboration.
+Give the system a subject. A **Painter** creates a drawing with pixel tools, a **Critic** evaluates the actual image, and the two agents refine the same canvas over successive rounds. One native ADK loop controls their collaboration: every complete round consists of the Painter drawing or refining, followed by the Critic reviewing the saved image. Normal execution ends only on a validated Critic STOP or after 30 completed rounds.
 
 | Capability | Description |
 |---|---|
@@ -14,17 +14,21 @@ Give the system a subject. A **Painter** creates a drawing with pixel tools, a *
 
 [Google ADK](https://google.github.io/adk-docs/) · Python · LiteLLM · Pillow · FastAPI · SQLite · React · TypeScript · Docker Compose
 
+> **Recommended: Docker Compose.** The browser studio is the easiest way to inspect painting progress, compare saved rounds, and revisit earlier runs in your local history. The standalone CLI runs the same workflow without a graphical interface.
+
 ## Contents
 
 | Getting started | System design | Reference |
 |---|---|---|
-| [Setup and configuration](#requirements-and-configuration) | [Architecture](#architecture) | [Model and agent diagnostics](#model-and-agent-diagnostics) |
-| [Docker](#run-with-docker-compose) | [How agents stop](#how-agents-stop) | [Configuration and timeouts](#configuration-and-timeouts) |
-| [CLI (uv or pip)](#run-the-cli) | [Architecture decisions](#architecture-decisions) | [Artifacts and verification](#artifacts-and-verification) |
-| [Native web application](#run-the-web-application-without-docker) | [Artwork example and observations](#example-artwork-and-observations) | [Development and testing](#development-and-testing) |
+| [Requirements and configuration](#requirements-and-configuration) | [Example artwork and observations](#example-artwork-and-observations) | [Configuration and timeouts](#configuration-and-timeouts) |
+| [Docker Compose (recommended)](#run-with-docker-compose) | [Architecture](#architecture) | [Model and agent diagnostics](#model-and-agent-diagnostics) |
+| [Standalone CLI](#run-the-cli) | [Architecture decisions](#architecture-decisions) | [Artifacts and verification](#artifacts-and-verification) |
+| [Native web application](#run-the-web-application-without-docker) | [How agents stop](#how-agents-stop) | [Development and testing](#development-and-testing) |
 | | | [Repository guide](#repository-guide) |
 
 ## Requirements and configuration
+
+Choose an execution method first. Docker requires Docker Engine and Compose v2 on the host; the images provide the Python and Node environments. Native CLI requires Python, and native browser execution additionally requires Node.js.
 
 | Component | Requirement |
 |---|---|
@@ -49,7 +53,7 @@ test -f .env || cp .env.example .env
 
 ### Model configuration
 
-Edit `.env` locally. The default configuration uses the Gemma 4 31B multimodal model on Lehmus:
+Edit `.env` locally. The reference configuration uses **Gemma 4 31B** on Lehmus for both agents (model ID `jwwqblcgkizlhxjjbkcp`):
 
 ```dotenv
 MODEL_ID=openai/jwwqblcgkizlhxjjbkcp
@@ -57,20 +61,28 @@ API_BASE=https://api.lehmus-ai.oulu.fi/v1
 LEHMUS_API_KEY=
 ```
 
-Fill the blank key with a valid credential. The `openai/` prefix selects LiteLLM's OpenAI-compatible chat-completions adapter. Both agents share the configured model and endpoint. A different compatible model can be configured locally if it supports **both image input and tool calling**; its quality, latency and availability must be checked independently. The reference model remains the default. Never commit or publish credentials; revoke or replace any exposed key.
+Set `LEHMUS_API_KEY` to your valid credential. Connect to the university network or VPN. The `openai/` prefix selects LiteLLM's OpenAI-compatible chat-completions adapter, not a different model. Both agents use the same configured model and endpoint through ADK's `LiteLlm` integration. Keep this reference model and endpoint for reference-configuration verification. Other compatible vision-and-tool-capable models can be configured for independent experiments, but are not equivalent to the reference configuration. Never commit or publish credentials.
 
 Configuration precedence: explicit CLI flags for execution limits > exported environment > root `.env` > built-in execution defaults. The provider key is required only for inference; the web application can read existing history without it. Connect to the university network or VPN when using the default Lehmus endpoint.
 
 ## Run with Docker Compose
 
-Recommended for the complete browser application. First complete [configuration](#requirements-and-configuration), then from the repository root:
+**Recommended execution method.** Docker starts both the backend and browser studio with a single command and a persistent local data mount. Use it to view live progress, compare rounds side by side, read the Critic's feedback and browse earlier runs recorded in the same store.
+
+First complete [configuration](#requirements-and-configuration), then from the repository root:
 
 ```bash
 sh scripts/start.sh
 docker compose ps
 ```
 
-Open **http://127.0.0.1:5173**. The script creates the data directory, uses host UID/GID defaults and starts both containers with health checks. The browser only communicates with the local frontend proxy; the backend port is internal. Enter a subject and start a run. Observe saved rounds and reviews in the studio, compare images, and export the original evidence bundle.
+Open **http://127.0.0.1:5173**. The startup script creates the configured data directory, resolves host UID/GID and waits for both services' health checks. Only the frontend is published to localhost.
+
+1. Enter a drawing subject, for example the [illustrative robot portrait](#example-artwork-and-observations), and start generation.
+2. Follow the Painter and Critic activity; inspect each saved round and review as it appears.
+3. Open **History** to revisit runs previously recorded in the same local store. Select two saved rounds of a run to compare them, or export the original PNGs and a terminal evidence ZIP.
+
+Docker does not populate history with static example images or import file-only example folders. History shows the runs actually recorded in the mounted SQLite store.
 
 ### Common operations
 
@@ -82,23 +94,23 @@ Open **http://127.0.0.1:5173**. The script creates the data directory, uses host
 
 Use the commands individually as needed.
 
-Stopping containers preserves the host `data/` directory. Stop any active run before applying settings and run `sh scripts/start.sh` again to rebuild/recreate the services. A restart alone does not reload environment changes. Health checks verify local readiness, not remote model access.
+Stopping containers preserves the host `data/` directory (or your configured `PAINTER_DATA_DIR`). Stop any active run before applying settings and run `sh scripts/start.sh` again to rebuild/recreate the services. A restart alone does not reload environment changes. Health checks verify local readiness, not remote model access.
 
 ### CLI inside Docker
 
 Run the complete painting CLI in the same container environment, with no other active run:
 
 ```bash
-docker compose run --rm --no-deps backend python -m app.main --subject "A red circle on a blue background"
+docker compose run --rm --no-deps backend python -m app.main --subject "A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background."
 ```
 
 This starts real inference. The same store lock prevents simultaneous CLI/web painting in the same store. See [deployment and troubleshooting](docs/DEPLOYMENT.md) for bind mounts, permissions and native-network fallback.
 
 ## Run the CLI
 
-The native CLI does not require Docker, Node.js or a running web server. Use a Linux/POSIX local filesystem for the shared store lock.
+Use the standalone CLI when you want a terminal-only run. It does not require Docker, Node.js or a running web server. Use a Linux/POSIX local filesystem for the shared store lock. For visual comparison and history, prefer [Docker Compose](#run-with-docker-compose).
 
-### Option A — uv (recommended)
+### Option A — uv (recommended for native execution)
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run from the repository root:
 
@@ -107,7 +119,7 @@ uv python install 3.11
 cd backend
 uv sync --locked
 uv run --locked python -m app.main --help
-uv run --locked python -m app.main --subject "A red circle on a blue background"
+uv run --locked python -m app.main --subject "A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background."
 ```
 
 ### Option B — Python virtual environment and pip
@@ -119,7 +131,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -c "import google.adk; print(google.adk.__version__)"
-python -m app.main --subject "A red circle on a blue background"
+python -m app.main --subject "A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background."
 ```
 
 The expected ADK version is 2.14.1. The committed [runtime requirements](backend/requirements.txt) include the exact ADK and LiteLLM pins and their resolved runtime dependencies. Use `uv.lock` for reproducible development. Do not mix the pip and uv environments unintentionally.
@@ -128,8 +140,8 @@ The expected ADK version is 2.14.1. The committed [runtime requirements](backend
 
 ```bash
 uv run --locked python -m app.main
-uv run --locked python -m app.main --subject "A mountain landscape at sunset" --style "Flat geometric illustration"
-uv run --locked python -m app.main --subject "A red circle on a blue background" --no-batch
+uv run --locked python -m app.main --subject "A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background." --style "Flat geometric illustration"
+uv run --locked python -m app.main --subject "A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background." --no-batch
 ```
 
 Without `--subject`, the CLI draws:
@@ -139,6 +151,8 @@ Without `--subject`, the CLI draws:
 The CLI prints the terminal reason and artifact directory. It returns nonzero for unsuccessful runs. See [how agents stop](#how-agents-stop) and the [complete CLI options](backend/README.md#cli-reference).
 
 ## Run the web application without Docker
+
+This is the alternative to Docker for developers who already have Python/uv and Node.js installed. Complete the same root `.env` setup first.
 
 Terminal 1, from `backend/`:
 
@@ -162,7 +176,7 @@ Example API calls (the POST starts real inference):
 curl -fsS http://127.0.0.1:8000/api/health
 curl -fsS -X POST http://127.0.0.1:8000/api/v1/runs \
   -H 'Content-Type: application/json' \
-  -d '{"subject":"A red circle on a blue background"}'
+  -d '{"subject":"A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background."}'
 curl -fsS http://127.0.0.1:8000/api/v1/runs
 curl -N http://127.0.0.1:8000/api/v1/runs/RUN_ID/events
 ```
@@ -171,33 +185,52 @@ Replace `RUN_ID` with the returned run identifier. See the [API reference](docs/
 
 ## Example artwork and observations
 
-The repository includes an original, completed two-round robot portrait run using the configured Gemma 4 model. The exact subject was:
+The following subject illustrates how to use the application and interpret its output. It is an **example prompt and possible workflow**, not a report of a particular completed experiment.
 
-> A friendly blue robot portrait centered on a pale gray background, with a rounded square head, two glowing yellow eyes, a small top antenna, a smiling mouth, circular ear bolts, darker blue panel lines, metallic highlights, and a soft shadow.
+> A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background.
 
-| Round 1 | Round 2 |
-|---|---|
-| ![Robot portrait, first round](examples/robot-portrait/round_001.png) | ![Robot portrait, second round](examples/robot-portrait/round_002.png) |
-| Critic: CONTINUE, 6/10 | Critic: STOP, 10/10 |
+You can enter this subject in the Docker browser studio or run it from the standalone CLI. Each run starts with a new white 200 × 200 RGB canvas.
 
-The first round established a recognizable robot with yellow eyes, blue head, ear bolts, panel lines and shading. Its smile was small and thin, blending into a horizontal panel line, and the antenna stem was visually weak. The Critic requested a thicker curved smile and a clearer antenna. In the next round the Painter used a line and an arc, making both features more prominent without broadly repainting the head or losing the eyes and highlights.
+| Step | Illustrative behavior | Artifact produced on successful step completion |
+|---|---|---|
+| Painter, round 1 | Draw the robot's silhouette, face, eyes and antenna using generic drawing tools | `round_001.png` |
+| Critic, round 1 | Inspect the actual PNG; identify strengths and possible issues, such as a weak smile; decide STOP or CONTINUE | `review_001.json` |
+| Painter, round 2 (if CONTINUE) | Read the feedback and current canvas; make a targeted repair, for example thickening the smile while preserving the eyes | `round_002.png` |
+| Critic, round 2 | Inspect the new image, assess the repair and decide whether more refinement is needed | `review_002.json` |
 
-| Recorded measurement | Value |
-|---|---:|
-| Reviewed rounds | 2 |
-| Total elapsed time | 89.582 s |
-| Prepared model requests | 9 |
-| Successful drawing tool invocations | 5 |
-| Committed drawing primitives | 20 |
-| Significant refinement change | 272 pixels (0.68%) |
+```mermaid
+flowchart LR
+  A["Subject prompt"] --> P["Painter creates artwork"]
+  P --> F["Save round_001.png"]
+  F --> C["Critic reviews actual image"]
+  C --> R["Save review_001.json"]
+  R --> D{"Decision"}
+  D -->|CONTINUE| N["Next Painter turn<br/>Use feedback and existing canvas"]
+  N --> F2["Save round_002.png"]
+  F2 --> C2["Critic evaluates refinement"]
+  D -->|STOP| S["Complete"]
+```
 
-The improvement is visible but modest. The portrait remains a simple geometric drawing; the final Critic score of 10 is subjective, not an objective guarantee of perfection.
+The second round is conditional; the Critic may approve the first image or request many additional refinements. Tool choices, the number of rounds, feedback, scores and execution time are determined by the actual model responses, not hardcoded in the example.
 
-The [original example](examples/robot-portrait/README.md) includes all saved PNGs, both reviews, full visible conversation, event trace and summary. It was generated with an earlier source revision and predates some current provenance fields; the original records are preserved unchanged. It passes internal verification but does not establish a fresh run of the current code. Earlier recorded experiments ranged from a simple one-round red circle (16.836 seconds) to a ten-round Japanese garden (1230.836 seconds). Complex outputs sometimes regressed or received optimistic scores; interrupted runs remained explicitly unsuccessful. Those other originals are not bundled here. See [examples and evaluation](docs/EVALUATION.md) for the recorded measurements, repeatable prompts and limitations.
+### Where your run is saved
+
+The default directory is `data/runs/RUN_ID/` on the host (inside Docker: `/app/data/runs/RUN_ID/`). Every successfully finished Painter turn saves its numbered PNG, and every valid Critic review saves a matching JSON file. The full visible conversation, ordered event history and summary are also recorded. Use the actual run ID printed by the CLI or shown in the studio. If a custom data directory is configured, use that location instead.
+
+See [artifact layout and verification](#artifacts-and-verification) for filenames, meaning and validation commands. Docker is the recommended way to inspect and compare your own recorded runs in the browser.
+
+### What to observe in your own results
+
+- **Visual completeness:** does the image contain the requested subject, recognizable shapes and appropriate colors?
+- **Actionable feedback:** does the Critic identify specific visual issues and suggest feasible changes?
+- **Iterative improvement:** compare consecutive PNGs and check whether the Painter applied those suggestions while preserving successful features.
+- **Limitations:** note any malformed tool calls, weak visual details, unexpected regressions, subjective score discrepancies or incomplete runs. A higher score alone does not establish improvement.
+
+These observations should come from the actual images and feedback of the run being evaluated. See [evaluation methodology](docs/EVALUATION.md) for additional guidance.
 
 ## Architecture
 
-The system is designed as a **local modular monolith with an optional web interface**. It has one backend application and one native multi-agent workflow. Neither the CLI nor the frontend implements its own agent loop.
+The system is a **local modular monolith with an optional web interface**. CLI and web share one backend engine, and the engine delegates every round to Google ADK. No manual Python loop schedules the agents, and no separate framework or raw completion API is used for painting or evaluation. The standalone connectivity diagnostic checks metadata only.
 
 ### 1. System overview
 
@@ -273,7 +306,7 @@ flowchart TB
 
 ### 3. Multi-agent orchestration — Generator–Critic
 
-The Painter and Critic are separate `LlmAgent` instances using the same configured multimodal model. A single native `LoopAgent` with `max_iterations=30` invokes them in order.
+The Painter and Critic are separate `LlmAgent` instances using the same configured multimodal model through ADK's `LiteLlm` adapter. In the reference configuration, both use Gemma 4 31B. A single native `LoopAgent` with `max_iterations=30` invokes Painter then Critic, exactly once per complete round. Each agent can make multiple internal model and tool calls within its own turn.
 
 ```mermaid
 sequenceDiagram
@@ -440,7 +473,9 @@ Additional implementation decisions include actual inline PNGs, generic validate
 
 ## How agents stop
 
-There are three distinct boundaries: **ending a Painter turn**, **completing a reviewed round**, and **terminating the entire run**. Finishing a Painter turn never means the artwork has been approved.
+**Normal completion has exactly two conditions:** the Critic issues a validated STOP, or ADK finishes 30 complete Painter–Critic rounds. The Painter cannot terminate the workflow successfully. Finishing its drawing turn only hands the image to the Critic.
+
+Keep three boundaries separate: ending a Painter turn, completing a reviewed round, and terminating the entire run. Operational failures and safety interruptions are explicitly unsuccessful outcomes, not additional normal stopping conditions.
 
 ### 1. Painter: finish drawing or hand off
 
@@ -484,7 +519,7 @@ The Critic has no drawing tools. Its `submit_review` tool validates the current 
 - **STOP:** record valid feedback in native session state and call ADK's `exit_loop`. The workflow verifies the review and escalation agree, then saves the review and completes the run.
 - **Invalid review:** return a recoverable error within the Critic's remaining request/time budget. A plain-text STOP, missing required fields, wrong round or invalid review cannot count as approval.
 
-The optional numerical score is subjective. There is no minimum score threshold, forced minimum number of rounds or automatic approval because the Painter ran out of budget.
+The optional numerical score is subjective. There is no minimum score threshold, forced minimum number of rounds or automatic approval because the Painter ran out of budget. Model calls used to correct an invalid review stay within the same Critic turn; they do not create extra rounds.
 
 ### 3. Complete run: STOP or 30 rounds
 
@@ -494,7 +529,8 @@ flowchart TD
   P -->|Saved image| C["Native Critic turn"]
   C --> V{"Valid review?"}
   V -->|No| B{"Review budget remains?"}
-  B -->|Yes| C
+  B -->|Yes| RETRY["Correct review within same Critic turn"]
+  RETRY --> V
   B -->|No| I["Unsuccessful termination"]
   V -->|Yes| S["Store review in native session state"]
   S --> D{"Critic decision?"}
@@ -504,15 +540,14 @@ flowchart TD
   D -->|CONTINUE| K["Observer persists review + round"]
   K --> N{"Round 30?"}
   N -->|Yes| CAP["Completed: max_rounds"]
-  N -->|No| ST{"Three consecutive revisits<br/>of reviewed image hashes?"}
-  ST -->|Yes| F["Interrupted: stalled_refinement"]
-  ST -->|No| P2["Next round with feedback"]
+  N -->|No| P2["Next round with feedback"]
   P2 --> P
-  P -. unrecoverable error or interruption .-> I
-  C -. unrecoverable error or interruption .-> I
+  P -. exceptional failure or interruption .-> I
+  C -. exceptional failure or interruption .-> I
+  P2 -. stalled-refinement safety interruption .-> I
 ```
 
-Only two reasons are **successful**: `critic_approved` and `max_rounds`. A valid STOP on round 30 takes precedence over the round cap. The engine verifies the completed round evidence before publishing a successful terminal status.
+Only `critic_approved` and `max_rounds` are successful terminal reasons. A valid STOP on round 30 takes precedence over the round cap. The engine verifies the completed round evidence before publishing successful status. The runtime can interrupt a stalled refinement after three consecutive revisits of previously reviewed image hashes with CONTINUE; this is an exceptional unsuccessful outcome, not a Critic decision or another normal completion rule.
 
 ### 4. Transport attempts and execution deadlines
 
@@ -567,22 +602,6 @@ The CLI returns success only after successful native completion. The web Stop ge
 
 See [workflow](docs/WORKFLOW.md), [retry and timeout configuration](#configuration-and-timeouts), [Critic validation](docs/CRITIC.md) and [state lifecycle](docs/DATA_MODEL.md).
 
-## Model and agent diagnostics
-
-From `backend/` with the configured environment. These are isolated diagnostics; only connectivity and offline verification avoid inference. The other commands can consume model quota.
-
-| Purpose | Command |
-|---|---|
-| DNS/TCP/TLS and authenticated metadata | `uv run --locked python -m app.connectivity` |
-| Text response and retry behavior | `uv run --locked python -m app.probe` |
-| Randomized image understanding | `uv run --locked python -m app.vision_probe` |
-| Autonomous single-agent drawing | `uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"` |
-| Independent visual review | `uv run --locked python -m app.critic_demo --image PATH --subject "ACTUAL SUBJECT"` |
-
-For the standalone Critic, use the original 200×200 RGB PNG and its actual subject (for example `../examples/robot-portrait/round_001.png` and the [exact robot subject](#example-artwork-and-observations)). The Painter demo writes under `data/painter-demos/`; the Critic demo under `data/critic-demos/`. These are isolated diagnostics, not the full iterative workflow. For Docker, use the equivalent `docker compose exec backend python -m app.<module>` command and container-visible image paths. Use `--help` on CLI/demo entry points to inspect their supported parameters.
-
-The text probe asks for Paris and uses the same bounded retry transport as the complete painting workflow. The vision probe verifies a randomized actual PNG. Metadata access does not establish inference access, and text success alone does not establish image or tool capability. A provider with an unsupported `/models` endpoint may fail metadata checks while inference remains available. Run diagnostics sequentially and investigate safe failure information rather than repeatedly restarting runs.
-
 ## Configuration and timeouts
 
 All durations are seconds. The committed [`.env.example`](.env.example) defines the following profile. The [stop and retry section](#how-agents-stop) explains how these limits interact.
@@ -608,9 +627,25 @@ If per-agent call caps are omitted, native/Compose fallbacks are 12/8/5. These a
 
 See [all settings and supported ranges](docs/DEPLOYMENT.md#execution-settings) and [workflow policies](docs/WORKFLOW.md).
 
+## Model and agent diagnostics
+
+From `backend/` with the configured environment. These are isolated diagnostics; only connectivity and offline verification avoid inference. The other commands can consume model quota.
+
+| Purpose | Command |
+|---|---|
+| DNS/TCP/TLS and authenticated metadata | `uv run --locked python -m app.connectivity` |
+| Text response and retry behavior | `uv run --locked python -m app.probe` |
+| Randomized image understanding | `uv run --locked python -m app.vision_probe` |
+| Autonomous single-agent drawing | `uv run --locked python -m app.painter_demo --subject "A friendly blue robot portrait with yellow eyes, a curved smile, and a small antenna on a pale gray background."` |
+| Independent visual review | `uv run --locked python -m app.critic_demo --image PATH --subject "ACTUAL SUBJECT"` |
+
+For the standalone Critic, use an original 200×200 RGB PNG generated by your own run and its actual subject, for example `../data/runs/RUN_ID/round_001.png`. Replace `RUN_ID` with the actual run identifier. The Painter demo writes under `data/painter-demos/`; the Critic demo under `data/critic-demos/`. These are isolated diagnostics, not the full iterative workflow. For Docker, use the equivalent `docker compose exec backend python -m app.<module>` command and container-visible image paths. Use `--help` on CLI/demo entry points to inspect their supported parameters.
+
+The text probe asks for Paris and uses the same bounded retry transport as the complete painting workflow. The vision probe verifies a randomized actual PNG. Metadata access does not establish inference access, and text success alone does not establish image or tool capability. A provider with an unsupported `/models` endpoint may fail metadata checks while inference remains available. Run diagnostics sequentially and investigate safe failure information rather than repeatedly restarting runs.
+
 ## Artifacts and verification
 
-A complete run is stored in `data/runs/<run_id>/`:
+Default local storage layout (illustrative run with two reviewed rounds):
 
 ```text
 data/
@@ -628,13 +663,7 @@ data/
 
 Each successful Painter turn saves one immutable numbered PNG. Each valid Critic review records the same PNG's SHA-256. The full visible conversation includes agent messages, tool calls/results and reviews, not private reasoning or authentication data. Incomplete runs may include `partial.png`, and are labeled failed or interrupted. The UI provides original PNG downloads and terminal ZIP exports.
 
-Verify the included example offline, from `backend/`:
-
-```bash
-uv run --locked python -m app.verify_run ../examples/robot-portrait
-```
-
-Verify a newly generated completed run:
+For a completed run you generated, verify its files offline from `backend/` (replace `RUN_ID`):
 
 ```bash
 uv run --locked python -m app.verify_run ../data/runs/RUN_ID --require-current-source
@@ -648,14 +677,14 @@ With the native API running, validate its HTTP artifacts, events, conversation a
 uv run --locked python -m app.validate_backend --run-id RUN_ID
 ```
 
-This strict HTTP validator requires the reference model configuration and current source. Docker equivalents:
+The strict HTTP validator requires the reference model configuration and current source. For the recommended Docker setup, verify your run with the following commands:
 
 ```bash
 docker compose exec backend python -m app.verify_run /app/data/runs/RUN_ID --require-current-source --require-assignment
 docker compose exec backend python -m app.validate_backend --run-id RUN_ID
 ```
 
-These checks make no provider calls and do not modify a run. They check internal consistency, not upstream authenticity or artistic quality. See [artifact storage](docs/DATA_MODEL.md) and [verification guide](docs/BACKEND_VALIDATION.md).
+For an alternate compatible model, omit `--require-assignment` from `app.verify_run` to check ordinary internal consistency and the source fingerprint; the strict HTTP validator still checks the reference configuration. These checks make no provider calls and do not modify a run. They check internal consistency, not upstream authenticity or artistic quality. See [artifact storage](docs/DATA_MODEL.md) and [verification guide](docs/BACKEND_VALIDATION.md).
 
 ## Development and testing
 
@@ -686,7 +715,7 @@ npm run build
 node tests/check-production.mjs
 ```
 
-CI tests locked dependencies, deterministic ADK workflows, tool/canvas contracts, persistence and recovery, API and SSE, browser behavior, Compose and the preserved example. CI never calls Lehmus. ADK 2.14.1 may print a LoopAgent deprecation warning; the pinned version supports the native mechanism used here. See [testing](docs/TESTING.md) and [development guide](docs/DEVELOPMENT.md).
+CI tests locked dependencies, deterministic ADK workflows, tool/canvas contracts, persistence and recovery, API and SSE, browser behavior, Compose and artifact integrity. CI never calls Lehmus. ADK 2.14.1 may print a LoopAgent deprecation warning; the pinned version supports the native mechanism used here. See [testing](docs/TESTING.md) and [development guide](docs/DEVELOPMENT.md).
 
 ## Repository guide
 
@@ -700,7 +729,7 @@ CI tests locked dependencies, deterministic ADK workflows, tool/canvas contracts
 | REST/SSE | [API module](backend/app/presentation/api/README.md), [API reference](docs/API.md) |
 | Browser studio | [frontend/README.md](frontend/README.md), [frontend behavior](docs/FRONTEND.md) |
 | Tests and operations | [backend tests](backend/tests/README.md), [scripts](scripts/README.md), [deployment](docs/DEPLOYMENT.md) |
-| Examples and analysis | [examples](examples/README.md), [evaluation](docs/EVALUATION.md) |
+| Evaluation | [Evaluation methodology](docs/EVALUATION.md) |
 | Technical reference | [documentation index](docs/README.md), [architecture decisions](docs/decisions/README.md) |
 
 ## License
