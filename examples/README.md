@@ -1,5 +1,11 @@
 # Examples
 
+## Painting prompts
+
+See [12 example painting prompts](prompts.md) for four easy, four medium and four hard subjects to use in the CLI or browser studio. These are reusable inputs, separate from recorded artwork.
+
+## Recorded example
+
 The [robot portrait](robot-portrait/README.md) is a preserved real-model two-round run. Its original PNGs, structured feedback, conversation, events and summary are included. No generated test artifacts are mixed into this directory.
 
 | Example | Round count | Outcome |

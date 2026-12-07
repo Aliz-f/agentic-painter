@@ -41,13 +41,7 @@ Broad opaque refinement could obscure previously successful features; multi-imag
 
 Use a valid private credential and a model that supports actual image input and tool calling. For comparison with the bundled reference model, use the default model ID and endpoint. Alternate-model results should identify the actual model, not be labeled as reference-model runs. Check direct network/metadata access with `app.connectivity`, text response with `app.probe` and visual input with `app.vision_probe`. All except the metadata check consume inference quota.
 
-From `backend/`, run sequentially, not concurrently:
-
-```bash
-uv run --locked python -m app.main --subject "A red circle on a blue background."
-uv run --locked python -m app.main --subject "A mountain landscape at sunset with layered mountains, an orange sun, a reflective lake, pine trees and birds."
-uv run --locked python -m app.main --subject "A peaceful Japanese garden with cherry blossoms, a red arched wooden bridge, a turquoise koi pond, fish, lily pads, stones, bamboo and reflections."
-```
+Use the [12 example painting prompts](../examples/prompts.md) (four easy, four medium and four hard) in the Docker browser studio, or pass their exact text to `uv run --locked python -m app.main --subject "PROMPT"` from `backend/`. Run sequentially, not concurrently.
 
 These prompts are a repeatable evaluation protocol, not claims that new runs have been executed. Keep exact subject/style/settings and record actual results. A simple subject may be approved in a single round; use a genuinely multi-round result to demonstrate refinement.
 
