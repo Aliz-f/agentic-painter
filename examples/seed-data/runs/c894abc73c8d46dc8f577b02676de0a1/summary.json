@@ -1,0 +1,129 @@
+{
+  "evidence_version": 1,
+  "provenance": {
+    "source_sha256": "1a0502e2c4c6326bc9280730b95964dc30f900740f81f9772fa7b14176def58b",
+    "lock_sha256": "61a84d5cea17e7ed5e81126b2f1299a34199fd4624922656d07e2b6511a830dc",
+    "api_base": "https://api.lehmus-ai.oulu.fi/v1",
+    "painter_instruction_sha256": "c3d970e0fd6917dd397dfec9d9e6380fa2ad02d1fe2811bafc78121b2de43aed",
+    "critic_instruction_sha256": "2aed3b9d1dc16848f5b3a3a4aa3abaabee6d89269805677257b852d4a0d5f7e0",
+    "python": "3.11.18",
+    "packages": {
+      "google-adk": "2.14.1",
+      "litellm": "1.109.1",
+      "pillow": "13.0.0"
+    }
+  },
+  "batch_enabled": true,
+  "critic_previous_image_comparison": false,
+  "run_id": "c894abc73c8d46dc8f577b02676de0a1",
+  "subject": "Create a minimalist geometric composition with a large red circle in the center, a small yellow square in the upper-left corner, and a green triangle in the lower-right corner on a dark blue background. Keep the shapes clean and clearly separated.",
+  "style": "",
+  "status": "completed",
+  "stop_reason": "critic_approved",
+  "created_at": "2026-12-07T08:50:14.090812+00:00",
+  "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+  "elapsed_seconds": 61.532,
+  "model_requests_prepared": 4,
+  "provider_attempts": 4,
+  "provider_retries": 0,
+  "provider_errors": 0,
+  "transport_evidence_version": 1,
+  "last_provider_error": null,
+  "termination_diagnostic": null,
+  "rounds_completed": 1,
+  "active_round": 1,
+  "active_stage": "ready",
+  "painter_progress": {
+    "tool_attempts": 2,
+    "tool_invocations": 2,
+    "blocked_tools": 0,
+    "successful_primitives": 4,
+    "repeated_operations": 0,
+    "tool_errors": 0,
+    "dispatch_errors": 0,
+    "deferred_tools": 0,
+    "committed_tool_counts": {
+      "fill_background": 1,
+      "draw_ellipse": 1,
+      "draw_rectangle": 1,
+      "draw_polygon": 1
+    },
+    "changed_bounds": [
+      0,
+      0,
+      200,
+      200
+    ],
+    "background_reset_allowed": false,
+    "background_operations_remaining": 0,
+    "significant_pixel_change": 1.0,
+    "refinement_budget": null
+  },
+  "critic_progress": {
+    "model_requests": 1,
+    "rejected_reviews": 0,
+    "last_rejection": null
+  },
+  "rounds": [
+    {
+      "round_number": 1,
+      "image": "round_001.png",
+      "review": "review_001.json",
+      "image_sha256": "1f7d00cd582c4f8dd1cc0a96c41b92e760b94d16a38d3e47841b30a55249606c",
+      "decision": "STOP",
+      "score": 8.0,
+      "painter": {
+        "tool_attempts": 2,
+        "tool_invocations": 2,
+        "blocked_tools": 0,
+        "successful_primitives": 4,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "fill_background": 1,
+          "draw_ellipse": 1,
+          "draw_rectangle": 1,
+          "draw_polygon": 1
+        },
+        "changed_bounds": [
+          0,
+          0,
+          200,
+          200
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 1.0,
+        "refinement_budget": null,
+        "model_requests": 3,
+        "elapsed_seconds": 45.527,
+        "end_reason": "model_summary"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 15.526
+    }
+  ],
+  "limits": {
+    "max_rounds": 30,
+    "max_llm_calls": 900,
+    "timeout_seconds": 1800,
+    "max_painter_calls": 40,
+    "max_refinement_calls": 40,
+    "max_critic_calls": 10,
+    "painter_turn_seconds": 600,
+    "refinement_turn_seconds": 540,
+    "critic_turn_seconds": 540,
+    "model_request_seconds": 510,
+    "model_attempt_seconds": 120,
+    "max_model_retries": 3,
+    "model_retry_backoff_seconds": 2,
+    "turn_grace_seconds": 60,
+    "max_painter_tools": 80,
+    "max_painter_primitives": 100,
+    "max_refinement_primitives": 50,
+    "max_refinement_change": 0.35
+  }
+}

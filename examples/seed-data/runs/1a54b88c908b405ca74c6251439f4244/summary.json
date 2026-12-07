@@ -1,0 +1,314 @@
+{
+  "evidence_version": 1,
+  "provenance": {
+    "source_sha256": "1a0502e2c4c6326bc9280730b95964dc30f900740f81f9772fa7b14176def58b",
+    "lock_sha256": "61a84d5cea17e7ed5e81126b2f1299a34199fd4624922656d07e2b6511a830dc",
+    "api_base": "https://api.lehmus-ai.oulu.fi/v1",
+    "painter_instruction_sha256": "c3d970e0fd6917dd397dfec9d9e6380fa2ad02d1fe2811bafc78121b2de43aed",
+    "critic_instruction_sha256": "2aed3b9d1dc16848f5b3a3a4aa3abaabee6d89269805677257b852d4a0d5f7e0",
+    "python": "3.11.18",
+    "packages": {
+      "google-adk": "2.14.1",
+      "litellm": "1.109.1",
+      "pillow": "13.0.0"
+    }
+  },
+  "batch_enabled": true,
+  "critic_previous_image_comparison": false,
+  "run_id": "1a54b88c908b405ca74c6251439f4244",
+  "subject": "Draw a cute brown owl sitting on a tree branch at night. Give it large golden eyes, a small orange beak, layered feather patterns, and visible claws gripping the branch. Include a crescent moon and a few stars against a dark blue sky.",
+  "style": "",
+  "status": "interrupted",
+  "stop_reason": "timeout",
+  "created_at": "2026-12-07T13:02:51.246821+00:00",
+  "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+  "elapsed_seconds": 1800.013,
+  "model_requests_prepared": 47,
+  "provider_attempts": 47,
+  "provider_retries": 0,
+  "provider_errors": 0,
+  "transport_evidence_version": 1,
+  "last_provider_error": null,
+  "termination_diagnostic": {
+    "reason": "timeout",
+    "hint": "Overall run deadline reached. Review RUN_TIMEOUT_SECONDS.",
+    "round_number": 6,
+    "stage": "painting",
+    "request_number": 47,
+    "agent": "painter",
+    "attempt": 1,
+    "model_error": null,
+    "request_elapsed_seconds": 62.733
+  },
+  "rounds_completed": 5,
+  "active_round": 6,
+  "active_stage": "painting",
+  "painter_progress": {
+    "tool_attempts": 0,
+    "tool_invocations": 0,
+    "blocked_tools": 0,
+    "successful_primitives": 0,
+    "repeated_operations": 0,
+    "tool_errors": 0,
+    "dispatch_errors": 0,
+    "deferred_tools": 0,
+    "committed_tool_counts": {},
+    "changed_bounds": null,
+    "background_reset_allowed": false,
+    "background_operations_remaining": 0,
+    "significant_pixel_change": 0.0,
+    "refinement_budget": {
+      "limit_pixels": 14000,
+      "changed_pixels": 0,
+      "remaining_net_pixels": 14000,
+      "limit_fraction": 0.35
+    }
+  },
+  "critic_progress": {
+    "model_requests": 0,
+    "rejected_reviews": 0,
+    "last_rejection": null
+  },
+  "rounds": [
+    {
+      "round_number": 1,
+      "image": "round_001.png",
+      "review": "review_001.json",
+      "image_sha256": "154c51533aca56a15018c7163ce24b0071437846b623c30bc7c3fb6b6f16ce9e",
+      "decision": "CONTINUE",
+      "score": 5.0,
+      "painter": {
+        "tool_attempts": 13,
+        "tool_invocations": 13,
+        "blocked_tools": 0,
+        "successful_primitives": 100,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "fill_background": 1,
+          "draw_ellipse": 48,
+          "draw_points": 9,
+          "draw_bezier_curve": 1,
+          "draw_polygon": 3,
+          "draw_line": 36,
+          "draw_polyline": 2
+        },
+        "changed_bounds": [
+          0,
+          0,
+          200,
+          200
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.9834,
+        "refinement_budget": null,
+        "model_requests": 13,
+        "elapsed_seconds": 287.785,
+        "end_reason": "painter_primitive_limit"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 12.054
+    },
+    {
+      "round_number": 2,
+      "image": "round_002.png",
+      "review": "review_002.json",
+      "image_sha256": "c911b0942ddff0529042625d128abba22e4a109f95a603babb1d982d686496eb",
+      "decision": "CONTINUE",
+      "score": 5.0,
+      "painter": {
+        "tool_attempts": 8,
+        "tool_invocations": 8,
+        "blocked_tools": 0,
+        "successful_primitives": 50,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_polyline": 38,
+          "draw_bezier_curve": 6,
+          "draw_points": 4,
+          "draw_ellipse": 2
+        },
+        "changed_bounds": [
+          45,
+          70,
+          157,
+          183
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.0761,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 3045,
+          "remaining_net_pixels": 10955,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 8,
+        "elapsed_seconds": 360.61,
+        "end_reason": "painter_primitive_limit"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 32.617
+    },
+    {
+      "round_number": 3,
+      "image": "round_003.png",
+      "review": "review_003.json",
+      "image_sha256": "2306f6598a886f0afa445726216377ffb0948a74d918a8b5f6ee309e322d23d1",
+      "decision": "CONTINUE",
+      "score": 6.0,
+      "painter": {
+        "tool_attempts": 6,
+        "tool_invocations": 6,
+        "blocked_tools": 0,
+        "successful_primitives": 48,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_polyline": 32,
+          "draw_line": 6,
+          "draw_polygon": 10
+        },
+        "changed_bounds": [
+          50,
+          87,
+          151,
+          177
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.0716,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 2864,
+          "remaining_net_pixels": 11136,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 7,
+        "elapsed_seconds": 307.041,
+        "end_reason": "model_summary"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 33.149
+    },
+    {
+      "round_number": 4,
+      "image": "round_004.png",
+      "review": "review_004.json",
+      "image_sha256": "c995ed5a14b672f43eec981ee2e682430888fc5d1e83abcda63346dbf18a171d",
+      "decision": "CONTINUE",
+      "score": 5.0,
+      "painter": {
+        "tool_attempts": 6,
+        "tool_invocations": 6,
+        "blocked_tools": 0,
+        "successful_primitives": 50,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_polyline": 30,
+          "draw_polygon": 14,
+          "draw_ellipse": 6
+        },
+        "changed_bounds": [
+          55,
+          90,
+          141,
+          147
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.0323,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 1290,
+          "remaining_net_pixels": 12710,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 6,
+        "elapsed_seconds": 317.509,
+        "end_reason": "painter_primitive_limit"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 31.326
+    },
+    {
+      "round_number": 5,
+      "image": "round_005.png",
+      "review": "review_005.json",
+      "image_sha256": "970e562a910d0c298f1423db1eb4926a2211333af0a92371f08a15896b89346a",
+      "decision": "CONTINUE",
+      "score": 5.0,
+      "painter": {
+        "tool_attempts": 6,
+        "tool_invocations": 6,
+        "blocked_tools": 0,
+        "successful_primitives": 47,
+        "repeated_operations": 0,
+        "tool_errors": 0,
+        "dispatch_errors": 0,
+        "deferred_tools": 0,
+        "committed_tool_counts": {
+          "draw_polyline": 33,
+          "draw_polygon": 13,
+          "draw_points": 1
+        },
+        "changed_bounds": [
+          50,
+          98,
+          151,
+          172
+        ],
+        "background_reset_allowed": false,
+        "background_operations_remaining": 0,
+        "significant_pixel_change": 0.0527,
+        "refinement_budget": {
+          "limit_pixels": 14000,
+          "changed_pixels": 2107,
+          "remaining_net_pixels": 11893,
+          "limit_fraction": 0.35
+        },
+        "model_requests": 7,
+        "elapsed_seconds": 313.995,
+        "end_reason": "model_summary"
+      },
+      "critic_model_requests": 1,
+      "critic_rejected_reviews": 0,
+      "critic_elapsed_seconds": 40.78
+    }
+  ],
+  "limits": {
+    "max_rounds": 30,
+    "max_llm_calls": 900,
+    "timeout_seconds": 1800,
+    "max_painter_calls": 40,
+    "max_refinement_calls": 40,
+    "max_critic_calls": 10,
+    "painter_turn_seconds": 600,
+    "refinement_turn_seconds": 540,
+    "critic_turn_seconds": 540,
+    "model_request_seconds": 510,
+    "model_attempt_seconds": 120,
+    "max_model_retries": 3,
+    "model_retry_backoff_seconds": 2,
+    "turn_grace_seconds": 60,
+    "max_painter_tools": 80,
+    "max_painter_primitives": 100,
+    "max_refinement_primitives": 50,
+    "max_refinement_change": 0.35
+  }
+}

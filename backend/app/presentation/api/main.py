@@ -1,6 +1,7 @@
 """FastAPI composition root for the local-only Painter/Critic application."""
 
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -23,6 +24,7 @@ from app.config import ConfigurationError, Settings, load_run_request, load_sett
 from app.domain.painting import MAX_ROUNDS, RunRequest
 from app.infrastructure.agents.workflow import AdkPaintingEngine
 from app.infrastructure.persistence.export import ExportNotReady, build_export
+from app.infrastructure.persistence.seed import initialize_seed_store
 from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS, TERMINAL, SQLiteRunStore
 from app.presentation.api.stream import image_url, stream_events
 
@@ -145,6 +147,7 @@ def create_app(
     *,
     settings: Settings | None = None,
     output_root: Path = DEFAULT_OUTPUT,
+    seed_root: Path | None = None,
     allowed_hosts: tuple[str, ...] = LOCAL_HOSTS,
 ):
     @asynccontextmanager
@@ -170,6 +173,11 @@ def create_app(
         app.state.execution_config_error = execution_config_error
         if config_error and config_error != "Model configuration is unavailable.":
             app.state.execution_config_error = config_error
+        configured_seed = seed_root
+        if configured_seed is None and os.environ.get("PAINTER_SEED_DATA_DIR"):
+            configured_seed = Path(os.environ["PAINTER_SEED_DATA_DIR"])
+        if configured_seed is not None:
+            initialize_seed_store(output_root, configured_seed)
         store = SQLiteRunStore(output_root, configured.api_key if configured else "")
         try:
             store.reconcile()

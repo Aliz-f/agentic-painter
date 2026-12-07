@@ -233,6 +233,7 @@ frontend/dist/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+!examples/seed-data/painter.sqlite3
 
 # Local run ownership lock
 *.run.lock

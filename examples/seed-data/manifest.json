@@ -1,0 +1,484 @@
+{
+  "version": 1,
+  "description": "Ten inspected real-model painting experiments; terminal states preserved.",
+  "runs": [
+    {
+      "id": "c894abc73c8d46dc8f577b02676de0a1",
+      "subject": "Create a minimalist geometric composition with a large red circle in the center, a small yellow square in the upper-left corner, and a green triangle in the lower-right corner on a dark blue background. Keep the shapes clean and clearly separated.",
+      "status": "completed",
+      "stop_reason": "critic_approved",
+      "created_at": "2026-12-07T08:50:14.090812+00:00",
+      "reviewed_rounds": 1,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 61.532
+    },
+    {
+      "id": "c81f77500ea94911a38d2084ae6a03b2",
+      "subject": "Draw a small countryside house with cream-colored walls, a red triangular roof, a brown door, and two blue windows. Place it on green grass beneath a light blue sky with a yellow sun.",
+      "status": "completed",
+      "stop_reason": "critic_approved",
+      "created_at": "2026-12-07T08:51:38.944589+00:00",
+      "reviewed_rounds": 1,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 89.852
+    },
+    {
+      "id": "ca0fb304adf2456a8c530a673c38c481",
+      "subject": "Draw a small wooden sailboat floating on calm blue water. Give it a brown hull, a tall mast, and two white triangular sails. Include a clear horizon and a yellow sun in the sky.",
+      "status": "interrupted",
+      "stop_reason": "cancelled_by_user",
+      "created_at": "2026-12-07T08:53:29.564277+00:00",
+      "reviewed_rounds": 4,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1545.766
+    },
+    {
+      "id": "adf1c04f368a406ea9d7248ed381659f",
+      "subject": "Create a friendly blue robot portrait centered on a pale gray background. Include a rounded rectangular head, glowing yellow eyes, a curved smile, a small antenna, circular ear bolts, metallic highlights, dark blue panel lines, and a soft shadow.",
+      "status": "failed",
+      "stop_reason": "provider_server_error",
+      "created_at": "2026-12-07T09:19:31.095733+00:00",
+      "reviewed_rounds": 2,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1185.809
+    },
+    {
+      "id": "71097c4d03c64d598499880ef8a4c42e",
+      "subject": "Draw a mountain landscape at sunset with an orange and purple sky, a setting sun, several layers of mountains, a calm lake reflecting the sunlight, dark pine trees in the foreground, and two birds flying above the mountains.",
+      "status": "interrupted",
+      "stop_reason": "timeout",
+      "created_at": "2026-12-07T09:50:23.931590+00:00",
+      "reviewed_rounds": 5,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1800.018
+    },
+    {
+      "id": "1a54b88c908b405ca74c6251439f4244",
+      "subject": "Draw a cute brown owl sitting on a tree branch at night. Give it large golden eyes, a small orange beak, layered feather patterns, and visible claws gripping the branch. Include a crescent moon and a few stars against a dark blue sky.",
+      "status": "interrupted",
+      "stop_reason": "timeout",
+      "created_at": "2026-12-07T13:02:51.246821+00:00",
+      "reviewed_rounds": 5,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1800.013
+    },
+    {
+      "id": "f6d3e6554fef46ac9e96e86c97786399",
+      "subject": "Draw a green cactus with two upward-curving arms in a terracotta flowerpot. Add small white cactus spines, a simple ground shadow, and a warm beige background. Use a clean minimalist illustration style.",
+      "status": "completed",
+      "stop_reason": "critic_approved",
+      "created_at": "2026-12-07T13:42:11.841911+00:00",
+      "reviewed_rounds": 1,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 103.87
+    },
+    {
+      "id": "54c66647229443b2b71afac7823b67a3",
+      "subject": "Illustrate a red-and-white striped lighthouse standing on a rocky coastal cliff. Include a blue ocean, white waves breaking against the rocks, a light beam from the lighthouse, a cloudy evening sky, and a small path leading toward the tower.",
+      "status": "interrupted",
+      "stop_reason": "timeout",
+      "created_at": "2026-12-07T13:44:49.764170+00:00",
+      "reviewed_rounds": 4,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1800.013
+    },
+    {
+      "id": "c33c817961754a3886411af3133f0ba3",
+      "subject": "Illustrate a red-and-white striped lighthouse standing on a rocky coastal cliff. Include a blue ocean, white waves breaking against the rocks, a light beam from the lighthouse, a cloudy evening sky, and a small path leading toward the tower.",
+      "status": "interrupted",
+      "stop_reason": "cancelled_by_user",
+      "created_at": "2026-12-07T14:49:16.770469+00:00",
+      "reviewed_rounds": 2,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1138.17
+    },
+    {
+      "id": "643c854f99b741dd95c0c3403092ff24",
+      "subject": "A mountain landscape at sunset with layered mountains, an orange sun, a reflective lake, pine trees and birds.",
+      "status": "interrupted",
+      "stop_reason": "process_restart",
+      "created_at": "2026-12-07T15:08:18.879381+00:00",
+      "reviewed_rounds": 3,
+      "model_id": "openai/Muse-Glimmer-30B-NVFP4",
+      "elapsed_seconds": 1309.554
+    }
+  ],
+  "files": {
+    "painter.sqlite3": {
+      "size": 1642496,
+      "sha256": "1faf670b61f7233a013b0d33b32aa96b2df155434d180bd3a482496661604610"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/conversation.log": {
+      "size": 87034,
+      "sha256": "ae1ef83d037779c556b50e02e4dbb474591a8479ef2b2db1fd4bcc007ef09652"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/events.jsonl": {
+      "size": 157206,
+      "sha256": "f764146076f4bc953fc288d7309e1de355826fccf66484e39d859822136410c5"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/partial.png": {
+      "size": 14685,
+      "sha256": "970e562a910d0c298f1423db1eb4926a2211333af0a92371f08a15896b89346a"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/review_001.json": {
+      "size": 962,
+      "sha256": "7c9de0435e59493c1189b42bb36495677c9848623833ef0711b30bc5d25a1460"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/review_002.json": {
+      "size": 1300,
+      "sha256": "c36c6f92059bf3bd21a3651c4f55b385b20706ee94517257b9f7003c61f77f13"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/review_003.json": {
+      "size": 1262,
+      "sha256": "ba32fad11c402c31f08f7e8d80c9f75072f7bbd6b27aa16504790a9aa1163b98"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/review_004.json": {
+      "size": 1502,
+      "sha256": "31749b9c7ce7e23919f80f37b6010d5fd8e0c292088298ea4672134e54f767af"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/review_005.json": {
+      "size": 1672,
+      "sha256": "236d54b2a21ff6698b95cc58528bdc1667ce9cf048e111ba7edf21b7eef8cdad"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/round_001.png": {
+      "size": 2812,
+      "sha256": "154c51533aca56a15018c7163ce24b0071437846b623c30bc7c3fb6b6f16ce9e"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/round_002.png": {
+      "size": 13285,
+      "sha256": "c911b0942ddff0529042625d128abba22e4a109f95a603babb1d982d686496eb"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/round_003.png": {
+      "size": 11379,
+      "sha256": "2306f6598a886f0afa445726216377ffb0948a74d918a8b5f6ee309e322d23d1"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/round_004.png": {
+      "size": 11593,
+      "sha256": "c995ed5a14b672f43eec981ee2e682430888fc5d1e83abcda63346dbf18a171d"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/round_005.png": {
+      "size": 14685,
+      "sha256": "970e562a910d0c298f1423db1eb4926a2211333af0a92371f08a15896b89346a"
+    },
+    "runs/1a54b88c908b405ca74c6251439f4244/summary.json": {
+      "size": 9434,
+      "sha256": "cd9f41c42af5097f04ebbab1cb30cb1a9dc180c95c94dfd4c1e4e67ebc3d8c0a"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/conversation.log": {
+      "size": 79490,
+      "sha256": "6961a9e966bb3e14b83b83fea95bc4453126d5b4d5a58b063df9b3fa061daa93"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/events.jsonl": {
+      "size": 148514,
+      "sha256": "141c780d68943202cf263735736ee3e399334baf8631fa8370166e44c507d705"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/partial.png": {
+      "size": 33724,
+      "sha256": "d93bf73798ba00425b7580514fff79d7c52032086759b73c7de92f5167809714"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/review_001.json": {
+      "size": 1669,
+      "sha256": "00fcc1ad84779d71835cd83e1fb00df623e91eeb4b60e14fa11deb384ce587c3"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/review_002.json": {
+      "size": 1530,
+      "sha256": "eb275ef51ff5dc5076e695cfc2f1468165fcfa384a30dd734cf1659037d620d0"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/review_003.json": {
+      "size": 1368,
+      "sha256": "d2d3c8bfcc49644de4e5a6256ab2edb6ee570432a792778cbd2cdc29674b4e15"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/review_004.json": {
+      "size": 1569,
+      "sha256": "e5dd82cbcbcbb859c4f83d36e484bbeebd9f9d5a70d79e9ffa0c07dc72ade2c9"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/round_001.png": {
+      "size": 13231,
+      "sha256": "59d07b0401f2057fbba44fceb229551feff42f08a93f732b14b71d0fa2e68cbb"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/round_002.png": {
+      "size": 25623,
+      "sha256": "b74fcffc78b837d25a7c2aef0bb8c3bc949cc7dd66d8c784b902404c823d9d55"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/round_003.png": {
+      "size": 25000,
+      "sha256": "d64c04351502aa87bfd651aeb4528ecc560c96e8bf774d3e10350b8c195d9763"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/round_004.png": {
+      "size": 33724,
+      "sha256": "d93bf73798ba00425b7580514fff79d7c52032086759b73c7de92f5167809714"
+    },
+    "runs/54c66647229443b2b71afac7823b67a3/summary.json": {
+      "size": 8459,
+      "sha256": "b43c9fb2c3575fc1846bffd0f9c8323ac7d54b6217ceaed21153241e0f54ee6d"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/conversation.log": {
+      "size": 64128,
+      "sha256": "f9dd201ee2064405c995ea8e078dd9be7fde2b2bfc1ca87d2108e504ef3a9be2"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/events.jsonl": {
+      "size": 126746,
+      "sha256": "190aa67697b975f7212c0da31371c7fbd5ca373d1fafe794d3b414d729beb750"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/partial.png": {
+      "size": 24346,
+      "sha256": "b33af68ea761453a9829143e3ce1477b5c9a137ccb21c63ff33fa61e372d1766"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/review_001.json": {
+      "size": 1334,
+      "sha256": "64e2422a658b9e31605dd839b0c8a220eb638b319173c5f5e5ac4c2089c42471"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/review_002.json": {
+      "size": 1353,
+      "sha256": "9e2aa44455c0e1e34d13cd606842918bff0b89a6da48cef7ed23f980ea9f13d0"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/review_003.json": {
+      "size": 1511,
+      "sha256": "b78ec1f220da86f795dd274e981ebb81da0d00c15b46f200497173884df3ef4b"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/round_001.png": {
+      "size": 6616,
+      "sha256": "c3907a418ca74a440a0d1d4af5a4e88095b023872c15d0b66ec691d01d7bf3b2"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/round_002.png": {
+      "size": 10620,
+      "sha256": "b95f217de2c5053f8e9443e27ccdee0bf45bb4c05ed4fa64738cf546838737aa"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/round_003.png": {
+      "size": 15728,
+      "sha256": "460807e16ce84a60b1c36a270248deba04802cc2277a95ce071556824f961f56"
+    },
+    "runs/643c854f99b741dd95c0c3403092ff24/summary.json": {
+      "size": 6766,
+      "sha256": "c081e383ee2a6142c3b9e4016593267022a2c144d058ded8b884c9d4910676b6"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/conversation.log": {
+      "size": 79754,
+      "sha256": "79f4489d9c986114830fc411325e106b7fca3459232db4877dda2c537503ee2f"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/events.jsonl": {
+      "size": 155090,
+      "sha256": "e55eb9404adc87d5bc4e7fadd510034b9a9bfd2401aa34b501174687ef36e61e"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/partial.png": {
+      "size": 12216,
+      "sha256": "ae9e8f0b112f2302d505bb6b8ed0f943e7bb2cbe8ccb2fb811b6e7d422e84bd5"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/review_001.json": {
+      "size": 1295,
+      "sha256": "deea7c79475a51c48f1eecd90b9f552bdb34825a4359b17d5a2d70b00d60e071"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/review_002.json": {
+      "size": 1526,
+      "sha256": "3a84a4c40355428a90e5861605f324c1296a28f3f086d2c8af9eaa53239ec157"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/review_003.json": {
+      "size": 1274,
+      "sha256": "69f9536eaa99505f5ba74d98eea584fb3d55415d9c6dfc5c7c72a75e32f2da5b"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/review_004.json": {
+      "size": 1453,
+      "sha256": "eb8df08a28fbbb8bde694e11b92cb4e6b37eff7cc8c8ff6de90b5c5cbb80f29b"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/review_005.json": {
+      "size": 1515,
+      "sha256": "d036f7c47122f30dd03ae457d9d5460f651454b4301b81d7db97f4116f2a02fd"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/round_001.png": {
+      "size": 10993,
+      "sha256": "ef5d3e32a0116d41eaa56f10409e8558b6158d9e3c66ad771b41eb24d633d2dd"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/round_002.png": {
+      "size": 15106,
+      "sha256": "c60a6de281f32811b9c8a8479c6e02cdc1fc07820b2b8b920d3d2f1e679c925d"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/round_003.png": {
+      "size": 13789,
+      "sha256": "0952b424450f4342fd3c24b932a2586c6a12ee08c66103a31c55680cabf9d1f4"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/round_004.png": {
+      "size": 13001,
+      "sha256": "70db515837a7ac47ca2d3000e35458b060365a5aadaa51a6d9723f82dbe34de4"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/round_005.png": {
+      "size": 12216,
+      "sha256": "ae9e8f0b112f2302d505bb6b8ed0f943e7bb2cbe8ccb2fb811b6e7d422e84bd5"
+    },
+    "runs/71097c4d03c64d598499880ef8a4c42e/summary.json": {
+      "size": 9469,
+      "sha256": "f9bb52746685bfd7ca332577b7982fea52c59766f1a1f6abe853d4630fdf519e"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/conversation.log": {
+      "size": 53737,
+      "sha256": "69846b6ebd06cbe000a3209316fa103b48f3c82e67aa0c04819f0d6674c9a5ab"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/events.jsonl": {
+      "size": 116213,
+      "sha256": "e1e1edfb0bb50ff0bbbde13fb51704addde4a122ab60fbb6ba64fe3857453647"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/partial.png": {
+      "size": 7156,
+      "sha256": "86750295413e206a0d64c45308511617011f52cdb60d1a2b6c9e3d24fbf6b76e"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/review_001.json": {
+      "size": 1166,
+      "sha256": "a243b6a326802cc31b9662767a39f6faed3e53eb184ffbd62127219f9a704dc0"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/review_002.json": {
+      "size": 1529,
+      "sha256": "7c1c1e3a2e569368d92ad4093680eb26266203a16492373f32d045680a2a7ab4"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/round_001.png": {
+      "size": 15022,
+      "sha256": "35f98d9651d671ea2c4945bfe551ebb4ea78955b1c0e2975f7936b6c7e9fa0bb"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/round_002.png": {
+      "size": 5897,
+      "sha256": "9672c96f8aec7480dec05630c11d283091312f75259c5527dbeebd56bd12c3c2"
+    },
+    "runs/adf1c04f368a406ea9d7248ed381659f/summary.json": {
+      "size": 6350,
+      "sha256": "614f46f8dc1a790f0e98fa871245e2ffda4e6f72397064396295d89c8cadc69d"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/conversation.log": {
+      "size": 55706,
+      "sha256": "fb9edbaaedf385bd251aa2c123147976b60e5bf7a26055a40e4e2ace20da4edb"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/events.jsonl": {
+      "size": 112418,
+      "sha256": "11603b45d42a1a5c2975d089475f0e63c42c3533ec2153f483784ce478b8de0e"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/partial.png": {
+      "size": 24631,
+      "sha256": "ba260bbf18f52448e52cd585f71cb344d84016de26fa125ce24b07fb42d55113"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/review_001.json": {
+      "size": 1457,
+      "sha256": "555cca103fc910f026e3f7ef721d0ff402a83270b5323622f34d6c863a8a7f74"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/review_002.json": {
+      "size": 1586,
+      "sha256": "cb2d920d4cc4c715c3ea9e20d8299f6f1ec0b13281f6e3213b4b6dd324968b1c"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/round_001.png": {
+      "size": 30947,
+      "sha256": "b9d734ea8949c7168aad16ca01039adbf632534b9bcf023044b8ed228af525c7"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/round_002.png": {
+      "size": 25773,
+      "sha256": "30bfaca26ba8b874fff0854991b35703aaf6004850e3de946bbc15f639a83c98"
+    },
+    "runs/c33c817961754a3886411af3133f0ba3/summary.json": {
+      "size": 5800,
+      "sha256": "7cd3e17b121c69d46611629b00158c0abd0d1d7103bd680913a993d8058c42c9"
+    },
+    "runs/c81f77500ea94911a38d2084ae6a03b2/conversation.log": {
+      "size": 5461,
+      "sha256": "5d6c33abd6b620f49d5fa1c433ea94615abe898723f7fa487bc53a369ee786ec"
+    },
+    "runs/c81f77500ea94911a38d2084ae6a03b2/events.jsonl": {
+      "size": 11194,
+      "sha256": "1ccf97df7c927c6026841de351a5c4ad575b17dcfb1705894f034c09b43d3dff"
+    },
+    "runs/c81f77500ea94911a38d2084ae6a03b2/review_001.json": {
+      "size": 829,
+      "sha256": "b058df1ecc5cf6c359a430af6c8c16788f1fb4042526526d3845717224571bcd"
+    },
+    "runs/c81f77500ea94911a38d2084ae6a03b2/round_001.png": {
+      "size": 3800,
+      "sha256": "1bbc58eebe64ef04e5103e6f57ec1c65719cb6f01f3d5fee25f5102de0c143bd"
+    },
+    "runs/c81f77500ea94911a38d2084ae6a03b2/summary.json": {
+      "size": 3868,
+      "sha256": "a26c02258ed2d48da706a4ce337b7b953934f6f6b1672a9e6d49c440cd30a7ac"
+    },
+    "runs/c894abc73c8d46dc8f577b02676de0a1/conversation.log": {
+      "size": 5485,
+      "sha256": "0ee6caabd9d9d0fb305a805858eb13630c01094438d6fce6568e41a665cf800f"
+    },
+    "runs/c894abc73c8d46dc8f577b02676de0a1/events.jsonl": {
+      "size": 12438,
+      "sha256": "ad9b6da647e86a52c9e56838939e494136bd847b30cba54bf7fd62cabc27345b"
+    },
+    "runs/c894abc73c8d46dc8f577b02676de0a1/review_001.json": {
+      "size": 854,
+      "sha256": "85503676cee2bdf8a0eba874555eaec9ac5ec68d8ebd58700f038bc104288431"
+    },
+    "runs/c894abc73c8d46dc8f577b02676de0a1/round_001.png": {
+      "size": 4068,
+      "sha256": "1f7d00cd582c4f8dd1cc0a96c41b92e760b94d16a38d3e47841b30a55249606c"
+    },
+    "runs/c894abc73c8d46dc8f577b02676de0a1/summary.json": {
+      "size": 3936,
+      "sha256": "a1e77b25abbae44d842acf4e4bc3c4bbd4adbbe7588d12a8a4b4d606e6b23418"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/conversation.log": {
+      "size": 46185,
+      "sha256": "538570a86771e1b5844e38af681f0ace91ed79eca9ffdb596ef36b32841e0a21"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/events.jsonl": {
+      "size": 94412,
+      "sha256": "e1df641d05ab18cff274e7acf8a573d8d10763356ceecbfe6727e7e892838e82"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/partial.png": {
+      "size": 4115,
+      "sha256": "66857100cfd82c46051d095e809ade3f0860ad6b57a98fc4e8da8276c980ea1d"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/review_001.json": {
+      "size": 1258,
+      "sha256": "ba87601d0288b2ef4f7a480680b28f535e6b42347a89396115b1fa5a97dce28b"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/review_002.json": {
+      "size": 1211,
+      "sha256": "9b8795b2e0078f663f90e7f168c820a826c3e4f1607e12b9fc9f6c2be47c1ff8"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/review_003.json": {
+      "size": 1621,
+      "sha256": "c638954981fe1bd5660ba725f91bd206dc754e6dd4e260b6d3c0c2fe18440830"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/review_004.json": {
+      "size": 1203,
+      "sha256": "b7896b520099d67940283a86aec4f66d87a76bfe7f5a94bc6491b00e9d6deb38"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/round_001.png": {
+      "size": 1899,
+      "sha256": "fe09fd48ab2a9f4ad7abaf9acfd7f49097410a4dcb69654c37c2b8e00df65f41"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/round_002.png": {
+      "size": 2045,
+      "sha256": "a588339ce6727522cc68f07ee740e2d656af43b9c1d7fafaee9777f90573b8b8"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/round_003.png": {
+      "size": 2800,
+      "sha256": "c0d67ed6fc17a57bdb2841fcd5715662c59220d356f6e3bdf51b6a2edc0315f1"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/round_004.png": {
+      "size": 4115,
+      "sha256": "66857100cfd82c46051d095e809ade3f0860ad6b57a98fc4e8da8276c980ea1d"
+    },
+    "runs/ca0fb304adf2456a8c530a673c38c481/summary.json": {
+      "size": 7921,
+      "sha256": "908b4470a3a0420bfe8905b295df00c4cb578ccaf539fd3f9acd53441fe5ef8f"
+    },
+    "runs/f6d3e6554fef46ac9e96e86c97786399/conversation.log": {
+      "size": 6537,
+      "sha256": "a2f120c65825880fd104cc5f15bd84ae438e24ed2c781ec46668e1d41e5dc82a"
+    },
+    "runs/f6d3e6554fef46ac9e96e86c97786399/events.jsonl": {
+      "size": 14843,
+      "sha256": "79cb866afef3a693a54361cf8e77a33000311b92ce98a0a1c341a8113396684a"
+    },
+    "runs/f6d3e6554fef46ac9e96e86c97786399/review_001.json": {
+      "size": 807,
+      "sha256": "0d99cc55593299efe900214485032c2d4ae8b0e545755f9b06c33bdc2c5606f2"
+    },
+    "runs/f6d3e6554fef46ac9e96e86c97786399/round_001.png": {
+      "size": 7509,
+      "sha256": "3490daff1ad6e735c3aa7e4d5873c14806f4d245effbd56b08db77734148f0b8"
+    },
+    "runs/f6d3e6554fef46ac9e96e86c97786399/summary.json": {
+      "size": 3975,
+      "sha256": "5d95f570ff91a66f79dcf0b2638c286bcb89202bd7908b434437a7dce0095aee"
+    }
+  }
+}
