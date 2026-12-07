@@ -1868,7 +1868,7 @@ code {
 .comparison-card select { width: 100%; min-height: 44px; margin-bottom: 8px; padding: 8px; color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 
-/* Phase 12.4 REST states retain the approved workspace styling. */
+/* REST state and workspace styles. */
 .status-neutral, .rest-mode-label { color: var(--muted, #AEB9CA); }
 .rest-studio { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .rest-studio > .connection-notice { flex-wrap: wrap; align-items: center; }
@@ -1894,7 +1894,7 @@ code {
 .tool-detail-content pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .metrics-panel, .conversation-panel { min-width: 0; overflow-wrap: anywhere; }
 
-/* Phase 12.4.7: actual score observations and same-run saved snapshot comparison. */
+/* Actual score observations and same-run saved snapshot comparison. */
 .real-score-panel,.real-comparison { min-width:0; display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid var(--border); border-radius:8px; overflow-wrap:anywhere; }
 .real-score-scroll,.real-score-table-wrap { max-width:100%; overflow-x:auto; }
 .real-score-plot { display:grid; grid-template-columns:30px minmax(0,1fr); gap:4px; padding:8px 4px; }

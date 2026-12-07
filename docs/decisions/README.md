@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Status: ADR-001 through ADR-009 were accepted by the merged Phase 01 freeze PR #2. Later changes supersede records through a new ADR and reviewed PR; retain previous rationale.
+These records explain the major accepted architecture choices. Supersede significant decisions explicitly and retain their rationale.
 
 ```mermaid
 flowchart LR
@@ -20,4 +20,4 @@ flowchart LR
 | 006 | [No Nginx for local frontend](ADR-006-no-nginx.md) |
 | 007 | [Trunk-based development and CI/CD](ADR-007-trunk-based-development.md) |
 | 008 | [uv dependency management and Ruff quality gates](ADR-008-python-tooling.md) |
-| 009 | [Repository as durable project context](ADR-009-durable-project-context.md) |
+| 009 | [Maintain technical documentation with source](ADR-009-durable-project-context.md) |

@@ -171,7 +171,7 @@ def test_plain_text_stop_is_not_a_valid_review(monkeypatch, settings, tmp_path):
 
 
 def test_native_loop_escalation_and_round_reset(monkeypatch, settings):
-    # A Critic-only native loop harness, not the Phase 07 Painter-Critic workflow.
+    # A Critic-only native loop harness, not the complete Painter-Critic workflow.
     first = task()
     canvas = Canvas()
     canvas.fill_background("#0000FF")

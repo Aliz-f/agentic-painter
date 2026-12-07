@@ -1,6 +1,6 @@
 # ADR-003: SQLite metadata and local file storage
 
-Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
+Status: accepted. Date: 2026-12-05.
 
 ## Context and decision
 SQLite stores runs, rounds and ordered events; immutable PNG files and logs in local bind mount. ADK session is active context only. One active run, separate canvas/session per run.
@@ -21,4 +21,4 @@ flowchart LR
 
 See [ADR index](README.md) and [architecture](../ARCHITECTURE.md).
 
-Phase 08 implementation note: use standard-library sqlite3 with WAL/FULL and POSIX flock for the approved Linux/local Compose target; lock ownership includes queued allocation and native execution. Record store layout, version the schema, make SQLite events canonical and regenerate evidence projections. Reconcile under lock, quarantine orphans, mark missing/corrupt references explicitly failed, and preserve legacy file-only evidence without import. This implements the accepted decision rather than superseding it. See [data model](../DATA_MODEL.md).
+Implementation: use standard-library sqlite3 with WAL/FULL and POSIX flock for the Linux/local Compose target; lock ownership includes queued allocation and native execution. Record store layout, version the schema, make SQLite events canonical and regenerate evidence projections. Reconcile under lock, quarantine orphans, mark missing/corrupt references explicitly failed, and preserve legacy file-only evidence without import. This implements the accepted decision rather than superseding it. See [data model](../DATA_MODEL.md).

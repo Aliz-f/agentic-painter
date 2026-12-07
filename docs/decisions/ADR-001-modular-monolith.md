@@ -1,6 +1,6 @@
 # ADR-001: Modular monolith and lightweight Clean Architecture
 
-Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
+Status: accepted. Date: 2026-12-05.
 
 ## Context and decision
 Keep a single backend process with presentation, application, domain and infrastructure boundaries. CLI and web share one engine. Domain/application depend on ports, not ADK/FastAPI/storage implementations.

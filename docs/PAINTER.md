@@ -1,6 +1,6 @@
 # Painter agent
 
-FR-01/03/04 (Painter portion), FR-05 input preparation, T02/T03 (single-agent subset) and manual T12 tool/vision diagnostic. No Critic, multi-agent orchestration, final persistence layer or UI yet.
+The Painter autonomously creates or refines a run-local canvas. Its role instruction, actual PNG input and bound generic tools are shared by the standalone diagnostic and complete native workflow.
 
 ## Component and execution design
 

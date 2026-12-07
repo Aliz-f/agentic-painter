@@ -1,106 +1,63 @@
-# Verification strategy and acceptance gates
+# Testing and quality checks
 
-Phases 02–07 provide deterministic tests for the pinned dependencies, canvas, image transport, both LlmAgents, native loop order, feedback transfer, Critic-only STOP, 30-round cap, evidence integrity, failure handling and CLI validation. Historical live runs demonstrate real provider tool/vision use and multi-round collaboration. The curated acceptance run matched readiness source revision `8868b37`; a subsequent batch compatibility delta is verified offline to conserve provider credit. Deterministic CI replaces only the external completion with fixtures; it never receives Lehmus credentials or performs inference. Consult [project state](PROJECT_STATE.md) and [workflow evidence](WORKFLOW.md) for exact live limitations.
+Automated tests isolate environment variables and use temporary local stores. They exercise native ADK with offline provider fixtures, plus a real local HTTP adapter test. No test calls Lehmus or uses an actual provider credential.
 
-```mermaid
-flowchart TD
-  U[Unit: canvas validation and state] --> I[Integration: native ADK workflow]
-  I --> H[Verify historical live bundle in CI]
-  H --> P[Engineering readiness and Phase 08]
-  P --> R[Final-source real Lehmus acceptance run]
-  R --> V[Verify source and recorded assignment configuration]
-  V --> E[Inspect first middle final PNGs]
-  E --> S[Final submission bundle]
+## Run locally
+
+From the repository root:
+
+```bash
+python3 scripts/check_docs.py
+python3 scripts/test_startup.py
 ```
 
-| Test | Requirement | Expected |
-|---|---|---|
-| T01 | FR-02,03 | Canvas starts 200x200; each valid tool changes expected pixels; invalid args leave bytes unchanged |
-| T02 | FR-04 | Painter starts with image/png Part; later sees updated PNG; Critic image hash equals saved round PNG |
-| T03 | FR-05,06 | Fake model triggers tool calls, actionable critique and next Painter receives latest feedback; exact ordered turns |
-| T04 | FR-07 | Critic-only stop on selected round; no subsequent Painter |
-| T05 | FR-07 | Continue-only Critic runs exactly 30 rounds; final reason cap |
-| T06 | FR-08,09 | One immutable PNG per Painter turn, full visible message/tool log, chronological IDs |
-| T07 | NFR-02,04,05 | Two runs isolated; concurrent start 409; restart and simulated failure persist correct state |
-| T08 | FR-12,13 | API schemas, validation, SSE replay/no gaps, disconnect independence |
-| T09 | FR-14,16 | UI displays current image and historical rounds, feedback, tool states, keyboard access |
-| T10 | FR-15,NFR-01 | ZIP complete, no secrets or unsafe paths |
-| T11 | FR-17,NFR-03 | Compose starts both services, host binding only localhost, durable data |
-| T12 | FR-01,04,05,10,11 | Real Lehmus via ADK vision/tool run, complete evidence, manual visual assessment, README observations |
+From `backend/`:
 
-## CI gates
+```bash
+uv lock --check
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest
+uv run --locked python -m app.verify_run ../examples/robot-portrait
+```
 
-Run `python3 scripts/check_docs.py` from the repository root. From `backend/`, run `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check .`, `uv run --locked ruff format --check .`, and `uv run --locked pytest`. Compare a fresh runtime requirements export against the committed file and assert the exact course pins. Verify the checked-in historical robot bundle with `uv run --locked python -m app.verify_run ../examples/robot-portrait` in CI; never require a current source match for that historical bundle. Later phases add frontend and Compose gates. Hosted CI must never call Lehmus.
+From `frontend/`:
 
-[Post-merge Phase 07 main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47582992353) passed documentation, lock/export verification, Ruff and 378 tests with 56 expected LoopAgent deprecation warnings on each supported uv version. Offline tests verify native ordering, immediate STOP, two-round refinement, exact PNG identity, 30-round cap, review validation, failure/timeout/limit evidence, isolation, redaction, runtime provenance, persisted review schema and bundle tamper detection.
+```bash
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+npm run build
+node tests/check-production.mjs
+npm audit --omit=dev --audit-level=high
+```
 
-Initial pre-Phase 08 verification passed 394 tests with 58 expected warnings and 58 formatted Python files. The added coverage checks actionable invalid-request output, opt-in current-source rejection for historical bundles, single-current-image Critic requests in multi-round workflow execution, allowlisted missing-key-quote and missing-operation-brace repair without extra retries, exact redundant valid-color unwrapping, 1000-scale coordinate rejection/recovery, actionable far/interior polyline diagnostics, corrected-batch availability after one failure and permanent removal after two. Exact native replay also verifies logged reversed-box normalization at the adapter while a direct strict-engine call rejects it. Unknown, incomplete, duplicate-key and out-of-range payloads remain rejected without canvas mutation.
+The [frontend workflow](../.github/workflows/frontend-import.yml) also runs isolated headless browser acceptance against a real local backend using offline model responses. The [Compose workflow](../.github/workflows/compose.yml) builds both services and runs a temporary-store smoke test. See [scripts](../scripts/README.md) for commands and port isolation.
 
-## Engineering readiness versus final real-model acceptance
+## Coverage
 
-The Phase 08 engineering gate uses the existing historical robot run, independent internal verification and passing regression tests, plus owner-approved merge. It does not require another paid inference call. This does not complete final P0 delivery validation. The final run must use a replacement credential and match the delivery source and recorded assignment configuration.
+| Area | Assertions |
+|---|---|
+| Dependencies | Locked sync, runtime requirements export, exact ADK/LiteLLM pins |
+| Canvas | 200×200 RGB pixels, shape/effect behavior, atomic batch validation and rollback |
+| Vision and agents | Actual PNG MIME/bytes, fresh Painter/frozen Critic inputs, tool declarations and strict feedback |
+| Native workflow | Painter then Critic, feedback across rounds, early STOP, exact 30-round cap, no synthetic approval |
+| Reliability | Four-attempt policy, independent timers, success on every attempt, retryable/nonretryable classifications, Retry-After, cancellation, deadline and call caps |
+| Configuration | Example, Compose and domain defaults, precedence, valid ranges and cross-field deadline validation |
+| Persistence | One owner, original hashes, terminal/restart recovery, quarantine, corruption and safe exports |
+| HTTP/SSE | Real TCP process tests, cursor/replay, cancellation, no-key read mode, artifact checks |
+| Frontend | Runtime DTO validation, ordering/reconnect, scores including null, original artifacts, browser workflow and production isolation |
+| Documentation | Required guides, local links, conflict markers and accidental credentials |
 
-Use the current source and required model from a university-network/VPN environment. Preserve the generated original files. Verify the bundle with `python -m app.verify_run RUN_DIRECTORY --require-current-source --require-assignment` and inspect every numbered PNG. Confirm actual feedback application, genuine STOP or 30-round completion, image dimensions, hashes, ordering and complete visible transcript. Compare first/middle/final images and document specific successes, regressions and limitations. A mock run, internally consistent historical run, score alone, or chat-transcoded preview is not final submission artwork.
+```mermaid
+flowchart LR
+  U[Offline unit and native workflow tests] --> H[Local HTTP and persistence]
+  H --> B[Browser and Compose]
+  B --> C[Reproducible software behavior]
+  P[Real provider and original artwork] --> V[Separate visual and artifact evaluation]
+```
 
-The assignment flag checks recorded course model and exact endpoint, lock hash, minimum Python and exact ADK/LiteLLM and locked Pillow versions. It does not attest provider authenticity, all transitive package versions or artistic quality. Historical bundles without endpoint/lock metadata pass internal verification only. Review follow-up adds runtime error sanitization tests, staged repair/negative cases, historical bundle CI and recorded configuration mismatch tests. See PR #9 current-head CI for results.
+The last application baseline passed 573 backend tests on each supported uv version (0.10.0 and 0.13.13), plus frontend/browser and Compose checks; see [backend CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47726344681), [frontend CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47726344596) and [Compose CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47726344643). Current GitHub checks are authoritative for subsequent revisions. Expected third-party warnings, including LoopAgent deprecation, are not globally suppressed.
 
-Historical timeout follow-up regression coverage: current Painter turn exchanges retained while old summaries and tool history excluded, full transcript and exact images preserved, the former full-request reserve at the remaining hard turn deadline (superseded by the one-attempt reserve in the final Phase 13.1 review), and atomic rejection of an exact observed invalid Bezier vertex. No provider calls; actual latency and visual quality remain live validation tasks.
-
-Closure review: [416-test readiness CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47634041805) passed 416 tests, 66 warnings and Ruff formatting of 58 files on both uv versions, plus the historical robot verifier. One initial test incorrectly expected native stage metadata from a direct call; its native replay was corrected. Final review adds three regressions for subject/style agreement with the original user event and refinement-start continuity with the preceding saved PNG. The owner reported satisfactory behavior and authorized merge after review and green CI; no new final original bundle was supplied. GitHub final-head CI is authoritative. Final-current-source live evidence and manual visual inspection remain delivery tasks.
-
-Post-readiness recovery follow-up: native replay of four sibling invalid batches followed by a corrected batch (breaker stays available), eight sibling invalid direct calls followed by forced handoff and recovery on the next round, and unit coverage of per-response deferral and unresolved diagnostic lifecycle. Retain strict coordinate bounds, actual PNG continuity and evidence verification. Actual provider behavior requires local retest.
-
-Additional PR #10 regression coverage: explicit normalized position conversion including endpoints, nested points and unchanged sizes/angles; invalid normalized inputs and unknown spaces reject atomically; typed coordinate errors do not advance the transport breaker; native replay of separate repeated out-of-range batches followed by direct-coordinate rejection and a valid explicit normalized batch in the next round, preserving full trace and verified PNGs. No provider calls.
-
-Normalized-coordinate follow-up: first full CI and owner local pytest both reported 428 passed, 2 failed, 72 warnings. The two failures were old contract assertions (standalone fallback used a coordinate-range error; prompt test demanded the former blanket prohibition of normalized planning). Preserve the real fallback integration test using missing required arguments, assert the explicit normalized/pixel prompt contract, and independently exercise two rejected untagged coordinate calls followed by a successful explicit normalized batch in the standalone native runner, verifying unchanged rejected images, exact mapped pixel and retained batch availability. [431-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47642298440) passed all jobs, 431 tests and 72 warnings on each uv version.
-
-PR #10 closure: Owner-provided running checkpoint 22da558be13345c689cea8dcbe545ea7: 28 prepared requests, six valid CONTINUE reviews, 17 successful and four rejected outer drawing calls (three coordinate-range errors and one malformed JSON). Round 5 recovered on its next request; round 7 handed off for stagnant canvas after three rejected calls. Batch remained available. The excerpt ends at the round 7 Critic request, so terminal status, actual use of the normalized envelope, exact PNG integrity and visual improvement are unverified. [PR #10](https://github.com/Aliz-f/agentic-painter/pull/10) is owner-authorized for squash merge after final consistency review and green CI. [431-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47642298440) passed both uv versions with 431 tests and 72 warnings per job, plus historical robot evidence verification. The final closure change is documentation-only; GitHub final-head CI and merge status are authoritative. Engineering readiness is satisfied by the existing verified historical robot evidence, regression coverage and observed live recovery; final-current-source live completion, strict assignment verification and manual image inspection remain delivery requirements. No new provider calls or Phase 08 implementation.
-
-## Phase 08 persistence tests (branch)
-
-Trace NFR-01/02/04/05/06 and FR-08/09. Existing native workflow tests now exercise durable storage, with run-directory discovery excluding database files. Additional tests cover exact persisted PNG/review identity and summary, ordered event pagination, queued and competing reservations, subprocess lock conflict and abrupt process death, restart interruption, orphan/temp quarantine, missing/corrupted referenced artifacts, projection rebuild, legacy directory preservation, rollback of snapshot metadata/event on invalid hash, immutable writes, foreign keys/active uniqueness, path validation, layout isolation and DB secret redaction. Tests mock only model completions and use real local SQLite/files/locks. Historical evidence CI remains unchanged. Initial [443-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47646418114) passed on both uv versions (443 tests, 77 warnings, 63 formatted Python files). Four formatting differences were corrected before this run. Additional regressions simulate post-terminal-commit projection failure, restart after a committed review but before summary checkpoint, and a competing start while the native model awaits. The subsequent 446-test implementation CI and 451-test fresh-history CI passed; no real inference required for this phase.
-
-Owner fresh-history query reproduced `sqlite3.OperationalError: no such table: painting_run` before the first persisted run. Follow-up adds five parameterized regression cases for absent/empty database history, detail-first initialization, read-only behavior during and after ownership, wrong layout and unsupported schema rejection. Final 446-test implementation CI passed both uv versions before this follow-up; [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passed all jobs.
-
-Final Phase 08 review: [451-test CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47653795242) passed both uv versions (451 tests, 79 warnings each, historical evidence verified). Owner reported successful local validation; no original new bundle or database was supplied for independent inspection. Review fixes round completion ordering/uniqueness and terminal validation, cumulative artifact-integrity summary (including v1 backfill), consistent unknown-run reads and future terminal SSE replay documentation. Seven additional regression tests; [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250) passed all jobs. No new model requests, schema migration, dependency changes or Phase 09 implementation.
-
-Final Phase 08 closure: [458-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47656369250) passed all three jobs, with 458 tests and 81 warnings on each uv version, 63 formatted Python files, locked dependencies/export and historical evidence verification. The one formatting difference in the review fix was corrected. All 27 new Phase 08 regression cases pass. Owner reported satisfactory local validation and authorized merge after final review. No unresolved review threads or additional blocking implementation defects were identified. This last commit is documentation-only; verify its CI and merge status on GitHub before Phase 09. The new original live evidence bundle/database has not been independently inspected; final-current-source live acceptance and visual review remain delivery requirements. No new dependencies, schema migrations, model requests or Phase 09 implementation.
-
-## Phase 09 API validation
-
-Trace FR-12/13/15, NFR-01/02/04/05/06/07/11/12. HTTP tests use FastAPI TestClient with pinned LiteLLM completion mocked and actual native ADK/SQLite/PNG files. Cover queued acknowledgment, two-round refinement, history, status, PNG SHA identity, feedback, measured counters and conversation, cursor replay and header precedence, terminal 204, input validation, unknown/malformed IDs, missing model config, concurrent start and active export rejection, CLI-held lock, lifespan shutdown and restart, sanitized failure, corrupted artifact rejection and later terminal failure replay, stream heartbeat/disconnect/reconnect, cancelled start-request independence and ZIP allowlist/evidence verification. Direct async generator test covers true incremental delivery independently of TestClient's buffered transport. Initial lock checks passed; generated export annotations and five Ruff formatting differences reconciled. Initial [476-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658036786) and documentation-head CI passed all jobs, with 476 tests and 87 warnings per uv version, 71 formatted Python files, dependency checks and historical evidence verification. Added four focused cases for multi-window event delivery during commits, shutdown before the task coroutine starts, ASGI live disconnect, and OpenAPI binary/SSE content types. The initial final test revision identified one Ruff formatting difference; corrected. Final-head CI required for owner review. No paid inference or frontend work; actual local server/network and final-source live validation remain owner/Phase 10 and delivery tasks.
-
-Final Phase 09 review: [480-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47658732226) passed both uv versions (480 tests, 88 warnings each, 71 formatted Python files, locked dependencies/export and historical evidence verification). Owner reported satisfactory local validation and authorized merge after findings are fixed and checks pass. Review adds consistent SQLite read snapshots for metrics and export, terminal export change rejection coverage, local browser origin/fetch-metadata and Host guards, no-store responses, and corresponding regression tests. No agent, prompt, schema or dependency changes. Final review-head CI is the merge gate; GitHub records authoritative merge state. Local outputs were not independently inspected; final-source live assignment evidence and visual inspection remain delivery requirements.
-Review regression coverage includes rejected Host/Origin/cross-site requests before allocation, accepted loopback and Vite proxy headers, no-store response policy, snapshot consistency across a concurrent commit and terminal export change rejection. All tests remain offline.
-
-The review's first CI attempt stopped at import ordering; corrected using FastAPI's public middleware import and pure ASGI response headers, without a new direct dependency. Thirteen additional review test cases cover local-request safety and snapshot/export consistency, including an allowed same-origin POST. Review-head CI remains authoritative.
-
-## Phase 10 — Backend integration and acceptance
-
-[PR #12](https://github.com/Aliz-f/agentic-painter/pull/12) was squash-merged at `d00e7bf10c747364f8846d55f0b43101a1a5a9b0` after [493-test review CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47660855988); [post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47661046428) passed all jobs.
-
-Phase 10 [PR #13](https://github.com/Aliz-f/agentic-painter/pull/13), branch `test/phase-10-backend`: adds actual Uvicorn subprocess TCP/HTTP/SSE tests using isolated temporary stores and an offline completion fixture, cross-process start exclusion, process kill/restart with retained reviewed image, graceful shutdown, provider timeout/failure and strict read-only HTTP evidence acceptance. No agent, prompt, schema or dependency changes. The first CI attempt stopped at an unused import before tests; corrected and added negative ZIP/SSE/CLI tests. [504-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47662996924) passed all three jobs (504 tests, 89 warnings per uv version). Owner live acceptance and supplied-artifact inspection succeeded; see [backend validation](BACKEND_VALIDATION.md). No new model requests by the assistant or CI. Final documentation-head CI and owner merge authorization remain required.
-
-Actual loopback TCP tests run Uvicorn in a child process on an inherited ephemeral listening socket. Only the external LiteLLM completion is replaced; native ADK, HTTP, SSE, the real filesystem and SQLite remain active. Test gates cover live delivery and reconnect after a disconnect, cross-process ownership, active export conflict, completed evidence verification, abrupt SIGKILL and restart, graceful SIGTERM interruption, provider timeout/failure, and malformed archive/SSE input. Subprocess cleanup has bounded termination and kill fallback; no real API key is supplied. The read-only CLI is strict by default and rejects fixture configuration, older source and non-completed runs. Tests can call its internal function with assignment matching disabled for synthetic fixtures only. See [backend validation](BACKEND_VALIDATION.md) for the actual live acceptance gate and limitations.
-
-Initial full integration CI ([503 passed, one failed](https://github.com/Aliz-f/agentic-painter/actions/runs/47662705950) on both uv versions) exposed a validator expectation mismatch: the canonical user message retains author=user, while its public SSE agent field is intentionally null. TCP execution, replay and the other tests passed. Corrected the read-only validator, not the public event contract. Earlier import/format failures were also corrected. Final-head CI required.
-
-### Phase 10 acceptance results
-
-[504-test implementation CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47662996924) passed all three jobs at `d02f90b3c78a89d304baaa019a4ca37bbe4997c3`: 504 tests and 89 warnings per uv version, 75 formatted Python files, locked dependencies/export and offline historical evidence verification. Owner supplied successful strict HTTP and assignment verifier outputs and the original evidence ZIP for run `fa5b99811f0f4b00b6432d21a11333d9`: completed, `critic_approved`, one round, five prepared model requests, 29 events, 155.636 s, three successful outer drawing calls (two batches), nine committed primitives, no tool errors or rejected reviews, Critic STOP/10. Both local validators reported current-source and assignment-configuration matches. Independent inspection of the supplied ZIP confirmed exact RGB 200×200 PNG hash, ordered journal, conversation projection, persisted review and visible requested features. One-round execution does not demonstrate iterative repair; historical two-round robot evidence remains separately identified. No additional inference was requested. Credential rotation is not confirmed. Focused review of the four Phase 10 Python files identified no blocking defect. Documentation-only closure update; verify its final-head CI, obtain owner merge authorization, squash merge and check main CI before Phase 11. Final-source live acceptance and visual review remain Phase 14 requirements. See [backend validation](BACKEND_VALIDATION.md) for hashes, visual observations and verification scope.
-
-## Phase 13 Compose acceptance
-
-The new [smoke harness](../scripts/compose_smoke.py) builds both images, checks actual local-only exposure and runs read-only REST/SSE/PNG/ZIP checks against a temporary seeded store, including down/up persistence and source fingerprint. No provider traffic or user store. See [deployment](DEPLOYMENT.md).
-
-## Phase 13.1 reliability regression
-
-Offline coverage includes validated environment bounds/precedence, CLI overrides, invalid-config read-only API, transient retry before first tool, after a committed Painter operation and at Critic review, persistent timeout interruption, no retry for nonretryable or insufficient-budget errors, cancellation, Retry-After, application attempt counters, process-restart reconciliation, secret-safe diagnostics, live browser timer removal after termination and historical pagination. The TCP tests execute the real ADK workflow with only the provider transport stubbed. All final-head CI, frontend browser acceptance and Compose verification must pass before merge. No tests call Lehmus; provider-specific live behavior remains an owner-side delivery check.
-
-## Phase 13.1 audit follow-up
-
-Added regressions for a genuinely slow first attempt, pinned LiteLLM wrapped errors, a local HTTP provider through the real ADK/LiteLLM adapter, scoreless Critic feedback, malformed transport evidence, configuration isolation and custom Compose startup settings. The local adapter fixture must never target Lehmus; its outputs are test data, not assignment artwork. Frontend browser CI now also runs on backend changes. The connectivity command is opt-in and checks metadata, not completion. Do not treat passing offline checks as a successful real-provider run.
-
-Four-attempt acceptance: accelerated asyncio timeouts cover success on attempts 1–4 and all attempts exhausted, assert the independent timeout passed to the SDK and exponential backoff; actual TCP/SSE persistent failure requires four attempts and three retries. Invalid resolved budgets are rejected by name. Browser event projection accepts four attempts as well as historical three-attempt records. Text probe uses the same transport and bounded deadline; its regression uses a fixture only.
-
-Final Phase 13.1 review tests: all four full 120-second attempts consume 494 seconds on an accelerated remaining-budget clock; success on any attempt 1–4 stops retrying. HTTP 408 and remote disconnects retry; unsupported HTTP 501 does not. Native workflow tests check that one full attempt fitting is sufficient to continue and that an insufficient hard turn deadline still hands off. Transport corruption cases reject a missing current-source marker, invalid marker, advertised maximum attempts, attempt deadline and nonfinite durations. Compose fallback values are compared to native defaults; the actual committed environment example remains validated. Historical robot evidence remains read-only. Final exact-head CI is authoritative.
+Offline fixtures verify software contracts, not actual remote capability or painting quality. See [evaluation](EVALUATION.md) for the real example and repeatable live experiment procedure.

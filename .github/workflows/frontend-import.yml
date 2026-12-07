@@ -1,4 +1,4 @@
-name: Frontend import verification
+name: Frontend verification
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   verify:
-    name: Frontend import (Node 22)
+    name: Frontend (Node 22)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

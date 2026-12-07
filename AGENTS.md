@@ -1,15 +1,9 @@
 # Repository working instructions
 
-Start with [project state](docs/PROJECT_STATE.md), then [roadmap](docs/ROADMAP.md) and [specification](docs/SPEC.md). Check GitHub main, active PRs/branches and CI for newer facts; do not assume the handoff is current. Load only relevant ADRs, design documents, source and tests. Preserve the course pins, 200x200 PNG canvas, two ADK LlmAgents, actual vision input, native LoopAgent and 30-round cap. No manual agent-turn loops, hardcoded drawings, secrets or production infrastructure.
+Read [README](README.md), [architecture](docs/ARCHITECTURE.md), [documentation index](docs/README.md) and the relevant component guide before changing code. Check the current main branch and open pull requests to avoid overwriting work.
 
-```mermaid
-flowchart LR
-  S[Relevant spec] --> T[Focused task and test]
-  T --> C[Small change]
-  C --> V[Local verification]
-  V --> P[PR review and CI]
-```
+Preserve Python ≥3.11, ADK 2.14.1, LiteLLM 1.109.1, the native two-LlmAgent LoopAgent with a 30-round cap, actual 200×200 RGB PNGs, distinct agent roles, genuine Critic-only successful early stop and local-only architecture. Do not manually orchestrate turns, hardcode artwork, fabricate responses or alter original run evidence.
 
-Use a phase branch from main, small conventional commits, focused PR, local deterministic tests, and review before merge. Minimize Codex usage: avoid full-repo scans or re-reading unchanged files; reuse specs; no unrelated refactors or repeated agent reviews; prefer local commands and direct edits. Ask for review of scope changes. Never call Lehmus from CI. Keep logs free of credentials. Document actual validation and limitations; do not invent artwork, observations or passing tests. See docs/DEVELOPMENT.md.
+Use focused branches, conventional commits, deterministic tests and reviewed pull requests. Keep secrets in the ignored local environment. Never call Lehmus from CI. Use uv with locked dependencies, Ruff and the generated runtime requirements export. Use npm and the committed frontend lock. Update applicable docs and changelog; significant design changes require an ADR. Distinguish observed live output from offline fixtures.
 
-Use uv for backend dependency management and Ruff for lint/format (from Phase 02). Commit pyproject.toml and uv.lock; generate requirements.txt from the lock, retaining exact course pins. Never hand-edit the generated export. Update project state, roadmap and changelog in every phase PR; add ADRs for architecture changes. See [development workflow](docs/DEVELOPMENT.md).
+See [development](docs/DEVELOPMENT.md) and [testing](docs/TESTING.md).

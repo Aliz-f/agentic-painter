@@ -1,12 +1,12 @@
 # ADR-002: ADK Generator–Critic loop
 
-Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
+Status: accepted. Date: 2026-12-05.
 
 ## Context and decision
-Use two LlmAgents with same pinned Lehmus model; LoopAgent orders Painter then Critic, max_iterations=30. Only Critic requests early stop. Both receive actual PNG parts; snapshot before Critic review.
+Use two LlmAgents with same configured multimodal model; LoopAgent orders Painter then Critic, max_iterations=30. Only Critic requests early stop. Both receive actual PNG parts; snapshot before Critic review.
 
 ## Alternatives considered
-Manual runner loops (assignment violation); single agent (no independent review); more agents (unnecessary); Workflow alternative (LoopAgent explicitly permitted for pinned version).
+Manual runner loops (bypass native orchestration); single agent (no independent review); more agents (unnecessary); Workflow alternative (LoopAgent supported by the pinned version).
 
 ## Consequences and validation
 Native orchestration with actual vision; callback and termination behavior require live validation. LoopAgent deprecation accepted for pinned version.

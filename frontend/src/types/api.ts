@@ -1,4 +1,4 @@
-// Wire DTOs for the four REST endpoints implemented in Phase 12.4.1–2.
+// Wire DTOs for the local REST API.
 import type { RunStatus } from "./studio.ts";
 
 export interface HealthDto { status: "ok"; model_configured: boolean; configuration_error?: string }
