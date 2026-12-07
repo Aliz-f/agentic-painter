@@ -131,7 +131,7 @@ def run_browser(browser, root, out, *, cancel=False):
             timing = page.get_by_role("region", name="Model request timing")
             expect(timing).to_be_visible()
             expect(timing).to_contain_text("Waiting for provider response")
-            expect(timing).to_contain_text("Attempt 1 / 3")
+            expect(timing).to_contain_text("Attempt 1 / 4")
             if cancel:
                 page.get_by_role("button", name="Stop generation").click()
                 page.get_by_role("button", name="Keep generating").click()
