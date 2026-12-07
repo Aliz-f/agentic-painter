@@ -13,12 +13,12 @@ Built with [Google ADK](https://google.github.io/adk-docs/), LiteLLM, Python, Pi
 
 | Getting started | How it works | Examples and reference |
 |---|---|---|
-| [1. Features](#1-what-you-can-do) | [6. Architecture and design decisions](#6-architecture) | [9. Example prompts and observations](#9-example-artwork-and-observations) |
-| [2. Setup](#2-requirements-and-configuration) | [7. Execution hierarchy and stopping](#7-how-agents-stop) | [10. Saved files and verification](#10-artifacts-and-verification) |
-| [3. Docker (recommended)](#3-run-with-docker-compose) | [8. Settings and timeouts](#8-configuration-and-timeouts) | [11. Diagnostics](#11-model-and-agent-diagnostics) |
-| [4. Standalone CLI](#4-run-the-cli) |  | [12. Testing](#12-development-and-testing) |
-| [5. Native web](#5-run-the-web-application-without-docker) |  | [13. Project guides](#13-repository-guide) |
-|  |  | [14. License](#14-license) |
+| [1. Features](#1-what-you-can-do) | [4. Architecture and design decisions](#4-architecture) | [7. Example prompts and observations](#7-example-artwork-and-observations) |
+| [2. Setup](#2-requirements-and-configuration) | [5. Execution hierarchy and stopping](#5-how-agents-stop) | [8. Saved files and verification](#8-artifacts-and-verification) |
+| [3. Run the project](#3-run-the-project) | [6. Settings and timeouts](#6-configuration-and-timeouts) | [9. Diagnostics](#9-model-and-agent-diagnostics) |
+| | | [10. Testing](#10-development-and-testing) |
+| | | [11. Project guides](#11-repository-guide) |
+| | | [12. License](#12-license) |
 
 ---
 
@@ -77,11 +77,25 @@ You can browse existing local history without a model key. See [provider setup](
 
 ---
 
+## 3. Run the project
+
+Complete [setup and configuration](#2-requirements-and-configuration) first, then **choose one** of the following execution methods. You do not need to run all three.
+
+| Method | When to choose it |
+|---|---|
+| [3.1. Docker Compose](#run-with-docker-compose) **(recommended)** | The easiest way to use the complete browser studio, view saved paintings, compare rounds and inspect feedback. |
+| [3.2. Standalone CLI](#run-the-cli) | Run paintings directly in a terminal without Docker or a browser. |
+| [3.3. Native web application](#run-the-web-application-without-docker) | Develop or debug the backend and frontend separately without Docker. |
+
+> [!TIP]
+> Most users should choose Docker Compose. It starts the backend and frontend together, with persistent local storage. The CLI and native web instructions below are alternatives, not additional setup steps.
+
 <a name="run-with-docker-compose"></a>
+<a name="3-run-with-docker-compose"></a>
 
-## 3. Run with Docker Compose
+### 3.1. Docker Compose (recommended)
 
-**Recommended for most users.** From the repository root:
+From the repository root:
 
 ```bash
 sh scripts/start.sh
@@ -106,9 +120,9 @@ After changing `.env`, stop any active run and rerun `sh scripts/start.sh` to re
 
 <a name="cli-inside-docker"></a>
 
-### 3.1. CLI inside Docker
+#### Optional: run the CLI inside Docker
 
-With no other active painting, run:
+This is optional. If you prefer to generate a painting from the terminal while using the Docker environment, make sure no other painting is active, then run:
 
 ```bash
 docker compose run --rm --no-deps backend python -m app.main --subject "A friendly blue robot portrait"
@@ -116,17 +130,16 @@ docker compose run --rm --no-deps backend python -m app.main --subject "A friend
 
 The CLI and browser share the same engine and store lock. See [deployment and troubleshooting](docs/DEPLOYMENT.md).
 
----
-
 <a name="run-the-cli"></a>
+<a name="4-run-the-cli"></a>
 
-## 4. Run the CLI
+### 3.2. Standalone CLI (alternative)
 
-The native CLI works without Docker, Node.js or a web server. Configure `.env` first and use a local POSIX filesystem for the run lock.
+Skip this method if you are using Docker Compose. The native CLI works without Docker, Node.js or a web server. Configure `.env` first and use a local POSIX filesystem for the run lock. Choose either uv or pip for installing the Python environment, not both.
 
 <a name="option-a--uv-recommended-for-native-execution"></a>
 
-### 4.1. Option A — uv (recommended for native execution)
+#### Option A — uv (recommended for native CLI)
 
 ```bash
 cd backend
@@ -136,7 +149,7 @@ uv run --locked python -m app.main --subject "A friendly blue robot portrait"
 
 <a name="option-b--pip"></a>
 
-### 4.2. Option B — pip
+#### Option B — pip
 
 ```bash
 cd backend
@@ -151,13 +164,12 @@ The version check should print `2.14.1`. The CLI accepts optional `--style`, `--
 
 Use `python -m app.main --help` in the pip environment or `uv run --locked python -m app.main --help` with uv. The CLI prints the terminal reason and output path; unsuccessful runs return nonzero. See the [complete CLI reference](backend/README.md#cli-reference).
 
----
-
 <a name="run-the-web-application-without-docker"></a>
+<a name="5-run-the-web-application-without-docker"></a>
 
-## 5. Run the web application without Docker
+### 3.3. Native web application (alternative)
 
-After configuring the root `.env`, open two terminals.
+Skip this method if you are using Docker Compose. To run the browser studio directly on your machine, configure the root `.env` and open two terminals. Both the backend and frontend are required for this method.
 
 **Backend**, from `backend/`:
 
@@ -181,11 +193,15 @@ See [frontend setup](frontend/README.md) and [REST/SSE endpoints with curl examp
 
 <a name="architecture"></a>
 
-## 6. Architecture
+<a name="6-architecture"></a>
+
+## 4. Architecture
 
 <a name="1-overall-system"></a>
 
-### 6.1. Overall system
+<a name="61-overall-system"></a>
+
+### 4.1. Overall system
 
 **One shared backend.** Both interfaces use a single Python backend engine. This is a **modular monolith**: the modules have separate responsibilities, but we do not need a separate service for every agent.
 
@@ -206,7 +222,9 @@ flowchart TD
 
 <a name="2-backend-layers"></a>
 
-### 6.2. Backend layers
+<a name="62-backend-layers"></a>
+
+### 4.2. Backend layers
 
 **Separation of responsibilities.** We use a lightweight Clean Architecture to keep the painting rules separate from frameworks and storage.
 
@@ -221,7 +239,9 @@ The CLI and API assemble the concrete adapters. The domain does not depend on AD
 
 <a name="3-multi-agent-orchestration--generatorcritic"></a>
 
-### 6.3. Multi-agent orchestration — Generator–Critic
+<a name="63-multi-agent-orchestration--generatorcritic"></a>
+
+### 4.3. Multi-agent orchestration — Generator–Critic
 
 **Two agents, one native loop.** One native ADK `LoopAgent(max_iterations=30)` manages two distinct `LlmAgent` instances in order. Python observes one Runner event stream; it does not manually invoke the agents in a loop.
 
@@ -258,7 +278,9 @@ sequenceDiagram
 
 <a name="4-images-and-drawing-tools"></a>
 
-### 6.4. Images and drawing tools
+<a name="64-images-and-drawing-tools"></a>
+
+### 4.4. Images and drawing tools
 
 **Actual pixels, not text descriptions.** The model chooses tools, and Pillow renders the result.
 
@@ -288,7 +310,9 @@ Generic tools draw many pixels at once and let the model choose the composition.
 
 <a name="5-storage-and-recovery"></a>
 
-### 6.5. Storage and recovery
+<a name="65-storage-and-recovery"></a>
+
+### 4.5. Storage and recovery
 
 **Keep paintings and history locally.** SQLite tracks the run and its original files.
 
@@ -307,7 +331,9 @@ SQLite stores run history, rounds and ordered events; files store original image
 
 <a name="6-browser-communication"></a>
 
-### 6.6. Browser communication
+<a name="66-browser-communication"></a>
+
+### 4.6. Browser communication
 
 **Commands and live updates.** REST sends commands and SSE streams progress.
 
@@ -324,7 +350,9 @@ REST handles commands, history, reviews, metrics and downloads. SSE sends live u
 
 <a name="7-docker-deployment"></a>
 
-### 6.7. Docker deployment
+<a name="67-docker-deployment"></a>
+
+### 4.7. Docker deployment
 
 **Two containers, one local store.** The frontend connects to the backend over the internal network.
 
@@ -340,7 +368,9 @@ Only the frontend port is exposed to localhost. The backend holds the model conf
 
 <a name="architecture-decisions"></a>
 
-### 6.8. Architecture decisions
+<a name="68-architecture-decisions"></a>
+
+### 4.8. Architecture decisions
 
 These are the nine documented architecture decisions (ADRs), in plain language.
 
@@ -362,11 +392,15 @@ Trade-offs: more inference than a single agent, local storage rather than distri
 
 <a name="how-agents-stop"></a>
 
-## 7. How agents stop
+<a name="7-how-agents-stop"></a>
+
+## 5. How agents stop
 
 <a name="execution-hierarchy"></a>
 
-### 7.1. Execution hierarchy
+<a name="71-execution-hierarchy"></a>
+
+### 5.1. Execution hierarchy
 
 A run contains rounds. A round contains exactly one Painter turn followed by one Critic turn. Each turn can make several logical model requests. Each request can use multiple transport attempts.
 
@@ -408,7 +442,9 @@ The arrows between attempts apply only to retryable failures with enough remaini
 
 <a name="normal-completion-and-exceptional-stops"></a>
 
-### 7.2. Normal completion and exceptional stops
+<a name="72-normal-completion-and-exceptional-stops"></a>
+
+### 5.2. Normal completion and exceptional stops
 
 ```mermaid
 flowchart TD
@@ -444,7 +480,9 @@ Painter guards include request, time, tool and primitive limits, five consecutiv
 
 <a name="examples-of-retries"></a>
 
-### 7.3. Examples of retries
+<a name="73-examples-of-retries"></a>
+
+### 5.3. Examples of retries
 
 | Scenario | Result |
 |---|---|
@@ -463,7 +501,9 @@ See [detailed workflow policies](docs/WORKFLOW.md) and [Critic review validation
 
 <a name="configuration-and-timeouts"></a>
 
-## 8. Configuration and timeouts
+<a name="8-configuration-and-timeouts"></a>
+
+## 6. Configuration and timeouts
 
 These are the values in [`.env.example`](.env.example), not required durations or call counts.
 
@@ -492,7 +532,9 @@ Configuration precedence: CLI execution flags > exported environment > root `.en
 
 <a name="example-artwork-and-observations"></a>
 
-## 9. Example artwork and observations
+<a name="9-example-artwork-and-observations"></a>
+
+## 7. Example artwork and observations
 
 Try this illustrative subject:
 
@@ -517,7 +559,9 @@ See the [evaluation guide](docs/EVALUATION.md).
 
 <a name="artifacts-and-verification"></a>
 
-## 10. Artifacts and verification
+<a name="10-artifacts-and-verification"></a>
+
+## 8. Artifacts and verification
 
 For a run with two reviewed rounds, the default storage looks like this:
 
@@ -557,7 +601,9 @@ See [data model](docs/DATA_MODEL.md) and [verification guide](docs/BACKEND_VALID
 
 <a name="model-and-agent-diagnostics"></a>
 
-## 11. Model and agent diagnostics
+<a name="11-model-and-agent-diagnostics"></a>
+
+## 9. Model and agent diagnostics
 
 Run inside the started Docker backend:
 
@@ -575,7 +621,9 @@ For native execution, replace `docker compose exec backend python` with `uv run 
 
 <a name="development-and-testing"></a>
 
-## 12. Development and testing
+<a name="12-development-and-testing"></a>
+
+## 10. Development and testing
 
 From the repository root:
 
@@ -612,7 +660,9 @@ See [testing](docs/TESTING.md) and [development](docs/DEVELOPMENT.md).
 
 <a name="repository-guide"></a>
 
-## 13. Repository guide
+<a name="13-repository-guide"></a>
+
+## 11. Repository guide
 
 | Area | Detailed guide |
 |---|---|
@@ -631,6 +681,8 @@ See [testing](docs/TESTING.md) and [development](docs/DEVELOPMENT.md).
 
 <a name="license"></a>
 
-## 14. License
+<a name="14-license"></a>
+
+## 12. License
 
 [MIT](LICENSE).
