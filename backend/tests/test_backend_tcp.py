@@ -247,3 +247,23 @@ def test_tcp_transient_timeout_recovers_without_replaying_tools(tmp_path, mode):
         assert metrics["provider_attempts"] == 7
         assert metrics["provider_retries"] == 1
         assert metrics["provider_errors"] == 1
+
+def test_tcp_fourth_attempt_recovers_with_one_logical_request(tmp_path):
+    with server(tmp_path / "runs", "fourth_attempt") as (client, _, _, port):
+        path = start(client)
+        row = wait_state(client, path)
+        assert row["status"] == "completed"
+        summary = row["summary"]
+        assert summary["model_requests_prepared"] == 6
+        assert summary["provider_attempts"] == 9
+        assert summary["provider_retries"] == 3
+        trace = list(frames(client.get(path + "/events").text.splitlines()))
+        first = [
+            e["payload"]
+            for e in trace
+            if e["type"] == "model.attempt" and e["payload"]["number"] == 1
+        ]
+        assert [e["attempt"] for e in first] == [1, 2, 3, 4]
+        assert all(e["max_attempts"] == 4 for e in first)
+        assert sum(e["type"] == "tool.called" for e in trace) == 4
+        validate_backend(path.rsplit("/", 1)[-1], port, require_assignment=False)

@@ -190,3 +190,8 @@ Phase 13 closed: PR #16 merged at `69fc1da6f2404140bfdec31a438e8ab242c2f3f8`; [m
 - Add an explicit metadata connectivity diagnostic and local HTTP adapter regression; real provider response still requires owner verification. No agent redesign, new paid request or live acceptance claim.
 
 Earlier entries are historical development records.
+
+## Unreleased — four-attempt follow-up
+
+- Raise retries to three, retain the transport-only retry architecture, independently bound each attempt, and validate fully resolved request/turn/run deadlines; default request 1250 seconds, turn targets 1800/1500/1500, attempt 300 seconds. Retry HTTP 500 within the same budgets.
+- Share the retry policy with the explicit live text probe and display all four attempts in the frontend. Add tests for recovery on every attempt, full exhaustion and invalid coordinated settings. Historical run limits are unchanged.

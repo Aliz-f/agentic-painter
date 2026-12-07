@@ -86,21 +86,21 @@ The root `.env` and exported environment configure the CLI and web API. Explicit
 | `MAX_PAINTER_CALLS` | 12 | 1–40; initial Painter turn |
 | `MAX_REFINEMENT_CALLS` | 8 | 1–40; refinement turn |
 | `MAX_CRITIC_CALLS` | 5 | 1–10; Critic turn |
-| `PAINTER_TURN_SECONDS` | 900 | 1–1800; initial Painter soft budget |
-| `REFINEMENT_TURN_SECONDS` | 720 | 1–1800; refinement soft budget |
-| `CRITIC_TURN_SECONDS` | 600 | 1–600; Critic budget |
-| `MODEL_REQUEST_SECONDS` | 600 | 1–600; total logical request including retries/backoff |
+| `PAINTER_TURN_SECONDS` | 1800 | 1–3600; initial Painter soft budget |
+| `REFINEMENT_TURN_SECONDS` | 1500 | 1–3600; refinement soft budget |
+| `CRITIC_TURN_SECONDS` | 1500 | 1–3600; Critic budget |
+| `MODEL_REQUEST_SECONDS` | 1250 | 1–3000; total logical request including retries/backoff |
 | `MAX_PAINTER_TOOLS` | 80 | 1–300; outer tool calls per turn |
 | `MAX_PAINTER_PRIMITIVES` | 100 | 1–300; initial turn primitives |
 | `MAX_REFINEMENT_PRIMITIVES` | 50 | 1–300; refinement turn primitives |
 | `MAX_REFINEMENT_CHANGE` | 0.35 | greater than 0, at most 1; changed pixel fraction |
-| `MAX_MODEL_RETRIES` | 2 | 0–2 additional attempts |
+| `MAX_MODEL_RETRIES` | 3 | 0–3 additional attempts |
 | `MODEL_RETRY_BACKOFF_SECONDS` | 2 | 1–30; exponential backoff base |
 | `MODEL_ATTEMPT_SECONDS` | 300 | 1–600; individual attempt, clipped to effective remaining deadline |
 
 Timeouts are seconds. Retry settings bound the transport work, not the native agent loop. See the Phase 13.1 specification for retry semantics and validation.
 
-All time values are seconds. The 600-second logical budget and 300-second attempt limit allow recovery after a slow first attempt if the enclosing deadlines allow it. The second attempt after a full first timeout has less than 300 seconds left because backoff consumes the same budget. A shorter attempt setting can interrupt otherwise successful slow inference. Backoff and Retry-After consume the same deadline; the earliest run/turn/request limit wins. The hard 30-round cap and 60-second turn grace remain fixed.
+All time values are seconds. The 1250-second logical budget and fresh 300-second attempt limit fit one initial attempt and three retries, including 2/4/8-second backoff (1214 seconds if every attempt times out). Configuration validation requires the full attempt and backoff sum plus at least one second of margin; each configured turn and run budget must be at least the logical request limit. This check is applied after resolving CLI/environment/file precedence. Existing shorter settings are rejected with an actionable setting name instead of silently preventing configured retries. In an ongoing turn the remaining deadline can still shorten later requests. A shorter attempt setting can interrupt otherwise successful slow inference. Backoff and Retry-After consume the same deadline; the earliest run/turn/request limit wins. The hard 30-round cap and 60-second turn grace remain fixed.
 
 Check `/api/health` for invalid execution setting names and the Activity/Metrics inspector for provider attempts, retry decisions and errors. Configuration changes require backend recreation, not just a container restart. Provider authentication/authorization errors require credential/access correction; connectivity errors require host/container VPN, DNS and TLS checks; rate limits and transient service errors may recover if budget remains. Use one active run at a time; no automatic restart of a failed painting. Never paste the credential or raw environment output into logs or issue reports.
 
@@ -109,13 +109,13 @@ Check `/api/health` for invalid execution setting names and the Activity/Metrics
 When no first Painter response arrives, do not immediately start another run. Stop the active run if necessary; inspect the saved attempt events and terminal reason. Existing .env values override the new defaults, so edit only these settings if your file contains old values (preserve the key):
 
 ```dotenv
-MODEL_REQUEST_SECONDS=600
+MODEL_REQUEST_SECONDS=1250
 MODEL_ATTEMPT_SECONDS=300
-PAINTER_TURN_SECONDS=900
-REFINEMENT_TURN_SECONDS=720
-CRITIC_TURN_SECONDS=600
+PAINTER_TURN_SECONDS=1800
+REFINEMENT_TURN_SECONDS=1500
+CRITIC_TURN_SECONDS=1500
 RUN_TIMEOUT_SECONDS=7200
-MAX_MODEL_RETRIES=2
+MAX_MODEL_RETRIES=3
 MODEL_RETRY_BACKOFF_SECONDS=2
 ```
 
@@ -125,4 +125,4 @@ Connect to campus VPN and recreate the backend with `sh scripts/start.sh`. With 
 docker compose exec backend python -m app.connectivity
 ```
 
-Or from backend/ in native mode: `uv run --locked python -m app.connectivity`. It checks DNS, TCP, certificate-verified TLS and authenticated GET /models. It sends no completion or painting request and never prints credentials or provider response bodies. It intentionally tests the direct network path; proxy-only configurations and providers without /models can fail this diagnostic even when inference is possible. A successful metadata response does not prove model inference, quota, vision or tool support. The existing `python -m app.probe` is an explicit real text inference diagnostic and can consume provider quota; use only after metadata checks succeed. The new timeout defaults are engineering safeguards, not measured optimums.
+Or from backend/ in native mode: `uv run --locked python -m app.connectivity`. It checks DNS, TCP, certificate-verified TLS and authenticated GET /models. It sends no completion or painting request and never prints credentials or provider response bodies. It intentionally tests the direct network path; proxy-only configurations and providers without /models can fail this diagnostic even when inference is possible. A successful metadata response does not prove model inference, quota, vision or tool support. The existing `python -m app.probe` is an explicit real text inference diagnostic using the same four-attempt policy and safe attempt reporting as the workflow. It can consume provider quota and may run until the configured logical deadline; use only after metadata checks succeed. The new timeout defaults are engineering safeguards, not measured optimums.

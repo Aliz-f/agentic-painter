@@ -43,3 +43,25 @@ def test_probe_missing_secret(monkeypatch, capsys):
     monkeypatch.setattr(probe, "load_settings", missing)
     assert probe.main() == 2
     assert "LEHMUS_API_KEY" in capsys.readouterr().err
+
+def test_probe_installs_same_transport_policy(monkeypatch, settings):
+    from app.domain.painting import RunRequest
+    from app.infrastructure.agents.reliability import ReliableLiteLLMClient
+
+    class FakeRunner:
+        def __init__(self, *, agent, **kwargs):
+            client = agent.model.llm_client
+            assert isinstance(client, ReliableLiteLLMClient)
+            assert client.request.max_model_retries == 3
+            assert client.request.model_attempt_seconds == 300
+            assert 0 < client.remaining() <= 1250
+            assert client.attempts_left() == 4
+
+        async def run_async(self, **kwargs):
+            yield SimpleNamespace(
+                is_final_response=lambda: True,
+                content=SimpleNamespace(parts=[SimpleNamespace(text="Paris", thought=False)]),
+            )
+
+    monkeypatch.setattr(probe, "Runner", FakeRunner)
+    asyncio.run(probe.run_probe(settings, RunRequest()))

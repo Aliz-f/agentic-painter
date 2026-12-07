@@ -21,7 +21,9 @@ def test_coordinated_defaults(tmp_path):
 
 def test_override_precedence_and_other_limits(tmp_path, monkeypatch):
     path = tmp_path / ".env"
-    path.write_text("MODEL_REQUEST_SECONDS=240\nMODEL_ATTEMPT_SECONDS=30\nENABLE_BATCH=false\nMAX_PAINTER_CALLS=9\n")
+    path.write_text(
+        "MODEL_REQUEST_SECONDS=240\nMODEL_ATTEMPT_SECONDS=30\nENABLE_BATCH=false\nMAX_PAINTER_CALLS=9\n"
+    )
     monkeypatch.setenv("MODEL_REQUEST_SECONDS", "250")
     request = load_run_request(path, model_request_seconds=275)
     assert request.model_request_seconds == 275

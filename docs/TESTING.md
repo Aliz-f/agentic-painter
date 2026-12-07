@@ -100,3 +100,5 @@ Offline coverage includes validated environment bounds/precedence, CLI overrides
 ## Phase 13.1 audit follow-up
 
 Added regressions for a genuinely slow first attempt, pinned LiteLLM wrapped errors, a local HTTP provider through the real ADK/LiteLLM adapter, scoreless Critic feedback, malformed transport evidence, configuration isolation and custom Compose startup settings. The local adapter fixture must never target Lehmus; its outputs are test data, not assignment artwork. Frontend browser CI now also runs on backend changes. The connectivity command is opt-in and checks metadata, not completion. Do not treat passing offline checks as a successful real-provider run.
+
+Four-attempt acceptance: accelerated asyncio timeouts cover success on attempts 1–4 and all attempts exhausted, assert the independent timeout passed to the SDK and exponential backoff; actual TCP/SSE persistent failure requires four attempts and three retries. Invalid resolved budgets are rejected by name. Browser event projection accepts four attempts as well as historical three-attempt records. Text probe uses the same transport and bounded deadline; its regression uses a fixture only.
