@@ -16,22 +16,22 @@ class RunRequest:
     subject: str = DEFAULT_SUBJECT
     style: str = ""
     max_llm_calls: int = 900
-    timeout_seconds: int = 7200
+    timeout_seconds: int = 1800
     enable_batch: bool = True
     max_painter_calls: int = 12
     max_refinement_calls: int = 8
     max_critic_calls: int = 5
-    painter_turn_seconds: int = 1800
-    refinement_turn_seconds: int = 1500
-    critic_turn_seconds: int = 1500
-    model_request_seconds: int = 1250
+    painter_turn_seconds: int = 600
+    refinement_turn_seconds: int = 480
+    critic_turn_seconds: int = 300
+    model_request_seconds: int = 270
     max_painter_tools: int = 80
     max_painter_primitives: int = 100
     max_refinement_primitives: int = 50
     max_refinement_change: float = 0.35
     max_model_retries: int = 3
     model_retry_backoff_seconds: int = 2
-    model_attempt_seconds: int = 300
+    model_attempt_seconds: int = 60
 
     @property
     def minimum_retry_seconds(self) -> int:

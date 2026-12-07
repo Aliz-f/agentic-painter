@@ -83,26 +83,26 @@ The committed `.env.example` explicitly uses the maximum supported per-turn call
 | Variable | Fallback if unset | Purpose |
 |---|---:|---|
 | `MAX_LLM_CALLS` | 900 | 1–3000; logical requests and separately total transport attempts |
-| `RUN_TIMEOUT_SECONDS` | 7200 | 1–86400; total run |
+| `RUN_TIMEOUT_SECONDS` | 1800 | 1–86400; total run |
 | `ENABLE_BATCH` | true | true/false or 1/0 |
 | `MAX_PAINTER_CALLS` | 12 | 1–40; initial Painter turn |
 | `MAX_REFINEMENT_CALLS` | 8 | 1–40; refinement turn |
 | `MAX_CRITIC_CALLS` | 5 | 1–10; Critic turn |
-| `PAINTER_TURN_SECONDS` | 1800 | 1–3600; initial Painter soft budget |
-| `REFINEMENT_TURN_SECONDS` | 1500 | 1–3600; refinement soft budget |
-| `CRITIC_TURN_SECONDS` | 1500 | 1–3600; Critic budget |
-| `MODEL_REQUEST_SECONDS` | 1250 | 1–3000; total logical request including retries/backoff |
+| `PAINTER_TURN_SECONDS` | 600 | 1–3600; initial Painter soft budget |
+| `REFINEMENT_TURN_SECONDS` | 480 | 1–3600; refinement soft budget |
+| `CRITIC_TURN_SECONDS` | 300 | 1–3600; Critic budget |
+| `MODEL_REQUEST_SECONDS` | 270 | 1–3000; total logical request including retries/backoff |
 | `MAX_PAINTER_TOOLS` | 80 | 1–300; outer tool calls per turn |
 | `MAX_PAINTER_PRIMITIVES` | 100 | 1–300; initial turn primitives |
 | `MAX_REFINEMENT_PRIMITIVES` | 50 | 1–300; refinement turn primitives |
 | `MAX_REFINEMENT_CHANGE` | 0.35 | greater than 0, at most 1; changed pixel fraction |
 | `MAX_MODEL_RETRIES` | 3 | 0–3 additional attempts |
 | `MODEL_RETRY_BACKOFF_SECONDS` | 2 | 1–30; exponential backoff base |
-| `MODEL_ATTEMPT_SECONDS` | 300 | 1–600; individual attempt, clipped to effective remaining deadline |
+| `MODEL_ATTEMPT_SECONDS` | 60 | 1–600; individual attempt, clipped to effective remaining deadline |
 
 Timeouts are seconds. Retry settings bound the transport work, not the native agent loop. See the Phase 13.1 specification for retry semantics and validation.
 
-All time values are seconds. The 1250-second logical budget and fresh 300-second attempt limit fit one initial attempt and three retries, including 2/4/8-second backoff (1214 seconds if every attempt times out). Configuration validation requires the full attempt and backoff sum plus at least one second of margin; each configured turn and run budget must be at least the logical request limit. This check is applied after resolving CLI/environment/file precedence. Existing shorter settings are rejected with an actionable setting name instead of silently preventing configured retries. In an ongoing turn the remaining deadline can still shorten later requests. A shorter attempt setting can interrupt otherwise successful slow inference. Backoff and Retry-After consume the same deadline; the earliest run/turn/request limit wins. The hard 30-round cap and 60-second turn grace remain fixed.
+All time values are seconds. The 270-second logical budget and fresh 60-second attempt limit fit one initial attempt and three retries, including 2/4/8-second backoff (254 seconds if every attempt times out). Configuration validation requires the full attempt and backoff sum plus at least one second of margin; each configured turn and run budget must be at least the logical request limit. This check is applied after resolving CLI/environment/file precedence. Inconsistent settings are rejected with an actionable setting name instead of silently preventing configured retries. Existing longer values are not automatically replaced; update your local .env to use this shorter profile. In an ongoing turn the remaining deadline can still shorten later requests. A shorter attempt setting can interrupt otherwise successful slow inference. Backoff and Retry-After consume the same deadline; the earliest run/turn/request limit wins. The hard 30-round cap and 60-second turn grace remain fixed.
 
 Check `/api/health` for invalid execution setting names and the Activity/Metrics inspector for provider attempts, retry decisions and errors. Configuration changes require backend recreation, not just a container restart. Provider authentication/authorization errors require credential/access correction; connectivity errors require host/container VPN, DNS and TLS checks; rate limits and transient service errors may recover if budget remains. Use one active run at a time; no automatic restart of a failed painting. Never paste the credential or raw environment output into logs or issue reports.
 
@@ -114,12 +114,12 @@ When no first Painter response arrives, do not immediately start another run. St
 MAX_PAINTER_CALLS=40
 MAX_REFINEMENT_CALLS=40
 MAX_CRITIC_CALLS=10
-MODEL_REQUEST_SECONDS=1250
-MODEL_ATTEMPT_SECONDS=300
-PAINTER_TURN_SECONDS=1800
-REFINEMENT_TURN_SECONDS=1500
-CRITIC_TURN_SECONDS=1500
-RUN_TIMEOUT_SECONDS=7200
+MODEL_REQUEST_SECONDS=270
+MODEL_ATTEMPT_SECONDS=60
+PAINTER_TURN_SECONDS=600
+REFINEMENT_TURN_SECONDS=480
+CRITIC_TURN_SECONDS=300
+RUN_TIMEOUT_SECONDS=1800
 MAX_MODEL_RETRIES=3
 MODEL_RETRY_BACKOFF_SECONDS=2
 ```

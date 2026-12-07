@@ -197,3 +197,5 @@ Earlier entries are historical development records.
 - Share the retry policy with the explicit live text probe and display all four attempts in the frontend. Add tests for recovery on every attempt, full exhaustion and invalid coordinated settings. Historical run limits are unchanged.
 
 - Correct the example environment profile to 40/40/10 maximum supported per-turn call limits, document timeout relationships and unset fallback values, and validate the committed template and incompatible overrides in offline tests.
+
+- Shorten default run/turn/request/attempt time budgets to 1800/600/480/300/270/60 seconds respectively (run, Painter, refinement, Critic, logical request, individual attempt), retaining four attempts and deadline validation. Synchronize example, Compose and documentation; test the complete four-timeout sequence against a simulated remaining budget.

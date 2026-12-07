@@ -227,3 +227,39 @@ def test_painter_retry_preserves_final_attempt_for_critic(monkeypatch):
         asyncio.run(client.acompletion("model", [], []))
     assert len(calls) == 1
     assert events[-1][1]["retry_decision"] == "attempt_budget"
+
+
+def test_default_four_full_attempt_budgets_with_accelerated_clock(monkeypatch):
+    """Simulate four full timeouts, including exponential waits, without real waiting."""
+    request = RunRequest()
+    remaining = request.model_request_seconds
+    timeouts = []
+    waits = []
+    events = []
+
+    async def timeout(*args, **kwargs):
+        nonlocal remaining
+        seconds = kwargs["timeout"]
+        timeouts.append(seconds)
+        remaining -= seconds
+        raise TimeoutError("simulated attempt timeout")
+
+    async def sleep(seconds):
+        nonlocal remaining
+        waits.append(seconds)
+        remaining -= seconds
+
+    monkeypatch.setattr(LiteLLMClient, "acompletion", timeout)
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    client = ReliableLiteLLMClient(
+        request,
+        lambda: remaining,
+        lambda: 10 - len(timeouts),
+        lambda kind, **payload: events.append((kind, payload)),
+    )
+    with pytest.raises(TimeoutError):
+        asyncio.run(client.acompletion("model", [], []))
+    assert timeouts == [60] * 4
+    assert waits == [2, 4, 8]
+    assert remaining == 16
+    assert events[-1][1]["retry_decision"] == "retry_limit"

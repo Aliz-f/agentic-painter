@@ -28,23 +28,23 @@ RunRequest and RunResult are framework-independent domain contracts. The applica
 
 Each Painter completion saves one numbered PNG, re-reads those exact bytes and binds them to CriticInput. The complete review is validated against the current round and image hash and recorded before observing native loop exit. Latest review and bounded feedback remain in ADK state; all full reviews are saved in round artifacts. No binary image data enters textual session state. The bounded feedback copy prioritizes suggestions, then issues and strengths, then rationale, with a 4000-character maximum; full reviews are retained (subject to configured-secret redaction in artifacts). Production Painter requests are rebuilt from the original task, current-turn native tool exchanges, fresh PNG, latest bounded feedback and progress. Production Critic requests are rebuilt from the exact current PNG, task and textual feedback; neither agent replays earlier-round tool history. Request-only matched-tool-pair compaction targets 6000 Painter / 4000 Critic text characters, retaining at least two/one most recent eligible exchanges respectively. These are soft history targets, not hard provider token bounds; pre-isolation, original and sent history sizes are recorded. Complete native session history and visible journal are not compacted.
 
-The native cap is always 30, with no minimum and no score-based approval. The default run-wide model request/transport-attempt budget is 900 and the run timeout is 7200 seconds. Configurable limits protect against unbounded model work and are interruptions, not successful cap completion. Per-turn policy now bounds native execution. When a Painter reaches a limit with existing artwork, before_model_callback returns an explicitly runtime-authored final summary through native ADK, without another external model call. The regular after-agent callback saves the current PNG and the genuine Critic evaluates it. Forced handoff with an untouched white canvas instead interrupts as painter_no_artwork. A natural summary remains possible at any time. The Critic must produce a valid review; no runtime-generated approval or replacement review is permitted.
+The native cap is always 30, with no minimum and no score-based approval. The default run-wide model request/transport-attempt budget is 900 and the run timeout is 1800 seconds. Configurable limits protect against unbounded model work and are interruptions, not successful cap completion. Per-turn policy now bounds native execution. When a Painter reaches a limit with existing artwork, before_model_callback returns an explicitly runtime-authored final summary through native ADK, without another external model call. The regular after-agent callback saves the current PNG and the genuine Critic evaluates it. Forced handoff with an untouched white canvas instead interrupts as painter_no_artwork. A natural summary remains possible at any time. The Critic must produce a valid review; no runtime-generated approval or replacement review is permitted.
 
 The example environment file selects 40/40/10 per-turn call caps, while the table shows fallback values used when no override is supplied. The remaining safeguards and native 30-round cap are unchanged.
 
 | Guard | Fallback if unset | CLI override |
 |---|---:|---|
-| Whole run | 7200 s | --timeout |
+| Whole run | 1800 s | --timeout |
 | First Painter model requests | 12 | --painter-calls |
 | Refinement Painter model requests | 8 | --refinement-calls |
 | Critic model requests | 5 | --critic-calls |
-| First Painter time target | 1800 s | --painter-seconds |
-| Refinement Painter time target | 1500 s | --refinement-seconds |
-| Critic time target | 1500 s | --critic-seconds |
-| Logical model request deadline | 1250 s | --model-request-seconds |
+| First Painter time target | 600 s | --painter-seconds |
+| Refinement Painter time target | 480 s | --refinement-seconds |
+| Critic time target | 300 s | --critic-seconds |
+| Logical model request deadline | 270 s | --model-request-seconds |
 | Additional transport attempts | 3 | --model-retries |
 | Initial retry backoff | 2 s | --retry-backoff-seconds |
-| Individual transport attempt timeout | 300 s | --model-attempt-seconds |
+| Individual transport attempt timeout | 60 s | --model-attempt-seconds |
 | Outer drawing tool attempts per turn | 80 | --painter-tools |
 | First Painter committed primitives | 100 | --painter-primitives |
 | Refinement committed primitives | 50 | --refinement-primitives |
@@ -245,8 +245,8 @@ Phase 09 exposes the shared application service through the local REST/SSE backe
 
 Owner authorized this phase after PR #17 was merged at `e3a22012ec51c5c40766df9464ff89aeb64b27f6`. Preserve the two actual-image ADK agents, immutable evidence, Critic-only successful early exit, 30 rounds, original course pins and local deployment. Scope: centralized validated environment/CLI limits, bounded transport retries before response dispatch, safe actionable failure classification and durable timing events with live inspector, deterministic regression tests and Compose verification. The logical request deadline is total across all retries, never reset by backoff; the existing turn/run watchdog remains authoritative. Retries must never replay a tool call or a whole agent turn. No retry on authentication, invalid request, user cancellation or exhausted budget. No model calls in CI. Final live evidence remains Phase 14.
 
-Phase 13.1 initially raised the defaults; the owner-authorized hardening follow-up now uses 7200 seconds per run, 1800/1500/1500 seconds for initial/refinement/Critic turns, 1250 seconds per logical request and 300 seconds per transport attempt; the primary policy table above reflects these current values. Earlier evidence sections retain the limits actually used by those historical experiments. All execution budgets are configurable through validated environment settings, but the fixed 30-round cap is not.
+Phase 13.1 initially raised the defaults; the latest owner-authorized shorter profile uses 1800 seconds per run, 600/480/300 seconds for initial/refinement/Critic turns, 270 seconds per logical request and 60 seconds per transport attempt; the primary policy table above reflects these current values. Earlier evidence sections retain the limits actually used by those historical experiments. All execution budgets are configurable through validated environment settings, but the fixed 30-round cap is not.
 
 Implementation: [reliability transport](../backend/app/infrastructure/agents/reliability.py) wraps only the run-local ADK LiteLLM client before response dispatch. The logical request timer is not restarted for retries. Each actual application transport attempt consumes the shared attempt budget, while native ADK counts logical calls separately. Successful tool operations remain committed exactly once and are not replayed by transport recovery. Both provider error classification and terminal reasons remain distinct; provider cancellation/billing and remote completion cannot be guaranteed. See [settings](DEPLOYMENT.md#execution-settings-phase-131) and [API diagnostics](API.md#phase-131-additive-execution-diagnostics).
 
-Four-attempt follow-up: 300 seconds independently per attempt, 2/4/8-second backoff, total 1214 seconds before scheduling margin. The validated 1250-second request default accommodates this; no whole-turn replay. HTTP 500 is now bounded-retry eligible. Remaining turn/run limits, Retry-After, cancellation and physical attempt cap still take precedence. CLI/web reject inconsistent configured deadlines. The standalone probe shares this transport policy and does not create painting evidence.
+Four-attempt follow-up: 60 seconds independently per attempt, 2/4/8-second backoff, total 254 seconds before scheduling margin. The validated 270-second request default accommodates this; no whole-turn replay. HTTP 500 is now bounded-retry eligible. Remaining turn/run limits, Retry-After, cancellation and physical attempt cap still take precedence. CLI/web reject inconsistent configured deadlines. The standalone probe shares this transport policy and does not create painting evidence.
