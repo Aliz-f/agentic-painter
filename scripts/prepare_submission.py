@@ -53,8 +53,8 @@ def scan_evidence(seed: Path) -> None:
                 findings.append(path.relative_to(seed).as_posix())
     if findings:
         # Never print the matching secret.
-        raise ValueError("Possible secret patterns in seed files: " + ", ".join(findings))
-    print("Seed credential-pattern scan passed; manual personal-data review is still required.")
+        raise ValueError("Possible secret patterns in archive files: " + ", ".join(findings))
+    print("Archive credential-pattern scan passed; manual personal-data review is still required.")
 
 
 def git(*args: str) -> str:
@@ -97,7 +97,7 @@ def package(output: Path, approve_data: bool) -> None:
         manifest = validate_seed_store(seed)
         if [run["id"] for run in manifest["runs"]] != list(PRIMARY):
             raise ValueError("Release requires the eight selected runs; run selection and commit.")
-        scan_evidence(seed)
+        scan_evidence(extracted)
         if not approve_data:
             raise ValueError("Review private data before rerunning with --approve-data.")
         results = staging / "results"

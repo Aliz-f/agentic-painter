@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 
 from PIL import Image
 
-from app.infrastructure.persistence.files import atomic_write, sync_directory
+from app.infrastructure.persistence.files import atomic_write, sync_directory, valid_run_id
 from app.infrastructure.persistence.sqlite import CONVERSATION_KINDS, SQLiteRunStore
 
 SEED_VERSION = 1
@@ -56,8 +56,15 @@ def _safe_relative(name: str) -> Path:
         or ".." in pure.parts
         or pure.as_posix() != name
         or pure.parts[0] not in ("painter.sqlite3", "runs")
+        or (pure.parts[0] == "painter.sqlite3" and len(pure.parts) != 1)
+        or (pure.parts[0] == "runs" and len(pure.parts) != 3)
     ):
         raise SeedDataError("Example seed manifest contains an unsafe path.")
+    if pure.parts[0] == "runs":
+        try:
+            valid_run_id(pure.parts[1])
+        except ValueError as exc:
+            raise SeedDataError("Example seed contains an invalid run ID.") from exc
     return Path(*pure.parts)
 
 
@@ -135,7 +142,7 @@ def validate_seed_store(seed_root: Path) -> dict:
     try:
         # The distributed snapshot has no WAL. Immutable mode keeps validation
         # read-only even when the bundle is mounted read-only in Docker.
-        uri = f"file:{database.as_posix()}?mode=ro&immutable=1"
+        uri = database.as_uri() + "?mode=ro&immutable=1"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             db.row_factory = sqlite3.Row
             if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
@@ -154,10 +161,23 @@ def validate_seed_store(seed_root: Path) -> dict:
             if any(row["status"] not in ("completed", "failed", "interrupted") for row in runs):
                 raise SeedDataError("Example seed contains a non-terminal run.")
 
-            for run in runs:
-                run_id = run["id"]
+            if {p.name for p in (seed_root / "runs").iterdir()} != set(expected_ids):
+                raise SeedDataError("Example run directories do not match the manifest.")
+
+            for run, record in zip(runs, manifest["runs"], strict=True):
+                run_id = valid_run_id(run["id"])
                 run_path = seed_root / "runs" / run_id
                 summary = json.loads(run["summary_json"])
+                for key in ("subject", "status", "stop_reason", "created_at"):
+                    if record.get(key) != run[key]:
+                        raise SeedDataError(f"Example manifest metadata mismatch: {run_id}")
+                for key, summary_key in (
+                    ("reviewed_rounds", "rounds_completed"),
+                    ("model_id", "model_id"),
+                    ("elapsed_seconds", "elapsed_seconds"),
+                ):
+                    if record.get(key) != summary.get(summary_key):
+                        raise SeedDataError(f"Example manifest summary mismatch: {run_id}")
                 if json.loads((run_path / "summary.json").read_text()) != summary:
                     raise SeedDataError(f"Example summary projection mismatch: {run_id}")
                 event_rows = db.execute(
