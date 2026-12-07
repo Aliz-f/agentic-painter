@@ -281,6 +281,7 @@ sequenceDiagram
   participant P as Painter
   participant X as Canvas and journal
   participant C as Critic
+  participant S as ADK session
   loop At most 30 rounds
     L->>P: Subject + latest feedback + current PNG
     P->>X: Validated drawing tool calls
@@ -288,12 +289,13 @@ sequenceDiagram
     P->>X: End turn; save numbered PNG
     L->>C: Subject + exact saved PNG + prior feedback
     C->>C: Visually assess actual pixels
-    C->>X: Record validated review and image hash
+    C->>S: Store validated review and image hash
     alt STOP
       C-->>L: Native exit_loop escalation
     else CONTINUE
       C-->>L: Finish review; retain feedback
     end
+    Note over L,X: Observer verifies and persists review and completed round
   end
 ```
 
@@ -346,7 +348,8 @@ flowchart LR
   W["Native workflow"] --> J["Run journal"]
   J --> F["Write, fsync and atomic rename"]
   F --> PNG["Original PNG and review files"]
-  J --> D[("SQLite<br/>Canonical metadata and events")]
+  F -->|Register durable references| D[("SQLite<br/>Canonical metadata and events")]
+  J -->|Other committed events| D
   D --> L["Conversation, JSONL and summary projections"]
   D --> H["History, metrics and SSE"]
   PNG --> X["Verified PNG and ZIP export"]
@@ -493,11 +496,13 @@ flowchart TD
   V -->|No| B{"Review budget remains?"}
   B -->|Yes| C
   B -->|No| I["Unsuccessful termination"]
-  V -->|Yes| S["Persist review + round completion"]
+  V -->|Yes| S["Store review in native session state"]
   S --> D{"Critic decision?"}
-  D -->|STOP| E["Native exit_loop"]
-  E --> OK["Completed: critic_approved"]
-  D -->|CONTINUE| N{"Round 30?"}
+  D -->|STOP| E["Native exit_loop escalation"]
+  E --> J["Observer persists review + round"]
+  J --> OK["Completed: critic_approved"]
+  D -->|CONTINUE| K["Observer persists review + round"]
+  K --> N{"Round 30?"}
   N -->|Yes| CAP["Completed: max_rounds"]
   N -->|No| ST{"Three consecutive revisits<br/>of reviewed image hashes?"}
   ST -->|Yes| F["Interrupted: stalled_refinement"]
