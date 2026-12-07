@@ -34,7 +34,7 @@ def test_bundled_seed_is_consistent_and_initializes_fresh_store(tmp_path):
     store = SQLiteRunStore(root)
     history = list(reversed(store.list_runs()))
     assert [row["id"] for row in history] == [run["id"] for run in manifest["runs"]]
-    assert len(history) == 10
+    assert len(history) == len(validate_seed_store(SEED_ROOT)["runs"])
     assert {row["status"] for row in history} == {"completed", "failed", "interrupted"}
     for row in history:
         rounds = store.list_rounds(row["id"])
@@ -53,6 +53,9 @@ def test_existing_store_is_preserved_and_repeat_is_idempotent(tmp_path):
     assert initialize_seed_store(root, SEED_ROOT) is False
     assert existing.database.read_bytes() == before
     assert existing.list_runs() == []
+    assert initialize_seed_store(root, tmp_path / "missing-seed") is False
+    with existing.exclusive():
+        assert initialize_seed_store(root, SEED_ROOT) is False
 
     seeded = tmp_path / "fresh" / "runs"
     assert initialize_seed_store(seeded, SEED_ROOT) is True
@@ -97,7 +100,7 @@ def test_interrupted_publication_recovers_without_duplicates(monkeypatch, tmp_pa
 
     monkeypatch.setattr("app.infrastructure.persistence.seed.os.replace", real_replace)
     assert initialize_seed_store(root, SEED_ROOT) is True
-    assert len(SQLiteRunStore(root).list_runs()) == 10
+    assert len(SQLiteRunStore(root).list_runs()) == len(validate_seed_store(SEED_ROOT)["runs"])
     assert not (root.parent / MARKER_NAME).exists()
 
 
@@ -106,7 +109,7 @@ def test_concurrent_initialization_has_one_publisher(tmp_path):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: initialize_seed_store(root, SEED_ROOT), range(2)))
     assert sorted(results) == [False, True]
-    assert len(SQLiteRunStore(root).list_runs()) == 10
+    assert len(SQLiteRunStore(root).list_runs()) == len(validate_seed_store(SEED_ROOT)["runs"])
 
 
 def test_seeded_examples_are_available_without_model_configuration(monkeypatch, tmp_path):
@@ -119,31 +122,23 @@ def test_seeded_examples_are_available_without_model_configuration(monkeypatch, 
 
     async def exercise():
         async with app.router.lifespan_context(app):
-            print("seed-api: lifespan")
             async with AsyncClient(
                 transport=ASGITransport(app=app), base_url="http://127.0.0.1:8000"
             ) as client:
                 assert (await client.get("/api/health")).json()["model_configured"] is False
-                print("seed-api: health")
                 history = (await client.get("/api/v1/runs")).json()["items"]
-                print("seed-api: history")
-                assert len(history) == 10
+                assert len(history) == len(validate_seed_store(SEED_ROOT)["runs"])
                 run_id = history[0]["id"]
                 rounds = (await client.get(f"/api/v1/runs/{run_id}/rounds")).json()
-                print("seed-api: rounds")
                 assert rounds
                 image = await client.get(rounds[0]["image_url"])
-                print("seed-api: image")
                 assert image.status_code == 200
                 assert sha256(image.content).hexdigest() == rounds[0]["image_sha256"]
                 assert (
                     await client.get(f"/api/v1/runs/{run_id}/conversation")
                 ).status_code == 200
-                print("seed-api: conversation")
                 assert (await client.get(f"/api/v1/runs/{run_id}/metrics")).status_code == 200
-                print("seed-api: metrics")
                 exported = await client.get(f"/api/v1/runs/{run_id}/export")
-                print("seed-api: export")
                 assert exported.status_code == 200
                 assert (
                     await client.post("/api/v1/runs", json={"subject": "No key"})

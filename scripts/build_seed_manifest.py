@@ -3,6 +3,7 @@
 import argparse
 import json
 import sqlite3
+from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def digest(path: Path) -> str:
 
 def build(seed_root: Path) -> dict:
     database = seed_root / "painter.sqlite3"
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro&immutable=1", uri=True)) as db:
         db.row_factory = sqlite3.Row
         runs = db.execute(
             """SELECT id, subject, status, stop_reason, created_at,
@@ -42,7 +43,7 @@ def build(seed_root: Path) -> dict:
             }
     return {
         "version": 1,
-        "description": "Ten inspected real-model painting experiments; terminal states preserved.",
+        "description": "Inspected real-model painting experiments; terminal states preserved.",
         "runs": [dict(row) for row in runs],
         "files": files,
     }

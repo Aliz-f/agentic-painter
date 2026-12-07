@@ -5,7 +5,7 @@ import json
 import os
 import shutil
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 
@@ -77,6 +77,8 @@ def _validate_files(seed_root: Path, manifest: dict, *, include_database: bool =
             raise SeedDataError("Example seed manifest has invalid file metadata.")
         expected[relative.as_posix()] = metadata
 
+    if any(path.is_symlink() for path in seed_root.rglob("*")):
+        raise SeedDataError("Example seed must not contain symbolic links.")
     actual = {
         path.relative_to(seed_root).as_posix()
         for path in seed_root.rglob("*")
@@ -134,7 +136,7 @@ def validate_seed_store(seed_root: Path) -> dict:
         # The distributed snapshot has no WAL. Immutable mode keeps validation
         # read-only even when the bundle is mounted read-only in Docker.
         uri = f"file:{database.as_posix()}?mode=ro&immutable=1"
-        with sqlite3.connect(uri, uri=True) as db:
+        with closing(sqlite3.connect(uri, uri=True)) as db:
             db.row_factory = sqlite3.Row
             if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise SeedDataError("Example seed database integrity check failed.")
@@ -147,7 +149,7 @@ def validate_seed_store(seed_root: Path) -> dict:
                 raise SeedDataError("Example seed database has broken relationships.")
             runs = db.execute("SELECT * FROM painting_run ORDER BY created_at, id").fetchall()
             expected_ids = [item.get("id") for item in manifest["runs"]]
-            if [row["id"] for row in runs] != expected_ids or len(runs) != 10:
+            if not runs or [row["id"] for row in runs] != expected_ids:
                 raise SeedDataError("Example seed run inventory does not match the database.")
             if any(row["status"] not in ("completed", "failed", "interrupted") for row in runs):
                 raise SeedDataError("Example seed contains a non-terminal run.")
@@ -247,8 +249,6 @@ def initialize_seed_store(output_root: Path, seed_root: Path) -> bool:
     """Install the bundle only when no database or unrelated history exists."""
     seed_root = Path(seed_root).resolve()
     output_root = Path(output_root).resolve()
-    manifest = validate_seed_store(seed_root)
-    _, manifest_digest = _load_manifest(seed_root)
     store = SQLiteRunStore(output_root)
     if store.root.name != "runs":
         raise SeedDataError("Example initialization requires the standard runs layout.")
@@ -256,14 +256,25 @@ def initialize_seed_store(output_root: Path, seed_root: Path) -> bool:
     stage = base / STAGE_NAME
     marker = base / MARKER_NAME
 
+    # Normal restarts must not wait for an active CLI painting or require seed files.
+    if store.database.exists() and not marker.exists():
+        return False
+
     with _store_lock(store):
         if store.database.exists():
+            if not marker.exists():
+                return False
+            _, manifest_digest = _load_manifest(seed_root)
             if marker.is_file() and marker.read_text(encoding="ascii") == manifest_digest:
                 _remove_stage(stage)
                 marker.unlink()
                 sync_directory(base)
             return False
 
+        if not marker.exists() and output_root.exists() and any(output_root.iterdir()):
+            return False
+        manifest = validate_seed_store(seed_root)
+        _, manifest_digest = _load_manifest(seed_root)
         recovering = marker.is_file()
         if recovering and marker.read_text(encoding="ascii") != manifest_digest:
             raise SeedDataError("Interrupted example initialization uses another seed.")
