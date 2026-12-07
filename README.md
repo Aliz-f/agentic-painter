@@ -1,58 +1,28 @@
 # Agentic Painter
 
-A local, multimodal AI painting studio built with Google ADK. Two autonomous agents collaborate on a persistent 200 × 200 pixel canvas: a Painter draws with generic tools, and a Critic sees the actual image, evaluates it and returns actionable feedback. A native ADK loop repeats this process until the Critic approves the artwork or 30 rounds are reached.
+**An autonomous, multimodal painting studio powered by Google ADK.**
 
-Use the command line for a complete standalone workflow, or the browser studio for live activity, history, reviews, comparison and image/ZIP downloads. All artwork and execution records are stored locally.
+Give the system a subject. A **Painter** creates a drawing with pixel tools, a **Critic** evaluates the actual image, and the two agents refine the same canvas over successive rounds. Native ADK orchestration controls their collaboration.
+
+| Capability | Description |
+|---|---|
+| Autonomous collaboration | Painter and Critic, with a maximum of 30 rounds |
+| Real artwork | 200 × 200 RGB PNGs, 14 drawing primitives and an atomic batch tool |
+| Interfaces | Standalone Python CLI, local browser studio and REST/SSE API |
+| Observability | Live activity, model attempts, structured reviews and original round images |
+| Reproducibility | Local run history, full visible conversation logs, verified exports and locked dependencies |
+
+[Google ADK](https://google.github.io/adk-docs/) · Python · LiteLLM · Pillow · FastAPI · SQLite · React · TypeScript · Docker Compose
 
 ## Contents
 
-- [Features and architecture](#features-and-architecture)
-- [Requirements and configuration](#requirements-and-configuration)
-- [Run with Docker Compose](#run-with-docker-compose)
-- [Run the CLI](#run-the-cli)
-- [Run the web application without Docker](#run-the-web-application-without-docker)
-- [Model and agent diagnostics](#model-and-agent-diagnostics)
-- [Configuration and timeouts](#configuration-and-timeouts)
-- [Example artwork and observations](#example-artwork-and-observations)
-- [Artifacts and verification](#artifacts-and-verification)
-- [Development and testing](#development-and-testing)
-- [Repository guide](#repository-guide)
-
-## Features and architecture
-
-- Distinct ADK `LlmAgent` instances, shared configured multimodal model, and a single native `LoopAgent` with `max_iterations=30`.
-- Real image input to both agents, fresh before Painter requests and frozen from the saved round for Critic requests.
-- Fourteen drawing primitives and one atomic batch tool; opacity, curves, gradients, patterns, outlines and soft brushes.
-- Structured Critic feedback and image-bound reviews, with native Critic-only early exit.
-- Persistent PNGs, full visible conversation and tool activity, execution metrics and local SQLite history.
-- Bounded retries, timeout budgets, recovery and explicit unsuccessful interruption handling.
-- FastAPI REST/SSE and a React/TypeScript interface, with local-only deployment.
-
-```mermaid
-flowchart LR
-  U[CLI or web studio] --> S[Shared run service]
-  S --> L[Native ADK LoopAgent]
-  L --> P[Painter LlmAgent]
-  P -->|Drawing tools| X[200 x 200 RGB canvas]
-  X -->|Frozen PNG| C[Critic LlmAgent]
-  C -->|CONTINUE and feedback| P
-  C -->|STOP or round 30| E[Completed run]
-  X --> D[(SQLite and local files)]
-  E --> D
-  D --> W[History and exports]
-```
-
-### Design decisions
-
-**Generator–Critic (Evaluator–Optimizer).** The Painter specializes in creating visual content; the independent Critic specializes in examining pixels and proposing improvements. Separating generation from evaluation creates a feedback loop and allows the Critic to decide when the drawing is sufficiently complete. ADK manages the turns: Python consumes a single Runner event stream and saves results, rather than manually calling agents in a loop.
-
-**Tools instead of generated image code.** A deterministic Pillow engine rasterizes validated parameters. Lines, rectangles, ellipses and polygons build shapes; gradients, soft brushes and curves add shading and detail; patterns and points draw many pixels at once. Atomic batching reduces interaction overhead and prevents partially applied invalid batches. No subject-specific drawing routine is necessary. A tool request is selected by the Painter, not a hardcoded image plan.
-
-**Actual vision.** Before each model request, an inline `image/png` part carries the current canvas (Painter) or the exact saved round PNG (Critic). The Critic cannot draw. Its validated review tool records strengths, issues, concrete suggestions and a decision; STOP requests native ADK loop exit only after the review is recorded. CONTINUE makes the feedback available to the next Painter turn.
-
-**Local modular monolith.** The CLI and web backend share the same engine, not separate orchestrators. SQLite stores durable metadata and events, the filesystem stores original images and logs, and SSE streams committed activity. Two containers are sufficient for the web studio; no separate database server, message broker or reverse proxy is required.
-
-See [architecture](docs/ARCHITECTURE.md), [agent design](docs/AGENTS.md) and [drawing tools](docs/CANVAS.md).
+| Getting started | System design | Reference |
+|---|---|---|
+| [Setup and configuration](#requirements-and-configuration) | [Architecture](#architecture) | [Model and agent diagnostics](#model-and-agent-diagnostics) |
+| [Docker](#run-with-docker-compose) | [How agents stop](#how-agents-stop) | [Configuration and timeouts](#configuration-and-timeouts) |
+| [CLI (uv or pip)](#run-the-cli) | [Architecture decisions](#architecture-decisions) | [Artifacts and verification](#artifacts-and-verification) |
+| [Native web application](#run-the-web-application-without-docker) | [Artwork example and observations](#example-artwork-and-observations) | [Development and testing](#development-and-testing) |
+| | | [Repository guide](#repository-guide) |
 
 ## Requirements and configuration
 
@@ -67,6 +37,8 @@ See [architecture](docs/ARCHITECTURE.md), [agent design](docs/AGENTS.md) and [dr
 | Container deployment | Docker Engine and Compose v2 |
 | Provider | A valid Lehmus credential and campus network/VPN access for the default endpoint |
 
+### Setup
+
 Clone the repository and create an ignored configuration file:
 
 ```bash
@@ -74,6 +46,8 @@ git clone https://github.com/Aliz-f/agentic-painter.git
 cd agentic-painter
 test -f .env || cp .env.example .env
 ```
+
+### Model configuration
 
 Edit `.env` locally. The default configuration uses the Gemma 4 31B multimodal model on Lehmus:
 
@@ -89,7 +63,7 @@ Configuration precedence: explicit CLI flags for execution limits > exported env
 
 ## Run with Docker Compose
 
-Recommended for the complete browser application. From the repository root:
+Recommended for the complete browser application. First complete [configuration](#requirements-and-configuration), then from the repository root:
 
 ```bash
 sh scripts/start.sh
@@ -98,13 +72,19 @@ docker compose ps
 
 Open **http://127.0.0.1:5173**. The script creates the data directory, uses host UID/GID defaults and starts both containers with health checks. The browser only communicates with the local frontend proxy; the backend port is internal. Enter a subject and start a run. Observe saved rounds and reviews in the studio, compare images, and export the original evidence bundle.
 
-```bash
-curl -fsS http://127.0.0.1:5173/api/health
-docker compose logs -f backend
-docker compose down
-```
+### Common operations
+
+| Action | Command |
+|---|---|
+| Check application health | `curl -fsS http://127.0.0.1:5173/api/health` |
+| Follow backend logs | `docker compose logs -f backend` |
+| Stop services | `docker compose down` |
+
+Use the commands individually as needed.
 
 Stopping containers preserves the host `data/` directory. Stop any active run before applying settings and run `sh scripts/start.sh` again to rebuild/recreate the services. A restart alone does not reload environment changes. Health checks verify local readiness, not remote model access.
+
+### CLI inside Docker
 
 Run the complete painting CLI in the same container environment, with no other active run:
 
@@ -156,7 +136,7 @@ Without `--subject`, the CLI draws:
 
 > A stylized winter landscape with green northern lights across a dark blue night sky, a moon, snow-covered mountains, pine trees and a partially frozen lake reflecting the aurora.
 
-Every normal round is Painter followed by Critic. The run is successful only on a validated Critic STOP or 30 completed rounds. Time/call limits and cancellation can interrupt a run, and are explicitly not successful completion. The CLI prints the terminal reason and artifact directory and returns a nonzero exit code for unsuccessful runs. See the [complete CLI options](backend/README.md#cli-reference).
+The CLI prints the terminal reason and artifact directory. It returns nonzero for unsuccessful runs. See [how agents stop](#how-agents-stop) and the [complete CLI options](backend/README.md#cli-reference).
 
 ## Run the web application without Docker
 
@@ -189,9 +169,402 @@ curl -N http://127.0.0.1:8000/api/v1/runs/RUN_ID/events
 
 Replace `RUN_ID` with the returned run identifier. See the [API reference](docs/API.md) and [frontend guide](frontend/README.md) for all operations.
 
+## Example artwork and observations
+
+The repository includes an original, completed two-round robot portrait run using the configured Gemma 4 model. The exact subject was:
+
+> A friendly blue robot portrait centered on a pale gray background, with a rounded square head, two glowing yellow eyes, a small top antenna, a smiling mouth, circular ear bolts, darker blue panel lines, metallic highlights, and a soft shadow.
+
+| Round 1 | Round 2 |
+|---|---|
+| ![Robot portrait, first round](examples/robot-portrait/round_001.png) | ![Robot portrait, second round](examples/robot-portrait/round_002.png) |
+| Critic: CONTINUE, 6/10 | Critic: STOP, 10/10 |
+
+The first round established a recognizable robot with yellow eyes, blue head, ear bolts, panel lines and shading. Its smile was small and thin, blending into a horizontal panel line, and the antenna stem was visually weak. The Critic requested a thicker curved smile and a clearer antenna. In the next round the Painter used a line and an arc, making both features more prominent without broadly repainting the head or losing the eyes and highlights.
+
+| Recorded measurement | Value |
+|---|---:|
+| Reviewed rounds | 2 |
+| Total elapsed time | 89.582 s |
+| Prepared model requests | 9 |
+| Successful drawing tool invocations | 5 |
+| Committed drawing primitives | 20 |
+| Significant refinement change | 272 pixels (0.68%) |
+
+The improvement is visible but modest. The portrait remains a simple geometric drawing; the final Critic score of 10 is subjective, not an objective guarantee of perfection.
+
+The [original example](examples/robot-portrait/README.md) includes all saved PNGs, both reviews, full visible conversation, event trace and summary. It was generated with an earlier source revision and predates some current provenance fields; the original records are preserved unchanged. It passes internal verification but does not establish a fresh run of the current code. Earlier recorded experiments ranged from a simple one-round red circle (16.836 seconds) to a ten-round Japanese garden (1230.836 seconds). Complex outputs sometimes regressed or received optimistic scores; interrupted runs remained explicitly unsuccessful. Those other originals are not bundled here. See [examples and evaluation](docs/EVALUATION.md) for the recorded measurements, repeatable prompts and limitations.
+
+## Architecture
+
+The system is designed as a **local modular monolith with an optional web interface**. It has one backend application and one native multi-agent workflow. Neither the CLI nor the frontend implements its own agent loop.
+
+### 1. System overview
+
+```mermaid
+flowchart TB
+  CLI["CLI<br/>Python"] --> APP["Shared application service"]
+  UI["Browser studio<br/>React + TypeScript"] --> WEB["Vite proxy"]
+  WEB --> API["FastAPI<br/>REST + SSE"]
+  API --> APP
+  APP --> ENGINE["ADK painting engine"]
+  ENGINE --> LOOP["LoopAgent<br/>Painter then Critic"]
+  LOOP --> VISION["Actual PNG context and tools"]
+  LOOP --> MODEL["LiteLLM model adapter"]
+  MODEL --> PROVIDER["Multimodal model provider"]
+  VISION --> CANVAS["Pillow canvas<br/>200 x 200 RGB"]
+  ENGINE --> JOURNAL["Durable journal"]
+  APP --> STORE[("SQLite metadata and events")]
+  JOURNAL --> STORE
+  JOURNAL --> FILES["Original PNGs, reviews and logs"]
+  STORE --> API
+  FILES --> API
+```
+
+The frontend sends a subject and observes the results. The backend owns configuration, run lifecycle, agents, canvas mutations, persistence and all provider requests. The local browser never receives the API key.
+
+**Why:** sharing one engine eliminates duplicated painting behavior. A workstation application does not need distributed agent services or an external message broker.
+
+### 2. Backend layers — lightweight Clean Architecture
+
+```mermaid
+flowchart TB
+  subgraph Presentation
+    CLI["CLI composition root"]
+    API["API composition root"]
+  end
+  subgraph Application
+    USE["Painting use case"]
+    RUN["Run service and task ownership"]
+    PORT["Engine and storage contracts"]
+  end
+  subgraph Domain
+    REQ["RunRequest / RunResult"]
+    LIMIT["Execution invariants"]
+  end
+  subgraph Infrastructure
+    AG["ADK agent adapters"]
+    CAN["Pillow drawing engine"]
+    DB["SQLite and file adapters"]
+  end
+  CLI --> USE
+  API --> RUN
+  USE --> PORT
+  RUN --> PORT
+  USE --> REQ
+  RUN --> REQ
+  REQ --> LIMIT
+  AG -. implements engine contract .-> PORT
+  DB -. implements storage contracts .-> PORT
+  AG --> CAN
+  AG --> REQ
+  CLI -. assembles adapters .-> AG
+  API -. assembles adapters .-> DB
+```
+
+| Layer | Responsibility |
+|---|---|
+| Presentation | CLI input and exit status; HTTP and SSE transport |
+| Application | Painting use case, active-run reservation, cancellation and metrics |
+| Domain | Validated subject, execution settings, 30-round cap and result |
+| Infrastructure | Google ADK, model reliability, drawing tools and durable storage |
+
+**Why:** independent domain contracts and small application ports make canvas, agent and persistence behavior testable without a browser or external model. A lightweight layered structure avoids both a tightly coupled script and unnecessary enterprise abstraction.
+
+### 3. Multi-agent orchestration — Generator–Critic
+
+The Painter and Critic are separate `LlmAgent` instances using the same configured multimodal model. A single native `LoopAgent` with `max_iterations=30` invokes them in order.
+
+```mermaid
+sequenceDiagram
+  participant L as ADK LoopAgent
+  participant P as Painter
+  participant X as Canvas and journal
+  participant C as Critic
+  loop At most 30 rounds
+    L->>P: Subject + latest feedback + current PNG
+    P->>X: Validated drawing tool calls
+    X-->>P: Results and fresh image context
+    P->>X: End turn; save numbered PNG
+    L->>C: Subject + exact saved PNG + prior feedback
+    C->>C: Visually assess actual pixels
+    C->>X: Record validated review and image hash
+    alt STOP
+      C-->>L: Native exit_loop escalation
+    else CONTINUE
+      C-->>L: Finish review; retain feedback
+    end
+  end
+```
+
+| Painter | Critic |
+|---|---|
+| Creates and refines artwork | Independently evaluates visual output |
+| Can use 14 primitives and batch | Can submit a structured review |
+| Receives the current canvas and latest feedback | Receives the exact saved round PNG |
+| Ends its drawing turn; cannot approve the entire run | Decides STOP or CONTINUE; cannot draw |
+
+**Why:** the Generator–Critic (Evaluator–Optimizer) pattern separates production from independent evaluation. Compared with a single self-reviewing agent, it gives feedback a distinct role. Native ADK owns turn order and escalation; the Python event iterator observes execution rather than manually invoking agents repeatedly.
+
+### 4. Multimodal context and drawing tools
+
+```mermaid
+flowchart TD
+  P["Painter chooses a tool"] --> A["ADK FunctionTool"]
+  A --> N["Bounded argument normalization"]
+  N --> V{"Strict validation"}
+  V -->|Invalid| E["Structured error<br/>No pixel mutation"]
+  E --> P
+  V -->|Valid| T["Stage drawing operation or batch"]
+  T --> R["Pillow renderer<br/>Geometry, effects, compositing"]
+  R --> C["Commit RGB canvas"]
+  C --> PNG["Exact PNG snapshot"]
+  PNG --> I["ADK inline_data image/png"]
+  I --> M["LiteLLM vision content"]
+  M --> P
+  PNG -->|At Painter turn end| F["Immutable round_NNN.png"]
+  F --> CI["Critic input<br/>Exact saved bytes"]
+```
+
+The canvas is run-local and starts white. The Painter sees fresh PNGs before requests, including after tool execution. The Critic sees one frozen current-round image; prior feedback is passed as text. Latest task context is bounded for requests while the full visible journal is retained.
+
+| Tool group | Available primitives |
+|---|---|
+| Composition | `fill_background`, `draw_rectangle`, `draw_rounded_rectangle`, `draw_ellipse`, `draw_polygon` |
+| Lines and paths | `draw_line`, `draw_polyline`, `draw_bezier_curve`, `draw_arc` |
+| Lighting and detail | `draw_gradient`, `draw_radial_gradient`, `draw_soft_brush`, `draw_points`, `draw_pattern` |
+| Efficient composition | `draw_batch` — up to 20 allowlisted operations, committed atomically |
+
+**Why:** actual pixel input avoids relying on the Painter's textual claim about an image. Generic tools let the model decide the composition without executing arbitrary generated code or drawing one pixel per request. Batch rollback prevents invalid tool arguments from partially damaging the artwork. A single current image avoids previous/current image confusion during review.
+
+See [vision](docs/VISION.md), [tool signatures](docs/CANVAS.md), [Painter](docs/PAINTER.md) and [Critic](docs/CRITIC.md).
+
+### 5. Persistence, evidence and recovery
+
+```mermaid
+flowchart LR
+  W["Native workflow"] --> J["Run journal"]
+  J --> F["Write, fsync and atomic rename"]
+  F --> PNG["Original PNG and review files"]
+  J --> D[("SQLite<br/>Canonical metadata and events")]
+  D --> L["Conversation, JSONL and summary projections"]
+  D --> H["History, metrics and SSE"]
+  PNG --> X["Verified PNG and ZIP export"]
+  D --> X
+  R["Restart reconciliation<br/>Under exclusive store lock"] --> D
+  R --> PNG
+```
+
+| Record | Purpose |
+|---|---|
+| Run | Subject, configuration, status, terminal reason and summary |
+| Round | Round number, image/review paths and hashes, decisions and metrics |
+| Event | Ordered visible execution history with stable per-run sequence IDs |
+| Files | Immutable round images and reviews, full conversation and event projections |
+
+One active run per store is enforced by a POSIX advisory file lock and a database constraint. Artifacts are published before registering their references. SQLite and the filesystem do not share an atomic transaction, so restart reconciliation quarantines orphans, marks unfinished runs interrupted and flags corrupt references. Lost native sessions are not resumed.
+
+**Why:** SQLite avoids another service and preserves history across process/container restarts. Original PNG files remain directly viewable and portable. Canonical events allow replay and rebuilding projections, unlike in-memory history. See [data model](docs/DATA_MODEL.md).
+
+### 6. REST, SSE and the browser studio
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as FastAPI
+  participant T as Owned run task
+  participant S as SQLite and artifacts
+  B->>A: POST /api/v1/runs
+  A->>T: Reserve and start native workflow
+  T->>S: Persist queued run
+  A-->>B: 202 + run ID
+  B->>A: GET run detail and events
+  T->>S: Commit execution events and round artifacts
+  A->>S: Read durable event window
+  A-->>B: SSE: activity and saved round updates
+  B->>A: GET saved PNG and review
+  A-->>B: Original artifact and feedback
+  Note over B,A: Reconnect with Last-Event-ID
+  B->>A: GET events after last cursor
+  A-->>B: Replay committed events, then live
+```
+
+React components and hooks display backend-derived state. REST handles explicit start/cancel commands, history, reviews, metrics and downloads. SSE is a one-way stream of committed progress, with cursor-based reconnection. The task lifetime is independent of the browser connection.
+
+**Why:** the commands are ordinary request/response operations, and progress predominantly flows from server to client. SSE provides replay without continuous browser polling or a bidirectional WebSocket/broker infrastructure. See [API contract](docs/API.md) and [frontend behavior](docs/FRONTEND.md).
+
+### 7. Local deployment architecture
+
+```mermaid
+flowchart TB
+  B["Local browser"]
+  subgraph HOST["Workstation"]
+    subgraph COMPOSE["Docker Compose network"]
+      WEB["Frontend container<br/>React build + Vite preview<br/>5173"]
+      API["Backend container<br/>FastAPI + Uvicorn<br/>8000, one worker"]
+      WEB -->|Internal REST and SSE proxy| API
+    end
+    DATA["Host data directory<br/>SQLite + original artwork"]
+    ENV["Ignored .env / exported environment"]
+    API -->|Bind mount /app/data| DATA
+    ENV -->|Backend settings only| API
+  end
+  B -->|127.0.0.1:5173 only| WEB
+  API -->|HTTPS via host network or VPN| MODEL["Configured model provider"]
+```
+
+Only the frontend port is published on host loopback. Backend port 8000 remains internal to Compose. The data bind mount keeps history after container removal. Native operation uses the same backend and frontend without containers.
+
+**Why:** two containers provide reproducible dependencies and isolation with minimal local complexity. Vite already supplies the required local REST/SSE proxy, so Nginx, Kubernetes, external database and cloud hosting are unnecessary. This is intentionally not an Internet-facing authenticated service.
+
+### Architecture decisions
+
+The design decisions and their alternatives are recorded in [ADRs](docs/decisions/README.md).
+
+| Decision | Chosen approach and rationale | Trade-off / alternative |
+|---|---|---|
+| [ADR-001](docs/decisions/ADR-001-modular-monolith.md) | Modular monolith, lightweight Clean Architecture: shared logic and focused test boundaries | Less deployment complexity than microservices; one backend process |
+| [ADR-002](docs/decisions/ADR-002-adk-loop-agent.md) | Native ADK Generator–Critic loop: independent review and framework-owned rounds | More inference than a single agent; avoid manual orchestration |
+| [ADR-003](docs/decisions/ADR-003-sqlite-persistence.md) | SQLite plus original files: durable history and portable artifacts without another database container | Local storage and explicit cross-file reconciliation, not distributed transactions |
+| [ADR-004](docs/decisions/ADR-004-rest-and-sse.md) | REST commands plus SSE: simple progress streaming and replay | Server-to-client updates; no need for bidirectional WebSocket or broker |
+| [ADR-005](docs/decisions/ADR-005-local-docker-deployment.md) | Two-service Docker Compose: repeatable local environment and persistent data | Not a cluster or hosted service; remote inference still needs network access |
+| [ADR-006](docs/decisions/ADR-006-no-nginx.md) | Vite proxy without Nginx: fewer services and same-origin local requests | Intended for local use, not public TLS termination |
+| [ADR-007](docs/decisions/ADR-007-trunk-based-development.md) | Trunk-based development and offline CI: small reviewed changes and deterministic checks | Live model behavior needs separate experiments |
+| [ADR-008](docs/decisions/ADR-008-python-tooling.md) | uv, lockfile, generated requirements and Ruff: reproducible runtime and quality checks | Dependency changes must update the lock and export together |
+| [ADR-009](docs/decisions/ADR-009-durable-project-context.md) | Versioned technical documentation: decisions, instructions and contracts travel with source | Documentation must be maintained as behavior changes |
+
+Additional implementation decisions include actual inline PNGs, generic validated tools, atomic batches, a bounded refinement policy, independent transport retries and explicit unsuccessful terminal states. See [full architecture](docs/ARCHITECTURE.md) and [workflow policies](docs/WORKFLOW.md).
+
+## How agents stop
+
+There are three distinct boundaries: **ending a Painter turn**, **completing a reviewed round**, and **terminating the entire run**. Finishing a Painter turn never means the artwork has been approved.
+
+### 1. Painter: finish drawing or hand off
+
+The Painter normally stops calling tools and returns a concise visible summary of its changes. The workflow saves the current canvas and the Critic independently reviews it.
+
+To avoid endless drawing, the runtime also has a bounded handoff policy:
+
+| Handoff trigger | Purpose |
+|---|---|
+| Per-turn request cap | Bound first-turn and refinement model requests separately |
+| Tool and primitive caps | Bound actual drawing work |
+| Time target and remaining deadline reserves | Leave room for a genuine Critic review |
+| Five consecutive tool errors | Avoid repeatedly issuing failing operations |
+| Three repeated/unchanged request-boundary image hashes | Avoid stagnant drawing |
+| Two repetition-heavy responses | Avoid repeatedly applying substantially the same operations |
+
+When a guard triggers and artwork exists, the native before-model callback returns a clearly labeled runtime-authored handoff. The ordinary after-agent callback saves the current PNG. It does **not** invent a Critic decision or stop the native loop. If the guard finds an untouched blank canvas, the run is interrupted as `painter_no_artwork`. An actual first turn without committed drawing also cannot complete successfully.
+
+```mermaid
+flowchart TD
+  P["Painter: inspect current PNG"] --> D{"Runtime guard reached?"}
+  D -->|No| M["Native model request"]
+  M --> R{"Agent response"}
+  R -->|Tool calls| T["Validate and apply drawing"]
+  T --> P
+  R -->|Final visible summary| S["Save numbered PNG"]
+  D -->|Yes| A{"Existing artwork?"}
+  A -->|Yes| H["Explicit runtime handoff"]
+  H --> S
+  A -->|No| X["Interrupted: painter_no_artwork"]
+  S --> C["Critic reviews actual saved image"]
+```
+
+Refinement also rejects destructive full-canvas resets and enforces a configurable significant pixel-change budget (35% by default). A rejected tool does not itself approve or complete a round. A rejected batch cannot partially mutate the image.
+
+### 2. Critic: structured feedback and native termination
+
+The Critic has no drawing tools. Its `submit_review` tool validates the current round number, strengths, issues, suggestions, rationale, decision and optional score. The runtime binds the review to the actual PNG's SHA-256.
+
+- **CONTINUE:** retain actionable feedback and finish this Critic turn without escalation. The next Painter turn uses the existing canvas and latest feedback.
+- **STOP:** record valid feedback in native session state and call ADK's `exit_loop`. The workflow verifies the review and escalation agree, then saves the review and completes the run.
+- **Invalid review:** return a recoverable error within the Critic's remaining request/time budget. A plain-text STOP, missing required fields, wrong round or invalid review cannot count as approval.
+
+The optional numerical score is subjective. There is no minimum score threshold, forced minimum number of rounds or automatic approval because the Painter ran out of budget.
+
+### 3. Complete run: STOP or 30 rounds
+
+```mermaid
+flowchart TD
+  A["Start run: round 1"] --> P["Native Painter turn"]
+  P -->|Saved image| C["Native Critic turn"]
+  C --> V{"Valid review?"}
+  V -->|No| B{"Review budget remains?"}
+  B -->|Yes| C
+  B -->|No| I["Unsuccessful termination"]
+  V -->|Yes| S["Persist review + round completion"]
+  S --> D{"Critic decision?"}
+  D -->|STOP| E["Native exit_loop"]
+  E --> OK["Completed: critic_approved"]
+  D -->|CONTINUE| N{"Round 30?"}
+  N -->|Yes| CAP["Completed: max_rounds"]
+  N -->|No| ST{"Three consecutive revisits<br/>of reviewed image hashes?"}
+  ST -->|Yes| F["Interrupted: stalled_refinement"]
+  ST -->|No| P2["Next round with feedback"]
+  P2 --> P
+  P -. unrecoverable error or interruption .-> I
+  C -. unrecoverable error or interruption .-> I
+```
+
+Only two reasons are **successful**: `critic_approved` and `max_rounds`. A valid STOP on round 30 takes precedence over the round cap. The engine verifies the completed round evidence before publishing a successful terminal status.
+
+### 4. Transport attempts and execution deadlines
+
+A failed model transport request is distinct from a failed drawing operation or rejected Critic review. The reliability adapter retries eligible transient provider errors before ADK receives a response. It never automatically repeats a whole agent turn or replays committed drawing tools.
+
+```mermaid
+flowchart TD
+  A["Logical request<br/>At most 510 s"] --> B["Transport attempt<br/>At most 120 s"]
+  B --> C{"Outcome"}
+  C -->|Successful response| D["Return response to native ADK"]
+  C -->|Retryable failure| E{"Attempts, time and call budget remain?"}
+  E -->|Yes| W["Backoff: 2, 4, then 8 s<br/>Honor eligible Retry-After"]
+  W --> B
+  E -->|No| F["Propagate unsuccessful outcome"]
+  C -->|Permanent error or cancellation| F
+```
+
+With the default profile, one initial attempt and three retries fit into a fresh 510-second request budget: `4 × 120 + 2 + 4 + 8 = 494 seconds`. A shorter remaining turn/run budget, attempt cap, provider-directed delay or cancellation can prevent all four attempts from occurring. Success ends retries immediately. The actual watchdog is cooperative, not a guarantee of upstream cancellation.
+
+| Deadline | Default |
+|---|---:|
+| Entire run | 1,800 s (30 min) |
+| Initial Painter turn target | 600 s (10 min) |
+| Refinement / Critic turn targets | 540 s each (9 min) |
+| Logical request | 510 s (8 min 30 s) |
+| Individual provider attempt | 120 s (2 min) |
+
+Turn targets have a 60-second hard-deadline grace, bounded by the overall deadline. The earliest remaining run, turn or logical request deadline controls the watchdog. The Painter reserves time for one full attempt where applicable rather than requiring time for all retries at every request boundary.
+
+### 5. Unsuccessful termination and recovery
+
+| Outcome | Examples | Result |
+|---|---|---|
+| Completed | Valid Critic STOP or 30 fully reviewed rounds | Successful result, preserved images and reviews |
+| Interrupted | Timeouts, call limits, no artwork, stalled refinement, explicit cancellation or abandoned run after restart | Not successful; retain committed evidence and available partial image |
+| Failed | Unrecoverable provider/model, workflow or artifact error | Not successful; persist a safe diagnostic and available evidence |
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> running
+  running --> completed: Valid STOP or round cap
+  running --> interrupted: Limits or cancellation
+  running --> failed: Unrecoverable error
+  queued --> interrupted: Abandoned reservation
+  queued --> failed: Startup failure
+  completed --> failed: Later artifact integrity error
+  interrupted --> failed: Later artifact integrity error
+```
+
+The CLI returns success only after successful native completion. The web Stop generation control requests an **interruption**, not Critic approval. Closing the browser does not stop inference. Restart recovery preserves committed evidence but does not resume a lost native agent session.
+
+See [workflow](docs/WORKFLOW.md), [retry and timeout configuration](#configuration-and-timeouts), [Critic validation](docs/CRITIC.md) and [state lifecycle](docs/DATA_MODEL.md).
+
 ## Model and agent diagnostics
 
-These commands are independent diagnostic entry points. Run from `backend/` with the configured environment. Only the metadata connectivity check and verifiers avoid inference; the others can consume model quota.
+From `backend/` with the configured environment. These are isolated diagnostics; only connectivity and offline verification avoid inference. The other commands can consume model quota.
 
 | Purpose | Command |
 |---|---|
@@ -199,15 +572,15 @@ These commands are independent diagnostic entry points. Run from `backend/` with
 | Text response and retry behavior | `uv run --locked python -m app.probe` |
 | Randomized image understanding | `uv run --locked python -m app.vision_probe` |
 | Autonomous single-agent drawing | `uv run --locked python -m app.painter_demo --subject "A red circle on a blue background"` |
-| Independent visual review | `uv run --locked python -m app.critic_demo --image ../examples/robot-portrait/round_001.png --subject "A friendly blue robot portrait"` |
+| Independent visual review | `uv run --locked python -m app.critic_demo --image PATH --subject "ACTUAL SUBJECT"` |
 
-For the standalone Critic, use the actual subject of the image for a meaningful assessment. The Painter demo writes under `data/painter-demos/`; the Critic demo under `data/critic-demos/`. These are isolated diagnostics, not the full iterative workflow. For Docker, use the equivalent `docker compose exec backend python -m app.<module>` command and container-visible image paths. Use `--help` on CLI/demo entry points to inspect their supported parameters.
+For the standalone Critic, use the original 200×200 RGB PNG and its actual subject (for example `../examples/robot-portrait/round_001.png` and the [exact robot subject](#example-artwork-and-observations)). The Painter demo writes under `data/painter-demos/`; the Critic demo under `data/critic-demos/`. These are isolated diagnostics, not the full iterative workflow. For Docker, use the equivalent `docker compose exec backend python -m app.<module>` command and container-visible image paths. Use `--help` on CLI/demo entry points to inspect their supported parameters.
 
 The text probe asks for Paris and uses the same bounded retry transport as the complete painting workflow. The vision probe verifies a randomized actual PNG. Metadata access does not establish inference access, and text success alone does not establish image or tool capability. A provider with an unsupported `/models` endpoint may fail metadata checks while inference remains available. Run diagnostics sequentially and investigate safe failure information rather than repeatedly restarting runs.
 
 ## Configuration and timeouts
 
-All durations are seconds. The committed `.env.example` explicitly sets the following operational profile:
+All durations are seconds. The committed [`.env.example`](.env.example) defines the following profile. The [stop and retry section](#how-agents-stop) explains how these limits interact.
 
 | Setting | Example value |
 |---|---:|
@@ -226,26 +599,9 @@ All durations are seconds. The committed `.env.example` explicitly sets the foll
 | `MAX_PAINTER_PRIMITIVES` / `MAX_REFINEMENT_PRIMITIVES` | 100 / 50 |
 | `MAX_REFINEMENT_CHANGE` | 0.35 |
 
-If per-agent call caps are omitted, native/Compose fallbacks are 12/8/5. These are ceilings, not required numbers of calls. Turn targets have an additional 60-second hard-deadline grace, bounded by the overall run deadline. Four full attempts plus 2/4/8-second waits take 494 seconds, within the 510-second logical request deadline. Remaining turn/run time, provider-directed retry delay, cancellation and call limits may stop retries earlier. Only the failed transport request is retried, not prior drawing tools or agent turns. Authentication and malformed-request errors do not retry automatically.
+If per-agent call caps are omitted, native/Compose fallbacks are 12/8/5. These are ceilings, not quality targets. Transient timeouts, connections and eligible HTTP 408/429/500/502/503/504 failures may retry; authentication and malformed-request errors do not retry automatically. Explicit local environment settings override the defaults.
 
 See [all settings and supported ranges](docs/DEPLOYMENT.md#execution-settings) and [workflow policies](docs/WORKFLOW.md).
-
-## Example artwork and observations
-
-The repository includes an original, completed two-round robot portrait run using the configured Gemma 4 model. The exact subject was:
-
-> A friendly blue robot portrait centered on a pale gray background, with a rounded square head, two glowing yellow eyes, a small top antenna, a smiling mouth, circular ear bolts, darker blue panel lines, metallic highlights, and a soft shadow.
-
-| Round 1 | Round 2 |
-|---|---|
-| ![Robot portrait, first round](examples/robot-portrait/round_001.png) | ![Robot portrait, second round](examples/robot-portrait/round_002.png) |
-| Critic: CONTINUE, 6/10 | Critic: STOP, 10/10 |
-
-The first round established a recognizable robot with yellow eyes, blue head, ear bolts, panel lines and shading. Its smile was small and thin, blending into a horizontal panel line, and the antenna stem was visually weak. The Critic requested a thicker curved smile and a clearer antenna. In the next round the Painter used a line and an arc, making both features more prominent without broadly repainting the head or losing the eyes and highlights.
-
-The recorded run took 89.582 seconds, with nine prepared model requests, two reviewed rounds, five successful drawing tool invocations and 20 committed primitives. The final refinement changed 272 significantly different pixels (0.68% of the canvas). The changes are visible but modest: the portrait remains a stylized, simple geometric drawing, and the score of 10 is the Critic's subjective judgment, not an objective guarantee of perfection.
-
-The [original example](examples/robot-portrait/README.md) includes all saved PNGs, both reviews, full visible conversation, event trace and summary. It was generated with an earlier source revision and predates some current provenance fields; the original records are preserved unchanged. It passes internal verification but does not establish a fresh run of the current code. Earlier recorded experiments ranged from a simple one-round red circle (16.836 seconds) to a ten-round Japanese garden (1230.836 seconds). Complex outputs sometimes regressed or received optimistic scores; interrupted runs remained explicitly unsuccessful. Those other originals are not bundled here. See [examples and evaluation](docs/EVALUATION.md) for the recorded measurements, repeatable prompts and limitations.
 
 ## Artifacts and verification
 
