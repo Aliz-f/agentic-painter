@@ -6,18 +6,25 @@ Enter a subject. The Painter draws on a 200×200 pixel canvas, and the Critic lo
 
 Built with [Google ADK](https://google.github.io/adk-docs/), LiteLLM, Python, Pillow, FastAPI, SQLite, React and Docker Compose.
 
+> [!TIP]
 > **Recommended: Docker Compose.** Start the browser studio to follow live painting progress, compare saved rounds, inspect feedback and revisit your local painting history.
 
 ## Contents
 
-| Getting started | How it works | Reference |
+| Getting started | How it works | Examples and reference |
 |---|---|---|
-| [Setup](#requirements-and-configuration) | [Architecture](#architecture) | [Example prompts and observations](#example-artwork-and-observations) |
-| [Docker (recommended)](#run-with-docker-compose) | [Design decisions](#architecture-decisions) | [Saved files and verification](#artifacts-and-verification) |
-| [Standalone CLI](#run-the-cli) | [Execution hierarchy and stopping](#how-agents-stop) | [Diagnostics](#model-and-agent-diagnostics) |
-| [Native web application](#run-the-web-application-without-docker) | [Settings and timeouts](#configuration-and-timeouts) | [Testing](#development-and-testing) · [Project guides](#repository-guide) |
+| [1. Features](#1-what-you-can-do) | [6. Architecture and design decisions](#6-architecture) | [9. Example prompts and observations](#9-example-artwork-and-observations) |
+| [2. Setup](#2-requirements-and-configuration) | [7. Execution hierarchy and stopping](#7-how-agents-stop) | [10. Saved files and verification](#10-artifacts-and-verification) |
+| [3. Docker (recommended)](#3-run-with-docker-compose) | [8. Settings and timeouts](#8-configuration-and-timeouts) | [11. Diagnostics](#11-model-and-agent-diagnostics) |
+| [4. Standalone CLI](#4-run-the-cli) |  | [12. Testing](#12-development-and-testing) |
+| [5. Native web](#5-run-the-web-application-without-docker) |  | [13. Project guides](#13-repository-guide) |
+|  |  | [14. License](#14-license) |
 
-## What you can do
+---
+
+<a name="what-you-can-do"></a>
+
+## 1. What you can do
 
 | Feature | What it does |
 |---|---|
@@ -30,7 +37,11 @@ Built with [Google ADK](https://google.github.io/adk-docs/), LiteLLM, Python, Pi
 | Control execution | Start one run at a time, cancel if necessary, preserve existing work |
 | Use different interfaces | Browser studio, Python CLI and local REST/SSE API |
 
-## Requirements and configuration
+---
+
+<a name="requirements-and-configuration"></a>
+
+## 2. Requirements and configuration
 
 | Docker (recommended) | Native execution |
 |---|---|
@@ -39,7 +50,9 @@ Built with [Google ADK](https://google.github.io/adk-docs/), LiteLLM, Python, Pi
 
 The backend pins **Google ADK 2.14.1** and **LiteLLM 1.109.1**. See [requirements.txt](backend/requirements.txt) and [uv.lock](backend/uv.lock).
 
-### Setup
+<a name="setup"></a>
+
+### 2.1. Setup
 
 ```bash
 git clone https://github.com/Aliz-f/agentic-painter.git
@@ -55,11 +68,18 @@ API_BASE=https://api.lehmus-ai.oulu.fi/v1
 LEHMUS_API_KEY=
 ```
 
-Set a valid key and connect to the university network or VPN for Lehmus inference. Never commit your credential. The `openai/` prefix selects the OpenAI-compatible adapter. Other compatible models need image input and tool calling; they do not pass the strict reference-model check.
+Set a valid key. The `openai/` prefix selects the OpenAI-compatible adapter. Other compatible models need image input and tool calling; they do not pass the strict reference-model check.
+
+> [!IMPORTANT]
+> Connect to the university network or VPN for Lehmus inference. Never commit your credential.
 
 You can browse existing local history without a model key. See [provider setup](docs/FOUNDATION.md).
 
-## Run with Docker Compose
+---
+
+<a name="run-with-docker-compose"></a>
+
+## 3. Run with Docker Compose
 
 **Recommended for most users.** From the repository root:
 
@@ -84,7 +104,9 @@ The script builds and starts both containers, creates the data directory and wai
 
 After changing `.env`, stop any active run and rerun `sh scripts/start.sh` to recreate the services. Health checks do not prove model access.
 
-### CLI inside Docker
+<a name="cli-inside-docker"></a>
+
+### 3.1. CLI inside Docker
 
 With no other active painting, run:
 
@@ -94,11 +116,17 @@ docker compose run --rm --no-deps backend python -m app.main --subject "A friend
 
 The CLI and browser share the same engine and store lock. See [deployment and troubleshooting](docs/DEPLOYMENT.md).
 
-## Run the CLI
+---
+
+<a name="run-the-cli"></a>
+
+## 4. Run the CLI
 
 The native CLI works without Docker, Node.js or a web server. Configure `.env` first and use a local POSIX filesystem for the run lock.
 
-### Option A — uv (recommended for native execution)
+<a name="option-a--uv-recommended-for-native-execution"></a>
+
+### 4.1. Option A — uv (recommended for native execution)
 
 ```bash
 cd backend
@@ -106,7 +134,9 @@ uv sync --locked
 uv run --locked python -m app.main --subject "A friendly blue robot portrait"
 ```
 
-### Option B — pip
+<a name="option-b--pip"></a>
+
+### 4.2. Option B — pip
 
 ```bash
 cd backend
@@ -121,7 +151,11 @@ The version check should print `2.14.1`. The CLI accepts optional `--style`, `--
 
 Use `python -m app.main --help` in the pip environment or `uv run --locked python -m app.main --help` with uv. The CLI prints the terminal reason and output path; unsuccessful runs return nonzero. See the [complete CLI reference](backend/README.md#cli-reference).
 
-## Run the web application without Docker
+---
+
+<a name="run-the-web-application-without-docker"></a>
+
+## 5. Run the web application without Docker
 
 After configuring the root `.env`, open two terminals.
 
@@ -143,11 +177,17 @@ Open http://127.0.0.1:5173. For a built frontend, use `npm run build` and `npm r
 
 See [frontend setup](frontend/README.md) and [REST/SSE endpoints with curl examples](docs/API.md). This is an unauthenticated local application, not a public hosting service.
 
-## Architecture
+---
 
-### 1. Overall system
+<a name="architecture"></a>
 
-Both interfaces use a single Python backend engine. This is a **modular monolith**: the modules have separate responsibilities, but we do not need a separate service for every agent.
+## 6. Architecture
+
+<a name="1-overall-system"></a>
+
+### 6.1. Overall system
+
+**One shared backend.** Both interfaces use a single Python backend engine. This is a **modular monolith**: the modules have separate responsibilities, but we do not need a separate service for every agent.
 
 ```mermaid
 flowchart TD
@@ -164,9 +204,11 @@ flowchart TD
   F --> API
 ```
 
-### 2. Backend layers
+<a name="2-backend-layers"></a>
 
-We use a lightweight Clean Architecture to keep the painting rules separate from frameworks and storage.
+### 6.2. Backend layers
+
+**Separation of responsibilities.** We use a lightweight Clean Architecture to keep the painting rules separate from frameworks and storage.
 
 | Layer | Responsibility |
 |---|---|
@@ -177,9 +219,11 @@ We use a lightweight Clean Architecture to keep the painting rules separate from
 
 The CLI and API assemble the concrete adapters. The domain does not depend on ADK, Pillow, FastAPI or SQLite. This makes the rules and individual components easier to test. See the [full architecture](docs/ARCHITECTURE.md).
 
-### 3. Multi-agent orchestration — Generator–Critic
+<a name="3-multi-agent-orchestration--generatorcritic"></a>
 
-One native ADK `LoopAgent(max_iterations=30)` manages two distinct `LlmAgent` instances in order. Python observes one Runner event stream; it does not manually invoke the agents in a loop.
+### 6.3. Multi-agent orchestration — Generator–Critic
+
+**Two agents, one native loop.** One native ADK `LoopAgent(max_iterations=30)` manages two distinct `LlmAgent` instances in order. Python observes one Runner event stream; it does not manually invoke the agents in a loop.
 
 ```mermaid
 sequenceDiagram
@@ -212,7 +256,11 @@ sequenceDiagram
 
 **Why this pattern?** A separate evaluator gives the Painter a clear source of feedback. The next turn can focus on specific repairs instead of starting again. Native ADK manages the order and stopping decision.
 
-### 4. Images and drawing tools
+<a name="4-images-and-drawing-tools"></a>
+
+### 6.4. Images and drawing tools
+
+**Actual pixels, not text descriptions.** The model chooses tools, and Pillow renders the result.
 
 ```mermaid
 flowchart TD
@@ -238,7 +286,11 @@ The white 200×200 RGB canvas persists through the rounds of one run. ADK passes
 
 Generic tools draw many pixels at once and let the model choose the composition. Strict validation and atomic batches prevent invalid operations from partially changing the canvas. Refinement guards protect earlier work against broad resets. See [all tool signatures](docs/CANVAS.md), [vision](docs/VISION.md) and [agent instructions](backend/prompts/README.md).
 
-### 5. Storage and recovery
+<a name="5-storage-and-recovery"></a>
+
+### 6.5. Storage and recovery
+
+**Keep paintings and history locally.** SQLite tracks the run and its original files.
 
 ```mermaid
 flowchart LR
@@ -253,7 +305,11 @@ flowchart LR
 
 SQLite stores run history, rounds and ordered events; files store original images and reviews. One active run per store is enforced by a file lock and database constraint. Files are written atomically before their references are registered. On restart, the app reconciles abandoned runs and flags corrupt artifacts. It does not resume a lost agent session.
 
-### 6. Browser communication
+<a name="6-browser-communication"></a>
+
+### 6.6. Browser communication
+
+**Commands and live updates.** REST sends commands and SSE streams progress.
 
 ```mermaid
 flowchart LR
@@ -266,7 +322,11 @@ flowchart LR
 
 REST handles commands, history, reviews, metrics and downloads. SSE sends live updates and can replay committed events after a disconnect. Closing the browser does not cancel the backend task. There is no model key or model client in the frontend.
 
-### 7. Docker deployment
+<a name="7-docker-deployment"></a>
+
+### 6.7. Docker deployment
+
+**Two containers, one local store.** The frontend connects to the backend over the internal network.
 
 ```mermaid
 flowchart LR
@@ -278,7 +338,9 @@ flowchart LR
 
 Only the frontend port is exposed to localhost. The backend holds the model configuration and the mounted data. Two containers are enough; there is no separate database server, message broker, Nginx or Kubernetes.
 
-### Architecture decisions
+<a name="architecture-decisions"></a>
+
+### 6.8. Architecture decisions
 
 These are the nine documented architecture decisions (ADRs), in plain language.
 
@@ -296,9 +358,15 @@ These are the nine documented architecture decisions (ADRs), in plain language.
 
 Trade-offs: more inference than a single agent, local storage rather than distributed transactions, local-only networking rather than public hosting, and separate live-model evaluation rather than provider calls in CI. The linked [ADRs](docs/decisions/README.md) explain alternatives and consequences in detail.
 
-## How agents stop
+---
 
-### Execution hierarchy
+<a name="how-agents-stop"></a>
+
+## 7. How agents stop
+
+<a name="execution-hierarchy"></a>
+
+### 7.1. Execution hierarchy
 
 A run contains rounds. A round contains exactly one Painter turn followed by one Critic turn. Each turn can make several logical model requests. Each request can use multiple transport attempts.
 
@@ -338,7 +406,9 @@ flowchart TB
 
 The arrows between attempts apply only to retryable failures with enough remaining budget. A successful response skips all further retries. A new turn has a fresh turn budget, but the overall 30-minute clock never resets.
 
-### Normal completion and exceptional stops
+<a name="normal-completion-and-exceptional-stops"></a>
+
+### 7.2. Normal completion and exceptional stops
 
 ```mermaid
 flowchart TD
@@ -356,7 +426,8 @@ flowchart TD
   C -. Timeout or other interruption .-> I
 ```
 
-**Only a valid Critic STOP or 30 fully reviewed rounds completes a run successfully.** STOP uses ADK's native `exit_loop` mechanism. The score is optional and subjective; it does not control stopping.
+> [!IMPORTANT]
+> **Only a valid Critic STOP or 30 fully reviewed rounds completes a run successfully.** STOP uses ADK's native `exit_loop` mechanism. The score is optional and subjective; it does not control stopping.
 
 | Situation | What happens |
 |---|---|
@@ -371,7 +442,9 @@ flowchart TD
 
 Painter guards include request, time, tool and primitive limits, five consecutive tool errors, three repeated/unchanged request-boundary images and two repetition-heavy responses. The Painter may hand off earlier to leave time and calls for Critic review. The 35% refinement pixel-change guard rejects overly broad changes; it is not an approval condition. Three consecutive revisits of previously reviewed image hashes with CONTINUE can interrupt stalled refinement. Valid STOP and the round cap have priority over this stall check.
 
-### Examples of retries
+<a name="examples-of-retries"></a>
+
+### 7.3. Examples of retries
 
 | Scenario | Result |
 |---|---|
@@ -382,11 +455,15 @@ Painter guards include request, time, tool and primitive limits, five consecutiv
 | Authentication or invalid request error | No automatic retry |
 | User cancels | Stop the run unsuccessfully and preserve committed files |
 
-The earliest remaining run, turn or logical request deadline always wins. The turn targets have 60 seconds of hard-deadline grace, still bounded by the overall run. A timeout during an in-flight call interrupts the entire run rather than automatically handing off. Only transient transport failures are retried; drawing tools and whole turns are never replayed. A provider's Retry-After can consume more of the budget. The watchdog is cooperative and cannot guarantee cancellation at the provider.
+**Which deadline wins?** The earliest remaining run, turn or logical request deadline always wins. The turn targets have 60 seconds of hard-deadline grace, still bounded by the overall run. A timeout during an in-flight call interrupts the entire run rather than automatically handing off. Only transient transport failures are retried; drawing tools and whole turns are never replayed. A provider's Retry-After can consume more of the budget. The watchdog is cooperative and cannot guarantee cancellation at the provider.
 
 See [detailed workflow policies](docs/WORKFLOW.md) and [Critic review validation](docs/CRITIC.md).
 
-## Configuration and timeouts
+---
+
+<a name="configuration-and-timeouts"></a>
+
+## 8. Configuration and timeouts
 
 These are the values in [`.env.example`](.env.example), not required durations or call counts.
 
@@ -411,7 +488,11 @@ The request budget must cover all configured attempts, backoff and one second of
 
 Configuration precedence: CLI execution flags > exported environment > root `.env` > built-in defaults. See [all supported ranges and troubleshooting](docs/DEPLOYMENT.md#execution-settings).
 
-## Example artwork and observations
+---
+
+<a name="example-artwork-and-observations"></a>
+
+## 9. Example artwork and observations
 
 Try this illustrative subject:
 
@@ -432,7 +513,11 @@ When evaluating your paintings, check whether the requested objects are recogniz
 
 See the [evaluation guide](docs/EVALUATION.md).
 
-## Artifacts and verification
+---
+
+<a name="artifacts-and-verification"></a>
+
+## 10. Artifacts and verification
 
 For a run with two reviewed rounds, the default storage looks like this:
 
@@ -468,7 +553,11 @@ For native execution, run `uv run --locked python -m app.verify_run ../data/runs
 
 See [data model](docs/DATA_MODEL.md) and [verification guide](docs/BACKEND_VALIDATION.md).
 
-## Model and agent diagnostics
+---
+
+<a name="model-and-agent-diagnostics"></a>
+
+## 11. Model and agent diagnostics
 
 Run inside the started Docker backend:
 
@@ -482,7 +571,11 @@ Run inside the started Docker backend:
 
 For native execution, replace `docker compose exec backend python` with `uv run --locked python` from `backend/` and use host-visible image paths. The demos save under `data/painter-demos/` and `data/critic-demos/`. Only the connectivity check avoids inference. A successful metadata response does not prove model inference, vision or tool support. Use one experiment at a time. See [backend diagnostics](backend/README.md#other-executable-modules).
 
-## Development and testing
+---
+
+<a name="development-and-testing"></a>
+
+## 12. Development and testing
 
 From the repository root:
 
@@ -515,7 +608,11 @@ CI tests native ADK behavior using offline model fixtures, canvas operations, pe
 
 See [testing](docs/TESTING.md) and [development](docs/DEVELOPMENT.md).
 
-## Repository guide
+---
+
+<a name="repository-guide"></a>
+
+## 13. Repository guide
 
 | Area | Detailed guide |
 |---|---|
@@ -530,6 +627,10 @@ See [testing](docs/TESTING.md) and [development](docs/DEVELOPMENT.md).
 | Example prompts and evaluation | [12 prompts](examples/prompts.md) · [evaluation](docs/EVALUATION.md) |
 | Design and reference | [architecture](docs/ARCHITECTURE.md) · [ADRs](docs/decisions/README.md) · [all documentation](docs/README.md) |
 
-## License
+---
+
+<a name="license"></a>
+
+## 14. License
 
 [MIT](LICENSE).
