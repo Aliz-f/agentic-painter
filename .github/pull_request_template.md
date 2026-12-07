@@ -1,21 +1,14 @@
-## Phase and scope
-- Phase:
-- Requirement IDs:
-- Summary:
+## Summary
 
-## Change flow
-```mermaid
-flowchart LR
-  A[Phase change] --> B[Local checks] --> C[CI] --> D[Review]
-```
+Describe the change and its motivation.
 
 ## Verification
-- [ ] Relevant tests/checks executed; results described below
-- [ ] Docs and diagrams updated if needed
-- [ ] PROJECT_STATE, ROADMAP and CHANGELOG updated; ADR added/superseded if needed
-- [ ] uv lock/export and Ruff checks run when applicable
-- [ ] No secrets or unrelated changes
-- [ ] No unnecessary Codex usage or live model calls in CI
-- [ ] Course invariants preserved
+
+- [ ] Relevant tests and checks passed, or failures/limitations are described below.
+- [ ] User and component documentation updated if behavior changed.
+- [ ] Lockfiles and generated requirements are consistent if dependencies changed.
+- [ ] No credentials, unrelated changes or modified original evidence.
+- [ ] Native ADK, actual image input and terminal-state contracts preserved.
+- [ ] No remote inference in hosted CI.
 
 ## Results, risks and limitations

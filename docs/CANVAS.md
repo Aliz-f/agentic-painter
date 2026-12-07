@@ -1,12 +1,12 @@
-# Phase 03 — Canvas engine and drawing tools
+# Canvas engine and drawing tools
 
-Requirements: FR-02, FR-03; T01. Owner-approved extension of Phase 03: fourteen generic primitives and one bounded batch tool, with transparency, smooth edges, outlines, rotation, brush hardness and seeded textures. No AI artwork or subject-specific routines.
+Fourteen generic primitives and one bounded batch tool support transparency, smooth edges, outlines, rotation, brush hardness and seeded textures. The engine is deterministic; the Painter chooses the operations autonomously.
 
 ## Component design
 
 ```mermaid
 flowchart TD
-  A[Future Painter LlmAgent] --> T[CanvasTools: 15 bound functions]
+  A[Painter LlmAgent] --> T[CanvasTools: 15 bound functions]
   T --> B{Batch or primitive}
   B -->|Batch| S[Staged canvas transaction]
   B -->|Primitive| V[Validation]
@@ -18,12 +18,12 @@ flowchart TD
   F --> R
   R --> C[Commit RGB canvas and revision]
   C --> P[Immutable 200x200 PNG bytes]
-  P --> I[Future vision adapter and round snapshots]
+  P --> I[Vision adapter and round snapshots]
 ```
 
-Canvas is a run-local concrete infrastructure object with no ADK, UI, filesystem or provider dependency. CanvasTools exposes explicit typed bound functions; ADK schema registration and live tool selection were implemented and verified in [Phase 05](PAINTER.md). No global mutable image. Internal modules: engine.py (state/transaction), validation.py (bounds/types), geometry.py (shape commands), effects.py (gradients/brush/textures), rendering.py (RGBA compositing), tools.py (agent adapter).
+Canvas is a run-local concrete infrastructure object with no ADK, UI, filesystem or provider dependency. CanvasTools exposes explicit typed bound functions; ADK schema registration and live tool selection were implemented and verified in [Painter adapter](PAINTER.md). No global mutable image. Internal modules: engine.py (state/transaction), validation.py (bounds/types), geometry.py (shape commands), effects.py (gradients/brush/textures), rendering.py (RGBA compositing), tools.py (agent adapter).
 
-The canvas starts white, 200x200 pixels, RGB, revision zero. Origin top-left, x increases rightward and y downward, integer coordinates 0..199. The same canvas persists across future rounds. PNG encoding returns immutable bytes, not a mutable image or an automatically saved round file. Locks serialize mutations and snapshots; copy-on-write prevents partially applied changes on exceptions. Revision counts successful public drawing operations, including no-op opacity zero; a successful batch increments it once, not once per inner primitive.
+The canvas starts white, 200x200 pixels, RGB, revision zero. Origin top-left, x increases rightward and y downward, integer coordinates 0..199. The same canvas persists across rounds. PNG encoding returns immutable bytes, not a mutable image or an automatically saved round file. Locks serialize mutations and snapshots; copy-on-write prevents partially applied changes on exceptions. Revision counts successful public drawing operations, including no-op opacity zero; a successful batch increments it once, not once per inner primitive.
 
 ## Drawing contract
 
@@ -96,20 +96,11 @@ Example JSON arguments:
 }
 ```
 
-The batch accepts only the fourteen explicit primitive names; no nested batch, private method, snapshot access, arbitrary code or filesystem operation. Missing/extra argument keys or invalid primitive arguments return a recoverable error with a one-based operation index. The engine does not mutate live pixels or revision on any failure. A successful tool returns status=ok and revision; expected validation errors return status=error and a safe message; unexpected exceptions propagate for run-level failure handling. The Phase 05 agent boundary advertises a scalar JSON-text parameter and normalizes it into this engine's operation list; actual Lehmus batch execution has been observed. Bounded transport/geometry corrections and precise scalar-coordinate diagnostics happen only in the agent adapter, not in this strict engine. The adapter does not rescale 1000-style coordinates: it rejects them with the exact field/value and retains atomic rollback. It sorts reversed corner pairs only for tools that consume an unordered box region (rectangle, ellipse, gradient, arc, rounded rectangle and pattern), records the exact correction, and leaves lines and point paths directional. Direct CanvasTools calls still require ordered top-left/bottom-right corners. Batch remains callable for one corrected retry and is removed only after the existing two-consecutive-failure breaker opens. Batching may reduce tool interactions but does not guarantee fewer model calls or tokens. Do not silently drop separate primitive tools.
+The batch accepts only the fourteen explicit primitive names; no nested batch, private method, snapshot access, arbitrary code or filesystem operation. Missing/extra argument keys or invalid primitive arguments return a recoverable error with a one-based operation index. The engine does not mutate live pixels or revision on any failure. A successful tool returns status=ok and revision; expected validation errors return status=error and a safe message; unexpected exceptions propagate for run-level failure handling. The ADK agent boundary advertises a scalar JSON-text parameter and normalizes it into this engine's operation list; actual Lehmus batch execution has been observed. Bounded transport/geometry corrections and precise scalar-coordinate diagnostics happen only in the agent adapter, not in this strict engine. Untagged out-of-range coordinates are rejected with exact field/value diagnostics and atomic rollback. An explicit normalized_1000 batch envelope maps integer positions 0..999 to 0..199; widths, sizes and angles are unchanged. See [Painter adapter](PAINTER.md). It sorts reversed corner pairs only for tools that consume an unordered box region (rectangle, ellipse, gradient, arc, rounded rectangle and pattern), records the exact correction, and leaves lines and point paths directional. Direct CanvasTools calls still require ordered top-left/bottom-right corners. Batch remains callable for one corrected retry and is removed only after two counted failures without success (coordinate-range and policy deferrals are excluded). Batching may reduce tool interactions but does not guarantee fewer model calls or tokens. Do not silently drop separate primitive tools.
 
-## Dependency management and verification
+## Testing
 
-Pillow is a direct runtime dependency (>=11,<14, lock 13.0.0). [Initial lock generation](https://github.com/Aliz-f/agentic-painter/actions/runs/47545736080) used canonical uv 0.10.0. The expanded toolset needs no new dependency. Original six-tool [CI passed 59 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47545858999); expanded tests cover geometry, gradients, opacity, outlines, rotation, brush falloff, seeded patterns, batch equivalence/rollback/allowlist/limits and the original pixel contracts. [Expanded CI passed 108 tests](https://github.com/Aliz-f/agentic-painter/actions/runs/47547668985) on both uv versions. A deprecated Pillow test-only pixel iterator was replaced; see current PR CI for the final result.
-
-From backend/:
-
-    uv sync --locked
-    uv run --locked ruff check .
-    uv run --locked ruff format --check .
-    uv run --locked pytest
-
-No model or API key needed. Phase 04 verified actual PNG input and Phase 05 verified ADK function declarations and live tool selection (see [VISION.md](VISION.md) and [PAINTER.md](PAINTER.md)). Pixel tests establish rendering behavior, not artistic quality or LLM usage savings.
+Pillow is a direct runtime dependency (>=11,<14, locked to 13.0.0). Run the canvas and batch tests from backend/ with `uv run --locked pytest tests/test_canvas.py tests/test_canvas_advanced.py tests/test_canvas_tools.py tests/test_batch.py`. Tests exercise geometry, opacity, rotation, gradients, brush falloff, seeded patterns, batch equivalence and atomic rollback. These tests require no model or key.
 
 ## Minimal offline example
 
@@ -125,4 +116,4 @@ From backend/, in Python:
     tools.draw_bezier_curve([[10, 160], [50, 20], [150, 180], [190, 40]], "#60A5FA", width=4, anti_alias=True)
     Path("example.png").write_bytes(canvas.png_bytes())
 
-This example illustrates generic primitives for testing only; it is not an assignment painting or hardcoded agent behavior.
+This example illustrates deterministic primitive calls for engine testing only; the autonomous Painter selects its own operations.

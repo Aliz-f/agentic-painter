@@ -1,23 +1,24 @@
-# ADR-009: Repository as durable project context
+# ADR-009: Maintain technical documentation with source
 
-Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
+Status: accepted. Date: 2026-12-05.
 
 ## Context and decision
-Keep project state, roadmap, changelog, ADRs, spec and root AGENTS.md in version control. New sessions reconcile against GitHub main, open PRs and CI. Load context progressively. All authored project docs include Mermaid diagrams.
+
+Keep user guides, component READMEs, architecture, API contracts, testing instructions, changelog and ADRs with the source. Treat current code and verified CI as the source of truth; update documentation when behavior changes.
 
 ## Alternatives considered
-Rely on chat history (context loss); repeated whole-repo scans (Codex usage); unversioned external notes (drift).
 
-## Consequences and validation
-Portable handoff and less repeated context. State must be maintained; repository never guarantees access in a new chat, especially while private.
+Unversioned external notes (drift), relying on conversation history (context loss), and duplicating implementation details without checks (inconsistency).
+
+## Consequences
+
+The repository is independently understandable and reproducible. Contributors can load only relevant guides and check documented commands. Original run evidence remains immutable; document actual observations rather than changing past results.
 
 ```mermaid
 flowchart LR
-  P[Phase PR] --> S[State and changelog]
-  P --> A[ADRs and specs]
-  S --> N[New session]
-  A --> N
-  G[GitHub PR and CI] --> N
+  C[Code and tests] --> D[Versioned technical guides]
+  D --> R[Reproducible operation]
+  C --> V[CI checks]
 ```
 
 See [ADR index](README.md) and [architecture](../ARCHITECTURE.md).

@@ -1,15 +1,15 @@
 # ADR-008: uv dependency management and Ruff quality gates
 
-Status: accepted by Phase 01 freeze PR #2. Date: 2026-12-05.
+Status: accepted. Date: 2026-12-05.
 
 ## Context and decision
-Python 3.11 baseline. backend/pyproject.toml defines exact course pins and dependency groups; commit uv.lock and generated runtime-only requirements.txt. Use uv sync --locked and Ruff lint/format in local development and CI; Docker consumes runtime dependencies from same lock. Phase 02 permits uv >=0.10.0,<1.0 locally, with 0.10.0 as the canonical lock/export and initial Docker version; CI also tests 0.13.13 to support the owner's installed version.
+Python 3.11 baseline. backend/pyproject.toml defines exact runtime pins and dependency groups; commit uv.lock and generated runtime-only requirements.txt. Use uv sync --locked and Ruff lint/format in local development and CI; Docker consumes runtime dependencies from same lock. Use uv >=0.10.0,<1.0, with 0.10.0 as the canonical requirements export version. CI also tests 0.13.13; Docker uses 0.13.13.
 
 ## Alternatives considered
-pip-only with manually maintained requirements (drift); Poetry/Pipenv (user prefers uv); Black plus isort plus separate lint tool (redundant tooling).
+pip-only with manually maintained requirements (drift); Poetry/Pipenv (one tooling workflow preferred); Black plus isort plus separate lint tool (redundant tooling).
 
 ## Consequences and validation
-Reproducible environments and consistent quality with minimal tools; pip export retained for grader. Lock/version compatibility not validated until Phase 02.
+Reproducible environments and consistent quality with minimal tools; pip export retained for portable runtime installation. CI validates lock and export consistency.
 
 ```mermaid
 flowchart LR

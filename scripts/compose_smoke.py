@@ -38,7 +38,7 @@ def main():
                    PAINTER_GID=str(os.getgid()), LEHMUS_API_KEY="", MODEL_ID="",
                    API_BASE="")
         cmd = ["docker", "compose", "--env-file", "/dev/null", "-p",
-               "painter-phase13-smoke", "-f", str(ROOT / "compose.yaml")]
+               "painter-compose-smoke", "-f", str(ROOT / "compose.yaml")]
 
         def compose(*args, capture=False):
             return subprocess.run(cmd + list(args), cwd=ROOT, env=env, check=True,
@@ -58,7 +58,7 @@ def main():
             startup = subprocess.run(
                 ["sh", str(ROOT / "scripts/start.sh")],
                 cwd=ROOT,
-                env=dict(env, COMPOSE_PROJECT_NAME="painter-phase13-smoke",
+                env=dict(env, COMPOSE_PROJECT_NAME="painter-compose-smoke",
                          COMPOSE_ENV_FILES="/dev/null"),
                 check=True,
                 text=True,

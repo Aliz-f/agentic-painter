@@ -1,46 +1,86 @@
-# Agentic Painter frontend
+# Browser studio
 
-React 19, TypeScript and Vite. Adapted from the owner-provided Figma Make export; see [design handoff](../docs/UI_DESIGN.md) and [frontend specification](../docs/FRONTEND.md). The application has one production entry point and uses only persisted backend data. No demonstration route, embedded generated painting, alternate adapter, external fonts or direct provider access. Test-only fixtures are excluded from the build. Node >=22.12; npm lockfile committed.
+React and TypeScript interface for the local Agentic Painter API. The frontend displays actual committed backend state; it has no independent drawing engine, simulated run, provider key, direct inference client or hidden automatic start.
 
-```mermaid
-flowchart LR
-  UI[React UI] --> P[Loopback Vite REST/SSE proxy]
-  P --> A[FastAPI and SQLite]
-  A --> W[ADK workflow and original PNG files]
-```
+## Setup and execution
 
-## Run locally
+Requires Node.js ≥22.12.0. Start the Python API on 127.0.0.1:8000 first (see [backend](../backend/README.md)), then from this directory:
 
-Start the backend using the [root README](../README.md), then from frontend/:
-
-```sh
+```bash
 npm ci --ignore-scripts
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Vite binds to loopback and proxies relative /api paths to http://127.0.0.1:8000. Reading existing history requires no inference. Generate painting sends one explicit start request; do not generate with exposed or invalid credentials.
+Open http://127.0.0.1:5173. Vite uses a same-origin `/api` proxy to the local backend. To build and serve the production bundle locally:
 
-Use the subject form, recent-run sidebar (50 records per history page; Load older runs), or full history. Expand Full painting prompt for the original subject. Live Activity shows committed SSE records; select a saved round for its image and feedback or follow the latest. Logs and Metrics show backend-recorded journal and checkpoint data, with pagination. Scores are subjective and missing values stay unavailable. Compare two intact snapshots from the same run. Download original PNG or terminal evidence ZIP. Stop generation requests confirmed interruption of the matching API-owned run and retains committed evidence. A disconnected browser does not stop a run. Reconnect or Refresh details to recover reads. No automatic POST retries.
+```bash
+npm run build
+npm run preview
+```
 
-## Verify
+Native preview listens on port 4173. In Docker, `PAINTER_CONTAINER=1` is a server-side switch for proxying to `http://backend:8000` and listening internally on port 5173. Compose publishes only 127.0.0.1:5173. Never expose the unauthenticated service publicly.
 
-```sh
+## Using the interface
+
+- Enter a subject and explicitly start one painting. The start response allocates a run; it does not mean inference has completed.
+- The workspace displays immutable saved round images and the Critic's actual review for the selected round.
+- Activity displays ordered committed events, the current request and individual attempt timer, retry backoff and terminal diagnostics. Timers are estimates from event timestamps.
+- Logs show visible conversation and tool calls/results. Metrics show measured requests, attempts, retries, tools, per-round counts and available usage records.
+- History preserves prior runs. Select two saved rounds of one run to compare; the score chart displays recorded subjective scores, not interpolated values. Missing scores remain missing.
+- Export a saved original PNG or a terminal evidence ZIP. Stop generation requests explicit non-successful cancellation of the matching active API-owned run. Closing the browser does not cancel it.
+
+See [frontend behavior](../docs/FRONTEND.md) and [API](../docs/API.md).
+
+## Source layout
+
+```mermaid
+flowchart LR
+  U[Components and routes] --> H[Hooks]
+  H --> S[Services and decoders]
+  S --> A[Same-origin API]
+  A --> E[Durable REST and SSE]
+  E --> H
+```
+
+| Path | Responsibility |
+|---|---|
+| `src/main.tsx`, `App.tsx`, `RestApp.tsx` | Entry point, shared shell, route and workspace integration |
+| `src/components/` | Subject form, history, selected round/feedback, live activity, inspector, comparison, score chart, export and stop controls |
+| `src/hooks/` | Read lifecycle, run history, live run/SSE and inspector reconciliation |
+| `src/services/apiClient.ts`, `apiMappers.ts` | Same-origin transport, timeouts, safe error classification, validated wire records |
+| `src/services/runService.ts`, `roundService.ts`, `roundMappers.ts` | Run commands and persisted round reads |
+| `src/services/eventStream.ts`, `eventProjection.ts`, `reconcile.ts` | Ordered SSE cursor/reconnect and activity projection |
+| `src/services/inspectorService.ts` | Conversation and metrics |
+| `src/services/artifactService.ts`, `browserDownload.ts` | Verified image/ZIP retrieval and safe local download |
+| `src/services/comparison.ts`, `presentation.ts`, `subject.ts` | Subject/display normalization, score/comparison data |
+| `src/services/integrationState.ts`, `startGuard.ts` | Prevent duplicated starts and stale UI work |
+| `src/types/` | DTO and view-model types |
+| `src/index.css` | Responsive local design tokens and styles |
+| `vite.config.ts` | Local-only native proxy and container configuration |
+| `scripts/write-notices.mjs` | Third-party runtime license notices in the production bundle |
+| `tests/` | Offline Node unit/integration tests, proxy and production-source audit, headless browser acceptance |
+
+## Verification
+
+```bash
+npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run build
 node tests/check-production.mjs
-npm audit --omit=dev
-npm audit
+npm audit --omit=dev --audit-level=high
 ```
 
-The build includes third-party runtime license notices. CI additionally runs a headless browser against an isolated actual backend/store with an offline provider stub; these are tests, not assignment artwork or real provider acceptance. No test-generated record is included in application assets. Browser test code and screenshots remain test-only. See [PR #15](https://github.com/Aliz-f/agentic-painter/pull/15) for verification. Full live/current-source acceptance is Phase 14, Compose deployment instructions are in the [deployment guide](../docs/DEPLOYMENT.md).
+To exercise the real browser/backend integration with an offline provider fixture, use the [frontend CI workflow](../.github/workflows/frontend-import.yml). From `backend/`:
 
-## Phase 13 — Compose deployment (historical implementation record)
+```bash
+PYTHONPATH="$PWD" uv run --locked --with playwright==1.56.0 python ../frontend/tests/browser_acceptance.py
+```
 
-Phase 12 closed: owner-authorized [PR #15](https://github.com/Aliz-f/agentic-painter/pull/15) squash-merged at `3abccbb3dd67e04035965ced3dfb1356d814a456`, identical final tested tree `d1e9c3a3ec99c14481939ff82abd2b7509957053`. [Final frontend CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47692529419) passed 84 tests, browser acceptance, bundle/license checks and npm audits. [Final repository CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47692529412) passed all three jobs. [Post-merge main CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47692793191) passed documentation (35 files), 506 tests and 91 warnings per backend job, Ruff, 75 formatted files and historical evidence verification. Phase 12 production-only UI is merged and closed; previous preview instructions are historical.
+The test starts an isolated backend/store and local browser preview; it does not call the remote model. It requires the built frontend, Playwright browser dependencies and free local test ports. See [testing](../docs/TESTING.md).
 
-Owner authorized all of Phase 13 on 2026-12-06. Branch `build/phase-13-compose`, [PR #16](https://github.com/Aliz-f/agentic-painter/pull/16), starts from verified Phase 12 main. FR-17/NFR-03: two containers only, Python 3.11 slim and Node 22 slim, uv 0.13.13 locked runtime sync and npm locked build, no backend port publication, frontend host binding 127.0.0.1:5173, fixed internal Vite proxy to backend:8000, non-root processes, capabilities dropped, init and bounded shutdown, no direct provider access from browser. Existing `./data` bind mount to `/app/data` keeps CLI/API paths and current-source provenance. Use `mkdir -p data` and matching host UID/GID before starting; no automatic recursive chown or deletion. Build contexts allowlist required source, prompts, locks and frontend assets; no .env, local runs or tests in either image. Backend health is independent of model configuration; provider DNS/VPN reachability remains an owner-side check. Serve compiled UI with Vite preview for local use, not public production hosting (ADR-006 clarification). No course/runtime dependency changes, no backend source changes, no inference or Codex. Smoke harness seeds an isolated temporary store through actual application with offline completion stub, checks Compose configuration, build, both health checks, local-only port, exact persisted PNG, SSE replay/drain, metrics, journal, ZIP, no-model start rejection, origin rejection, runtime pins, source fingerprint and down/up persistence. No synthetic data ships in runtime images. Initial implementation `048918adec787547ef9177cac66812817c38407b` [frontend CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47700370355) passed 85 tests and browser acceptance. [Compose CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47700370479) and [repository CI](https://github.com/Aliz-f/agentic-painter/actions/runs/47700370337) track implementation validation. Final merge requires all exact-head checks green. Phase 14 not started.
+## Troubleshooting
 
-Current status: Phase 13 merged in PR #16, startup banner in PR #17. Phase 13.1 hardening and final review are recorded in [PR #18](https://github.com/Aliz-f/agentic-painter/pull/18); Phase 14 is next after its merge. Valid reviews with a null score retain their decision and feedback; no missing score is converted to zero. The live inspector distinguishes logical and individual attempt time, and reports the recorded retry decision. See the [API contract](../docs/API.md).
+If health fails, check that the backend is listening at the correct local address and stop other Vite processes occupying the port. If health is reachable but the model is not configured, update the ignored root `.env` and recreate/restart the backend as appropriate. A lost POST acknowledgment is not retried automatically: inspect history before starting again. SSE disconnects do not imply painting failure; reconnect and retrieve authoritative status. An artifact integrity error is not resolved by inventing a substitute image.
 
-The current default maximum is four attempts per logical request; three-attempt historical records still render correctly. Configuration validation protects against insufficient default retry budgets.
+The UI uses local system fonts, semantic controls and responsive panels. [Design reference](../docs/UI_DESIGN.md).

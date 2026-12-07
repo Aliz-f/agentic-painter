@@ -1,6 +1,6 @@
-# Local API and streaming contract (Phase 09)
+# Local API and streaming contract
 
-Implemented in [PR #12](https://github.com/Aliz-f/agentic-painter/pull/12). Base /api/v1 except /api/health. JSON UTF-8. Run IDs are 32 lowercase hexadecimal UUID characters; round numbers 1..30. Local-only, no authentication, one Uvicorn worker; the browser uses a same-origin Vite proxy. Do not publish this API to the public internet. Interactive OpenAPI at /docs and /openapi.json. See [README](../README.md) for launch instructions.
+Base /api/v1 except /api/health. JSON UTF-8. Run IDs are 32 lowercase hexadecimal UUID characters; round numbers 1..30. Local-only, no authentication, one Uvicorn worker; the browser uses a same-origin Vite proxy. Do not publish this API to the public internet. Interactive OpenAPI at /docs and /openapi.json. See [README](../README.md) for launch instructions.
 
 | Method | Path | Successful result |
 |---|---|---|
@@ -23,7 +23,7 @@ POST JSON body is exactly `{"subject":"A red circle on a blue background"}`. Sub
 
 History uses limit 1..100 (default 50) and offset >=0 (default 0); run row includes id, subject, style, status, timestamps, stop_reason, error. Detail adds summary. Round row includes run_id, round_number, status, relative image_path/review_path and SHA-256, painter_summary, painter_metrics, critic_feedback, critic_score, duration_ms, image_url (null if not yet saved or flagged error). A previously published image URL may fail integrity validation later. Unknown well-formed run/round/image returns 404; malformed ID, round or query/body returns 422; non-JSON start body is rejected (422 or 415 depending on parsing); active start or export not ready returns 409; missing model configuration 503; internal failure/corrupt referenced image/export returns sanitized 500. No raw provider error or validation input is returned. API errors use {detail: string}; rejected Host uses the middleware's generic HTTP 400 response.
 
-### Explicit user interruption (owner-approved Phase 12.4.8)
+### Explicit user interruption
 
 A bodyless `POST /api/v1/runs/{id}/cancel` requests cancellation of only the matching active task owned by this API process. The 202 response is `{"run_id":"0123456789abcdef0123456789abcdef","cancellation_requested":true}`; it is not confirmation of a terminal state. Unknown valid IDs return 404, malformed IDs 422, terminal/non-owned/already-cancelling runs 409. Same local-origin and Host guards apply. Do not retry automatically. Read run detail and drain SSE to confirm `interrupted` with `stop_reason=cancelled_by_user`. Existing journal cancellation cleanup preserves committed artifacts and marks unfinished rounds incomplete. CLI-owned runs cannot be interrupted through this endpoint. Browser disconnect remains independent; no successful manual stop, resume or promise that provider-side billing ceases instantly.
 
@@ -66,9 +66,9 @@ Terminal ZIP allowlist: exact hash-checked committed round_NNN.png and review_NN
 
 ## Local browser safety
 
-The API is unauthenticated by design for the local-only deployment. Trusted Host values are localhost, 127.0.0.1 and the future internal Compose service name backend. Other Host values return 400 (DNS-rebinding defense). Requests carrying an Origin must use a loopback HTTP(S) origin with no userinfo, path, query or fragment; opaque/null and unrelated origins return 403. Requests marked Sec-Fetch-Site: cross-site also return 403. The same-origin Vite proxy at localhost/127.0.0.1 is supported, including its internal backend Host rewrite. No CORS permissions are enabled. CLI/curl and internal health checks may omit browser headers. These checks are defense in depth, not authentication or a substitute for loopback binding and the internal-only backend network. Responses use Cache-Control: no-store. The pure ASGI guard does not buffer SSE or own painting tasks.
+The API is unauthenticated by design for the local-only deployment. Trusted Host values are localhost, 127.0.0.1 and the internal Compose service name backend. Other Host values return 400 (DNS-rebinding defense). Requests carrying an Origin must use a loopback HTTP(S) origin with no userinfo, path, query or fragment; opaque/null and unrelated origins return 403. Requests marked Sec-Fetch-Site: cross-site also return 403. The same-origin Vite proxy at localhost/127.0.0.1 is supported, including its internal backend Host rewrite. No CORS permissions are enabled. CLI/curl and internal health checks may omit browser headers. These checks are defense in depth, not authentication or a substitute for loopback binding and the internal-only backend network. Responses use Cache-Control: no-store. The pure ASGI guard does not buffer SSE or own painting tasks.
 
-## Phase 13.1 additive execution diagnostics
+## Execution diagnostics
 
 Existing start request, run statuses, SSE cursor/replay, and file export contracts are retained. The API uses the validated startup execution configuration; invalid configuration disables starts with HTTP 503 and a safe setting-name diagnostic, but health/history reads remain available. No request-body budget override is added.
 
@@ -77,3 +77,17 @@ The journal adds `model_attempt` and `model_result` (SSE `model.attempt` and `mo
 Configuration errors may identify an allowlisted missing variable (LEHMUS_API_KEY, MODEL_ID or API_BASE) or invalid execution setting, without returning its value. Valid reviewed rounds can carry a null `critic_score` and null feedback `score`; review identity and decision remain valid. Newly instrumented completed exports are checked against the summary's transport counters. `model.result` distinguishes retry limit, attempt budget, deadline budget, nonretryable and scheduled retry; the frontend maps only known safe categories.
 
 The default request advertises `max_attempts: 4` (one initial attempt and three retries); historical values remain supported. Default attempt timeout 120s, logical request 510s; per-turn and run remaining budgets may clip an attempt. Inconsistent startup execution settings are rejected with the affected setting name, before any provider request.
+
+### Quick local client examples
+
+With the API running on 127.0.0.1:8000 (or the Compose proxy on 127.0.0.1:5173):
+
+```bash
+curl -fsS http://127.0.0.1:8000/api/health
+curl -fsS http://127.0.0.1:8000/api/v1/runs
+curl -N http://127.0.0.1:8000/api/v1/runs/RUN_ID/events
+curl -fsS http://127.0.0.1:8000/api/v1/runs/RUN_ID/rounds
+curl -fsS http://127.0.0.1:8000/api/v1/runs/RUN_ID/export -o run.zip
+```
+
+Use a real run ID. The export request requires a terminal run. No read endpoint starts inference.
