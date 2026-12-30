@@ -1,5 +1,7 @@
 # Agentic Painter
 
+**Project context:** Individual AI Engineering course project at the University of Oulu, designed and developed by Alireza Fadaei.
+
 **Two AI agents that draw, review and improve a digital painting together.**
 
 Enter a subject. The Painter draws on a 200×200 pixel canvas, and the Critic looks at the actual image and suggests improvements. They take turns until the Critic approves the painting or 30 rounds are complete.
